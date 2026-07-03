@@ -1,0 +1,51 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { isAuthed, isGuest } from "@/lib/auth";
+import { syncFromServer } from "@/lib/sync";
+import { applySettings } from "@/lib/settings";
+
+export default function AuthGate({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [mounted, setMounted] = useState(false);
+  const syncedOnceRef = useRef(false);
+
+  useEffect(() => {
+    setMounted(true);
+    applySettings();
+  }, []);
+
+  const isPublicPath =
+    pathname === "/login" ||
+    pathname === "/parent" ||
+    pathname.startsWith("/parent/");
+  const allowed = mounted && (isAuthed() || isGuest());
+
+  // Side effects live here, not in render: redirect unauthenticated visitors,
+  // and pull server state once per app load for logged-in users.
+  useEffect(() => {
+    if (!mounted || isPublicPath) return;
+    if (!isAuthed() && !isGuest()) {
+      router.replace("/login");
+      return;
+    }
+    if (isAuthed() && !syncedOnceRef.current) {
+      syncedOnceRef.current = true;
+      void syncFromServer();
+    }
+  }, [mounted, isPublicPath, pathname, router]);
+
+  // Login page and the parent cabinet render their own screen regardless
+  // of the (child) auth state.
+  if (isPublicPath) {
+    return <>{children}</>;
+  }
+
+  if (!mounted || !allowed) {
+    return <div className="min-h-screen" aria-busy="true" />;
+  }
+
+  return <>{children}</>;
+}

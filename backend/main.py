@@ -1,0 +1,367 @@
+"""Umai.AI backend — adapts textbook scans for children with special educational needs.
+
+Pipeline: image upload -> OCR (Tesseract kaz+rus) -> LLM adaptation (structured
+output) -> neural TTS (edge-tts) -> JSON response with audio URL.
+
+Also exposes user accounts, profile, stats, and adaptation history, backed by
+SQLite (see db.py / models.py / auth.py).
+"""
+import json
+import logging
+from uuid import uuid4
+
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+import auth
+from auth_schemas import (
+    AuthResponse,
+    HistoryItemIn,
+    HistoryItemOut,
+    LoginIn,
+    MeUpdateIn,
+    RecoverIn,
+    RegisterIn,
+    StatsIn,
+    StatsOut,
+    UserOut,
+)
+from config import get_settings
+from db import get_db, init_db
+from models import HistoryItem, User, UserStats
+from parent import router as parent_router
+from schemas import AdaptationResponse, ErrorResponse, TTSRequest, TTSResponse, WordTiming
+from services import llm, ocr, tts
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+settings = get_settings()
+
+app = FastAPI(
+    title="Umai.AI API",
+    description="Assistive EdTech: adapts textbook scans for children with special educational needs.",
+    version="0.1.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+settings.audio_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")
+
+app.include_router(parent_router)
+
+
+@app.on_event("startup")
+def _on_startup() -> None:
+    init_db()
+
+
+@app.get("/api/health")
+async def health() -> dict:
+    return {"status": "ok", "llm_provider": settings.llm_provider}
+
+
+@app.post(
+    "/api/adapt",
+    response_model=AdaptationResponse,
+    responses={422: {"model": ErrorResponse}, 500: {"model": ErrorResponse}, 502: {"model": ErrorResponse}},
+)
+async def adapt(file: UploadFile = File(...)) -> AdaptationResponse:
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(
+            status_code=422,
+            detail="Ожидается изображение (PNG, JPEG). Получен другой тип файла.",
+        )
+
+    image_bytes = await file.read()
+    if len(image_bytes) > settings.max_upload_bytes:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Файл слишком большой (максимум {settings.max_upload_bytes // (1024 * 1024)} МБ).",
+        )
+    if not image_bytes:
+        raise HTTPException(status_code=422, detail="Пустой файл.")
+
+    result_id = uuid4()
+
+    raw_text = await ocr.extract_text(image_bytes)
+    adaptation = await llm.adapt_text(raw_text)
+    audio_url, timings = await tts.synthesize_with_timings(
+        adaptation.simplified_text, adaptation.language, result_id
+    )
+
+    logger.info(
+        "Adapted page %s: lang=%s, %d terms, %d flashcards, audio=%s",
+        result_id,
+        adaptation.language,
+        len(adaptation.key_terms),
+        len(adaptation.flashcards),
+        bool(audio_url),
+    )
+
+    return AdaptationResponse(
+        id=result_id,
+        simplified_text=adaptation.simplified_text,
+        key_terms=adaptation.key_terms,
+        flashcards=adaptation.flashcards,
+        language=adaptation.language,
+        audio_url=audio_url,
+        timings=timings,
+    )
+
+
+@app.post(
+    "/api/tts",
+    response_model=TTSResponse,
+    responses={401: {"model": ErrorResponse}, 429: {"model": ErrorResponse}, 502: {"model": ErrorResponse}},
+)
+async def tts_endpoint(
+    payload: TTSRequest,
+    user: User = Depends(auth.get_current_user),
+) -> TTSResponse:
+    auth.ensure_tts_not_limited(user.id)
+    auth.note_tts_attempt(user.id)
+
+    audio_id = uuid4()
+    audio_url, timings = await tts.synthesize_with_timings(
+        payload.text, payload.language, audio_id
+    )
+    if not audio_url:
+        # TTS backend failed (network/edge-tts). Surface as 502 so client can fall back.
+        raise HTTPException(status_code=502, detail="Не удалось озвучить текст. Попробуйте позже.")
+    return TTSResponse(audio_url=audio_url, timings=timings)
+
+
+# ---------------------------------------------------------------------------
+# Auth
+# ---------------------------------------------------------------------------
+
+@app.post(
+    "/api/auth/register",
+    response_model=AuthResponse,
+    status_code=201,
+    responses={409: {"model": ErrorResponse}, 429: {"model": ErrorResponse}},
+)
+def register(payload: RegisterIn, request: Request, db: Session = Depends(get_db)) -> AuthResponse:
+    auth.ensure_register_not_limited(request)
+    auth.note_register_attempt(request)
+
+    existing = db.execute(select(User).where(User.nick == payload.nick)).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="Этот никнейм занят.")
+
+    user = User(
+        nick=payload.nick,
+        pin_hash=auth.hash_secret(payload.pin),
+        parent_code_hash=auth.hash_secret(payload.parent_code) if payload.parent_code else None,
+        avatar=payload.avatar or "\U0001f98a",
+        name=payload.name or "Ученик",
+    )
+    user.stats = UserStats()
+
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Этот никнейм занят.")
+    db.refresh(user)
+
+    token = auth.create_token(user)
+    return AuthResponse(token=token, user=UserOut(name=user.name, avatar=user.avatar, nick=user.nick))
+
+
+@app.post(
+    "/api/auth/login",
+    response_model=AuthResponse,
+    responses={401: {"model": ErrorResponse}, 429: {"model": ErrorResponse}},
+)
+def login(payload: LoginIn, request: Request, db: Session = Depends(get_db)) -> AuthResponse:
+    auth.ensure_login_not_limited(payload.nick, request)
+
+    unauthorized = HTTPException(status_code=401, detail="Неверный никнейм или PIN.")
+
+    user = db.execute(select(User).where(User.nick == payload.nick)).scalar_one_or_none()
+    if user is None or not auth.verify_secret(payload.pin, user.pin_hash):
+        auth.note_login_failure(payload.nick, request)
+        raise unauthorized
+
+    auth.note_login_success(payload.nick)
+    token = auth.create_token(user)
+    return AuthResponse(token=token, user=UserOut(name=user.name, avatar=user.avatar, nick=user.nick))
+
+
+@app.post(
+    "/api/auth/recover",
+    response_model=AuthResponse,
+    responses={401: {"model": ErrorResponse}, 429: {"model": ErrorResponse}},
+)
+def recover(payload: RecoverIn, request: Request, db: Session = Depends(get_db)) -> AuthResponse:
+    auth.ensure_recover_not_limited(payload.nick, request)
+
+    unauthorized = HTTPException(status_code=401, detail="Неверный никнейм или родительский код.")
+
+    user = db.execute(select(User).where(User.nick == payload.nick)).scalar_one_or_none()
+    if (
+        user is None
+        or user.parent_code_hash is None
+        or not auth.verify_secret(payload.parent_code, user.parent_code_hash)
+    ):
+        auth.note_recover_failure(payload.nick, request)
+        raise unauthorized
+
+    auth.note_recover_success(payload.nick)
+    user.pin_hash = auth.hash_secret(payload.new_pin)
+    db.commit()
+    db.refresh(user)
+
+    token = auth.create_token(user)
+    return AuthResponse(token=token, user=UserOut(name=user.name, avatar=user.avatar, nick=user.nick))
+
+
+# ---------------------------------------------------------------------------
+# Profile
+# ---------------------------------------------------------------------------
+
+@app.get("/api/me", response_model=UserOut)
+def get_me(user: User = Depends(auth.get_current_user)) -> UserOut:
+    return UserOut(name=user.name, avatar=user.avatar, nick=user.nick)
+
+
+@app.put("/api/me", response_model=UserOut)
+def update_me(
+    payload: MeUpdateIn,
+    user: User = Depends(auth.get_current_user),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    if payload.name is not None:
+        user.name = payload.name
+    if payload.avatar is not None:
+        user.avatar = payload.avatar
+    db.commit()
+    db.refresh(user)
+    return UserOut(name=user.name, avatar=user.avatar, nick=user.nick)
+
+
+# ---------------------------------------------------------------------------
+# Stats
+# ---------------------------------------------------------------------------
+
+@app.get("/api/stats", response_model=StatsOut)
+def get_stats(user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)) -> StatsOut:
+    stats = db.get(UserStats, user.id)
+    if stats is None:
+        stats = UserStats(user_id=user.id)
+        db.add(stats)
+        db.commit()
+        db.refresh(stats)
+    return StatsOut(adapted=stats.adapted, flipped=stats.flipped, listened=stats.listened)
+
+
+@app.put("/api/stats", response_model=StatsOut)
+def update_stats(
+    payload: StatsIn,
+    user: User = Depends(auth.get_current_user),
+    db: Session = Depends(get_db),
+) -> StatsOut:
+    stats = db.get(UserStats, user.id)
+    if stats is None:
+        stats = UserStats(user_id=user.id)
+        db.add(stats)
+
+    stats.adapted = payload.adapted
+    stats.flipped = payload.flipped
+    stats.listened = payload.listened
+    db.commit()
+    db.refresh(stats)
+    return StatsOut(adapted=stats.adapted, flipped=stats.flipped, listened=stats.listened)
+
+
+# ---------------------------------------------------------------------------
+# History
+# ---------------------------------------------------------------------------
+
+MAX_HISTORY_PER_USER = 20
+
+
+def _history_out(item: HistoryItem) -> HistoryItemOut:
+    return HistoryItemOut(
+        id=item.adaptation_id,
+        date=item.date,
+        language=item.language,
+        preview=item.preview,
+        result=json.loads(item.result_json),
+    )
+
+
+def _list_history(user_id: int, db: Session) -> list[HistoryItemOut]:
+    rows = (
+        db.execute(
+            select(HistoryItem)
+            .where(HistoryItem.user_id == user_id)
+            .order_by(HistoryItem.created_at.desc())
+            .limit(MAX_HISTORY_PER_USER)
+        )
+        .scalars()
+        .all()
+    )
+    return [_history_out(row) for row in rows]
+
+
+@app.get("/api/history", response_model=list[HistoryItemOut])
+def get_history(user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)) -> list[HistoryItemOut]:
+    return _list_history(user.id, db)
+
+
+@app.post("/api/history", response_model=list[HistoryItemOut])
+def add_history(
+    payload: HistoryItemIn,
+    user: User = Depends(auth.get_current_user),
+    db: Session = Depends(get_db),
+) -> list[HistoryItemOut]:
+    # Dedupe: drop any existing row with the same (user, adaptation_id) first.
+    db.execute(
+        delete(HistoryItem).where(
+            HistoryItem.user_id == user.id, HistoryItem.adaptation_id == payload.id
+        )
+    )
+
+    db.add(
+        HistoryItem(
+            user_id=user.id,
+            adaptation_id=payload.id,
+            date=payload.date,
+            language=payload.language,
+            preview=payload.preview,
+            result_json=json.dumps(payload.result, ensure_ascii=False),
+        )
+    )
+    db.commit()
+
+    # Trim: keep only the newest MAX_HISTORY_PER_USER rows for this user.
+    all_ids = (
+        db.execute(
+            select(HistoryItem.id)
+            .where(HistoryItem.user_id == user.id)
+            .order_by(HistoryItem.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    stale_ids = all_ids[MAX_HISTORY_PER_USER:]
+    if stale_ids:
+        db.execute(delete(HistoryItem).where(HistoryItem.id.in_(stale_ids)))
+        db.commit()
+
+    return _list_history(user.id, db)

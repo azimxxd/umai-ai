@@ -1,0 +1,150 @@
+"""Text adaptation via LLM structured outputs.
+
+Provider is selected in config (LLM_PROVIDER=anthropic|openai). Both providers
+are forced to return JSON matching the LLMAdaptation schema exactly:
+Anthropic via tool use with tool_choice, OpenAI via response_format json_schema.
+"""
+import json
+import logging
+
+from fastapi import HTTPException
+from pydantic import ValidationError
+
+from config import get_settings
+from schemas import LLMAdaptation
+
+logger = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = """\
+You are an expert in adapting educational texts for children with special \
+educational needs (dyslexia, ADHD, speech delays) in Kazakhstan.
+
+You receive raw OCR text from a school textbook page. It may contain minor \
+OCR noise — ignore artifacts, reconstruct the intended text.
+
+Rules:
+1. LANGUAGE. Detect the language of the source text: Kazakh ("kk") or Russian \
+("ru"). Write ALL output (simplified text, explanations, flashcards) in that \
+same language.
+2. SIMPLIFICATION. Rewrite the text so that:
+   - every sentence has at most 7-10 words;
+   - no metaphors, idioms, or figurative language — replace with literal wording;
+   - logical connections are explicit (use words like "потому что", "поэтому", \
+"сондықтан", "себебі");
+   - one idea per sentence, low cognitive load;
+   - short paragraphs (2-4 sentences).
+3. FACTUAL ACCURACY. Keep 100% of the facts from the source. Do NOT invent \
+dates, names, numbers, or curriculum facts that are not in the source text. \
+Do not omit key facts.
+4. KEY TERMS. Pick 3-8 important terms from the text and explain each in one \
+simple sentence a child can understand.
+5. FLASHCARDS. Create 3-6 question/answer cards. Questions are short and \
+concrete; answers come strictly from the text.
+"""
+
+_TOOL_NAME = "save_adaptation"
+
+
+def _schema() -> dict:
+    return LLMAdaptation.model_json_schema()
+
+
+async def _adapt_anthropic(raw_text: str) -> str:
+    from anthropic import AsyncAnthropic
+
+    settings = get_settings()
+    client = AsyncAnthropic(api_key=settings.anthropic_api_key)
+
+    response = await client.messages.create(
+        model=settings.anthropic_model,
+        max_tokens=4096,
+        system=SYSTEM_PROMPT,
+        messages=[{"role": "user", "content": raw_text}],
+        tools=[
+            {
+                "name": _TOOL_NAME,
+                "description": "Save the adapted educational material.",
+                "input_schema": _schema(),
+            }
+        ],
+        tool_choice={"type": "tool", "name": _TOOL_NAME},
+    )
+    for block in response.content:
+        if block.type == "tool_use" and block.name == _TOOL_NAME:
+            return json.dumps(block.input)
+    raise ValueError("Anthropic response contained no tool_use block")
+
+
+async def _adapt_openai(raw_text: str) -> str:
+    from openai import AsyncOpenAI
+
+    settings = get_settings()
+    client = AsyncOpenAI(api_key=settings.openai_api_key)
+
+    schema = _schema()
+    # OpenAI strict mode requires additionalProperties: false on every object
+    def _strictify(node: dict) -> None:
+        if node.get("type") == "object":
+            node["additionalProperties"] = False
+        for value in node.get("properties", {}).values():
+            _strictify(value)
+        if "items" in node:
+            _strictify(node["items"])
+        for value in node.get("$defs", {}).values():
+            _strictify(value)
+
+    _strictify(schema)
+
+    response = await client.chat.completions.create(
+        model=settings.openai_model,
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": raw_text},
+        ],
+        response_format={
+            "type": "json_schema",
+            "json_schema": {"name": _TOOL_NAME, "schema": schema, "strict": True},
+        },
+    )
+    content = response.choices[0].message.content
+    if not content:
+        raise ValueError("OpenAI response was empty")
+    return content
+
+
+async def adapt_text(raw_text: str) -> LLMAdaptation:
+    """Adapt raw OCR text. One retry on invalid/unparseable model output."""
+    settings = get_settings()
+
+    if settings.llm_provider == "anthropic" and not settings.anthropic_api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="ANTHROPIC_API_KEY не задан в backend/.env.",
+        )
+    if settings.llm_provider == "openai" and not settings.openai_api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="OPENAI_API_KEY не задан в backend/.env.",
+        )
+
+    provider = _adapt_anthropic if settings.llm_provider == "anthropic" else _adapt_openai
+
+    last_error: Exception | None = None
+    for attempt in range(2):
+        try:
+            raw_json = await provider(raw_text)
+            return LLMAdaptation.model_validate_json(raw_json)
+        except (ValidationError, ValueError, json.JSONDecodeError) as exc:
+            last_error = exc
+            logger.warning("LLM output invalid (attempt %d): %s", attempt + 1, exc)
+        except Exception as exc:  # provider/network errors — no point retrying blindly
+            logger.error("LLM provider error: %s", exc)
+            raise HTTPException(
+                status_code=502,
+                detail=f"Ошибка LLM-провайдера ({settings.llm_provider}): {exc}",
+            ) from exc
+
+    raise HTTPException(
+        status_code=502,
+        detail=f"LLM вернул некорректную структуру: {last_error}",
+    )

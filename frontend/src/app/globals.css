@@ -1,0 +1,119 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-[#f4f2fb] text-ink antialiased;
+}
+
+/* Playful blob background for hero/cards */
+.bg-confetti {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(251, 191, 36, 0.18) 0, transparent 22%),
+    radial-gradient(circle at 85% 12%, rgba(124, 58, 237, 0.14) 0, transparent 24%),
+    radial-gradient(circle at 78% 82%, rgba(52, 211, 153, 0.16) 0, transparent 22%),
+    radial-gradient(circle at 18% 85%, rgba(56, 189, 248, 0.16) 0, transparent 22%);
+}
+
+/* 3D flip effect for flashcards */
+.flip-card {
+  perspective: 1000px;
+}
+
+.flip-card-inner {
+  transform-style: preserve-3d;
+  transition: transform 0.5s;
+}
+
+.flip-card.flipped .flip-card-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-card-back {
+  transform: rotateY(180deg);
+}
+
+/* "Меньше анимаций" toggle (umai.settings.reduceMotion) — same effect as the
+   OS-level prefers-reduced-motion media query below, applied on demand. */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-card-inner {
+    transition: none;
+  }
+  .animate-wiggle,
+  .animate-float,
+  .animate-fade-in {
+    animation: none;
+  }
+
+  * ,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Reading Mode (karaoke) ---------- */
+
+.rm-theme-white {
+  --rm-bg: #ffffff;
+  --rm-text: #211a35;
+  --rm-highlight-bg: #ede9fe;
+  --rm-highlight-text: #5b21b6;
+}
+
+.rm-theme-warm {
+  --rm-bg: #fdf6e3;
+  --rm-text: #3a2e1f;
+  --rm-highlight-bg: #fde68a;
+  --rm-highlight-text: #78350f;
+}
+
+.rm-theme-dark {
+  --rm-bg: #211a35;
+  --rm-text: #f3f0ff;
+  --rm-highlight-bg: #7c3aed;
+  --rm-highlight-text: #ffffff;
+}
+
+.rm-word {
+  border-radius: 0.4em;
+  padding: 0.03em 0.12em;
+  transition: background 90ms ease-out, color 90ms ease-out, transform 90ms ease-out;
+}
+
+.rm-word-active {
+  background: var(--rm-highlight-bg);
+  color: var(--rm-highlight-text);
+  font-weight: 900;
+  transform: scale(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rm-word {
+    transition: none;
+  }
+  .rm-word-active {
+    transform: none;
+  }
+}

@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Generated content (TTS audio + word timings)
+backend/static/audio/
+
+# Local database (dev users, bcrypt hashes)
+backend/data/
+
+# Secrets
+backend/.env
+.env
+.env.*
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Android (Capacitor) build artifacts
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/local.properties
+frontend/android/.idea/
+
+# Misc
+.DS_Store

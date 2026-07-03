@@ -1,0 +1,77 @@
+/** API client and types mirroring the FastAPI Pydantic schemas. */
+
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+export interface KeyTerm {
+  term: string;
+  explanation: string;
+}
+
+export interface Flashcard {
+  question: string;
+  answer: string;
+}
+
+/** Word-level TTS timing (edge-tts WordBoundary), positional — see lib/reading.ts. */
+export interface WordTiming {
+  word: string;
+  start_ms: number;
+  end_ms: number;
+}
+
+export interface AdaptationResponse {
+  id: string;
+  simplified_text: string;
+  key_terms: KeyTerm[];
+  flashcards: Flashcard[];
+  language: "kk" | "ru" | string;
+  audio_url: string;
+  timings?: WordTiming[];
+}
+
+/** `/static/audio/<id>.mp3` -> `/static/audio/<id>.json` (sidecar timings, same path). */
+export function timingsUrlFromAudio(audioUrl: string): string {
+  return audioUrl.replace(/\.mp3$/, ".json");
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export async function adaptImage(file: File): Promise<AdaptationResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/adapt`, {
+      method: "POST",
+      body: formData,
+    });
+  } catch {
+    throw new ApiError(
+      "Сервер недоступен. Проверьте, что backend запущен на " + API_URL,
+      0,
+    );
+  }
+
+  if (!response.ok) {
+    let detail = `Ошибка сервера (${response.status})`;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body.detail) detail = body.detail;
+    } catch {
+      // non-JSON error body — keep the generic message
+    }
+    throw new ApiError(detail, response.status);
+  }
+
+  return (await response.json()) as AdaptationResponse;
+}

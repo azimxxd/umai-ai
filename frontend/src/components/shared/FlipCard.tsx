@@ -25,7 +25,7 @@ export default function FlipCard({
         }
         setFlipped((f) => !f);
       }}
-      className={`flip-card h-48 text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+      className={`flip-card h-48 w-full text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
         flipped ? "flipped" : ""
       }`}
     >

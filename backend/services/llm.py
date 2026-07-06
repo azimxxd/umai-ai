@@ -1,8 +1,10 @@
 """Text adaptation via LLM structured outputs.
 
-Provider is selected in config (LLM_PROVIDER=anthropic|openai). Both providers
-are forced to return JSON matching the LLMAdaptation schema exactly:
-Anthropic via tool use with tool_choice, OpenAI via response_format json_schema.
+Provider is selected in config (LLM_PROVIDER=anthropic|openai|hf). All providers
+must return JSON matching the LLMAdaptation schema exactly:
+Anthropic via tool use with tool_choice, OpenAI via response_format json_schema,
+Hugging Face (free router, OpenAI-compatible) via prompt-enforced JSON — strict
+schema mode is not guaranteed across router backends, so we validate and retry.
 """
 import json
 import logging
@@ -112,22 +114,92 @@ async def _adapt_openai(raw_text: str) -> str:
     return content
 
 
+_HF_JSON_INSTRUCTION = """
+
+OUTPUT FORMAT. Respond with ONLY a valid JSON object, no markdown fences, no
+commentary. The JSON must match this schema exactly (all fields required):
+{schema}
+"""
+
+
+def _strip_json_fences(text: str) -> str:
+    """Models on the free router sometimes wrap JSON in ``` fences — unwrap."""
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        first_newline = cleaned.find("\n")
+        if first_newline != -1:
+            cleaned = cleaned[first_newline + 1 :]
+        if cleaned.rstrip().endswith("```"):
+            cleaned = cleaned.rstrip()[:-3]
+    # Some models prepend text before the object despite instructions.
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start > 0 and end != -1:
+        cleaned = cleaned[start : end + 1]
+    return cleaned.strip()
+
+
+async def _adapt_hf(raw_text: str) -> str:
+    """Hugging Face Inference (router.huggingface.co, OpenAI-compatible, free tier)."""
+    from openai import AsyncOpenAI
+
+    settings = get_settings()
+    client = AsyncOpenAI(
+        base_url="https://router.huggingface.co/v1",
+        api_key=settings.hf_token,
+    )
+
+    system = SYSTEM_PROMPT + _HF_JSON_INSTRUCTION.format(
+        schema=json.dumps(_schema(), ensure_ascii=False)
+    )
+    response = await client.chat.completions.create(
+        model=settings.hf_model,
+        max_tokens=4096,
+        temperature=0.3,
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": raw_text},
+        ],
+    )
+    content = response.choices[0].message.content
+    if not content:
+        raise ValueError("HF response was empty")
+    return _strip_json_fences(content)
+
+
+_PROVIDERS = {
+    "anthropic": _adapt_anthropic,
+    "openai": _adapt_openai,
+    "hf": _adapt_hf,
+}
+
+_PROVIDER_KEY_ERRORS = {
+    "anthropic": "ANTHROPIC_API_KEY не задан в backend/.env.",
+    "openai": "OPENAI_API_KEY не задан в backend/.env.",
+    "hf": "HF_TOKEN не задан в backend/.env.",
+}
+
+
+def _provider_key_present(settings) -> bool:
+    return bool(
+        {
+            "anthropic": settings.anthropic_api_key,
+            "openai": settings.openai_api_key,
+            "hf": settings.hf_token,
+        }[settings.llm_provider]
+    )
+
+
 async def adapt_text(raw_text: str) -> LLMAdaptation:
     """Adapt raw OCR text. One retry on invalid/unparseable model output."""
     settings = get_settings()
 
-    if settings.llm_provider == "anthropic" and not settings.anthropic_api_key:
+    if not _provider_key_present(settings):
         raise HTTPException(
             status_code=500,
-            detail="ANTHROPIC_API_KEY не задан в backend/.env.",
-        )
-    if settings.llm_provider == "openai" and not settings.openai_api_key:
-        raise HTTPException(
-            status_code=500,
-            detail="OPENAI_API_KEY не задан в backend/.env.",
+            detail=_PROVIDER_KEY_ERRORS[settings.llm_provider],
         )
 
-    provider = _adapt_anthropic if settings.llm_provider == "anthropic" else _adapt_openai
+    provider = _PROVIDERS[settings.llm_provider]
 
     last_error: Exception | None = None
     for attempt in range(2):

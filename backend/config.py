@@ -19,12 +19,15 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # LLM provider switch: "anthropic" or "openai"
-    llm_provider: Literal["anthropic", "openai"] = "anthropic"
+    # LLM provider switch: "anthropic", "openai" or "hf" (Hugging Face router, free tier)
+    llm_provider: Literal["anthropic", "openai", "hf"] = "anthropic"
     anthropic_api_key: str = ""
     openai_api_key: str = ""
+    hf_token: str = ""
     anthropic_model: str = "claude-sonnet-5"
     openai_model: str = "gpt-4o"
+    # Served via the OpenAI-compatible HF router; Qwen is strong in ru/kk
+    hf_model: str = "Qwen/Qwen2.5-72B-Instruct"
 
     # OCR — path to tesseract.exe; empty string means "use PATH"
     tesseract_cmd: str = ""

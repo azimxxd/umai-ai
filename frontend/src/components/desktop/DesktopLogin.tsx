@@ -11,6 +11,7 @@ import { mergeOnFirstLogin } from "@/lib/sync";
 import { useLang } from "@/lib/i18n";
 import PinPad from "@/components/shared/PinPad";
 import LangSwitch from "@/components/shared/LangSwitch";
+import Avatar from "@/components/shared/Avatar";
 
 type Mode = "login" | "register" | "recover";
 
@@ -165,7 +166,7 @@ export default function DesktopLogin() {
                         : "bg-brand-50 hover:bg-brand-100"
                     }`}
                   >
-                    {a}
+                    <Avatar avatar={a} className="h-full w-full" alt="" />
                   </button>
                 ))}
               </div>

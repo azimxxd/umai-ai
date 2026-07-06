@@ -39,6 +39,7 @@ import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
 import DesktopShell from "@/components/desktop/DesktopShell";
 import LangSwitch from "@/components/shared/LangSwitch";
+import Avatar from "@/components/shared/Avatar";
 
 const RATE_OPTIONS: ReadingSettings["rate"][] = [0.75, 1, 1.25];
 const FONT_SIZE_OPTIONS: AppSettings["appFontSize"][] = [1, 2, 3];
@@ -152,7 +153,7 @@ export default function DesktopProfile() {
               role="img"
               aria-label={t("profile.avatar.display", { a: profile.avatar })}
             >
-              {profile.avatar}
+              <Avatar avatar={profile.avatar} className="h-full w-full" alt="" />
             </div>
 
             {editingName ? (
@@ -204,7 +205,7 @@ export default function DesktopProfile() {
                       : "bg-white/20 hover:bg-white/35"
                   }`}
                 >
-                  {a}
+                  <Avatar avatar={a} className="h-full w-full" alt="" />
                 </button>
               ))}
             </div>

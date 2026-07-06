@@ -14,6 +14,7 @@ import {
   clearParentToken,
   getParentNick,
 } from "@/lib/parentAuth";
+import Avatar from "@/components/shared/Avatar";
 
 const ACTIVITY_WINDOW_DAYS = 21;
 
@@ -184,7 +185,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
         <div className="flex items-center justify-between gap-4 rounded-2xl bg-white p-5 shadow-clay-soft">
           <div className="flex items-center gap-3">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-100 text-3xl">
-              {overview.avatar}
+              <Avatar avatar={overview.avatar} className="h-full w-full" alt="" />
             </div>
             <div>
               <p className="text-lg font-black text-ink">{overview.name}</p>

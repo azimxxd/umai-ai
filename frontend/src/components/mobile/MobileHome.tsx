@@ -29,6 +29,7 @@ import { useLang } from "@/lib/i18n";
 import BottomNav from "@/components/mobile/BottomNav";
 import FlipCard from "@/components/shared/FlipCard";
 import InstallHint from "@/components/mobile/InstallHint";
+import Avatar from "@/components/shared/Avatar";
 
 const WEEK_GOAL = 5;
 
@@ -153,7 +154,7 @@ export default function MobileHome() {
               role="img"
               aria-label={t("profile.avatar.display", { a: profile.avatar })}
             >
-              {profile.avatar}
+              <Avatar avatar={profile.avatar} className="h-full w-full" alt="" />
             </div>
             <div>
               <h1 className="text-2xl font-black leading-tight text-ink">

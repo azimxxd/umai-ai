@@ -14,6 +14,7 @@ import {
 } from "@/lib/profile";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
+import Avatar from "@/components/shared/Avatar";
 
 export default function DesktopShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -121,7 +122,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
               className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sunny-300 to-sunny-500 text-lg shadow-clay-sunny"
               aria-hidden="true"
             >
-              {profile?.avatar ?? "🦊"}
+              <Avatar avatar={profile?.avatar ?? "🦊"} className="h-full w-full" alt="" />
             </span>
             {t("nav.profileLink")}
             <ChevronRight className="h-4 w-4" aria-hidden="true" />

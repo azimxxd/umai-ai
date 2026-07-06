@@ -28,6 +28,22 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4o"
     # Served via the OpenAI-compatible HF router; Qwen is strong in ru/kk
     hf_model: str = "Qwen/Qwen2.5-72B-Instruct"
+    # Tried in order when the primary model errors (429/5xx/timeout)
+    hf_fallback_models: str = (
+        "meta-llama/Llama-3.3-70B-Instruct,Qwen/Qwen2.5-7B-Instruct"
+    )
+    # Abuse guards for /api/adapt
+    adapt_rate_per_hour: int = 20
+    adapt_max_chars: int = 8000
+
+    @property
+    def hf_model_chain(self) -> list[str]:
+        chain = [self.hf_model.strip()]
+        for m in self.hf_fallback_models.split(","):
+            m = m.strip()
+            if m and m not in chain:
+                chain.append(m)
+        return chain
 
     # OCR — path to tesseract.exe; empty string means "use PATH"
     tesseract_cmd: str = ""

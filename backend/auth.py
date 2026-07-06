@@ -265,6 +265,26 @@ def note_tts_attempt(user_id: int) -> None:
     )
 
 
+def ensure_adapt_not_limited(request: Request) -> None:
+    """Call BEFORE the OCR→LLM pipeline. 429 if this IP exceeded the hourly quota.
+
+    /api/adapt is reachable without auth (guest mode), so the quota is per-IP —
+    the free LLM tier is the resource being protected."""
+    _ensure_not_locked(f"adapt:ip:{_client_ip(request)}")
+
+
+def note_adapt_attempt(request: Request) -> None:
+    """Count every adapt call toward the per-IP hourly quota."""
+    from config import get_settings
+
+    _note_failure(
+        f"adapt:ip:{_client_ip(request)}",
+        get_settings().adapt_rate_per_hour,
+        _TTS_WINDOW_SECONDS,
+        _TTS_WINDOW_SECONDS,  # over the hourly cap → blocked until the window rolls
+    )
+
+
 def ensure_parent_login_not_limited(nick: str, request: Request) -> None:
     """Separate `parent:` namespace so parent-login attempts don't consume
     the child recover/login quota. Same thresholds as recover."""

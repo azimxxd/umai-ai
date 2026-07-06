@@ -77,7 +77,11 @@ async def health() -> dict:
     response_model=AdaptationResponse,
     responses={422: {"model": ErrorResponse}, 500: {"model": ErrorResponse}, 502: {"model": ErrorResponse}},
 )
-async def adapt(file: UploadFile = File(...)) -> AdaptationResponse:
+async def adapt(request: Request, file: UploadFile = File(...)) -> AdaptationResponse:
+    # Abuse guard: the free LLM tier sits behind this endpoint; quota is per-IP.
+    auth.ensure_adapt_not_limited(request)
+    auth.note_adapt_attempt(request)
+
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(
             status_code=422,

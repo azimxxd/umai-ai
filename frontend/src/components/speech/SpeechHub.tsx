@@ -89,25 +89,23 @@ const TILES: Tile[] = [
     href: "/speech/warmup",
     label: "Разминка",
     icon: BookOpenText,
-    gradient: "from-slate-200 to-slate-300",
-    textClass: "text-ink/50",
-    disabled: true,
+    gradient: "from-sunny-300 to-sunny-500",
+    textClass: "text-ink",
   },
   {
     href: "/speech/breath",
     label: "Задуй свечу",
     icon: Wind,
-    gradient: "from-slate-200 to-slate-300",
-    textClass: "text-ink/50",
-    disabled: true,
+    gradient: "from-sky-400 to-brand-500",
+    textClass: "text-white",
   },
   {
-    href: "/speech/reading",
+    // Reverse karaoke lives inside the reading overlay: open a text, press «Теперь ты!».
+    href: "/dashboard",
     label: "Читай вслух",
     icon: BookOpenText,
-    gradient: "from-slate-200 to-slate-300",
-    textClass: "text-ink/50",
-    disabled: true,
+    gradient: "from-brand-400 to-brand-600",
+    textClass: "text-white",
   },
 ];
 

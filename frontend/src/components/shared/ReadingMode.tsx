@@ -14,6 +14,12 @@ import { API_URL, ApiError, type WordTiming } from "@/lib/api";
 import { recordListen } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
 import {
+  matchWords,
+  speechSupported,
+  startRecognition,
+  type RecognitionHandle,
+} from "@/lib/speech";
+import {
   DEFAULT_READING,
   buildSentenceFallback,
   buildWords,
@@ -24,7 +30,6 @@ import {
   saveReadingSettings,
   type ReadingSettings,
   type SentenceTiming,
-  type Word,
 } from "@/lib/reading";
 
 export interface ReadingModeProps {
@@ -50,6 +55,14 @@ const THEME_CLASS: Record<ReadingSettings["theme"], string> = {
 };
 
 type AudioState = "resolving" | "ready" | "unavailable";
+type OverlayMode = "listen" | "speak";
+type SpeechPhase = "idle" | "listening" | "finished";
+
+interface SpeechResult {
+  readCount: number;
+  total: number;
+  stars: number;
+}
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -86,16 +99,57 @@ export default function ReadingMode({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
+  const [overlayMode, setOverlayMode] = useState<OverlayMode>("listen");
+  const [speechPhase, setSpeechPhase] = useState<SpeechPhase>("idle");
+  const [readWordFlags, setReadWordFlags] = useState<boolean[]>([]);
+  const [speechMessage, setSpeechMessage] = useState("");
+  const [speechResult, setSpeechResult] = useState<SpeechResult | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const recognitionRef = useRef<RecognitionHandle | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastIndexRef = useRef(-1);
   const lastScrollRef = useRef(0);
   const listenCountedRef = useRef(false);
   const resolveTokenRef = useRef(0);
+  const speechTokenRef = useRef(0);
+  const speechFinishedRef = useRef(false);
+  const readWordFlagsRef = useRef<boolean[]>([]);
+  const speechTargetsRef = useRef<{ targetWords: string[]; wordIndices: number[] }>({
+    targetWords: [],
+    wordIndices: [],
+  });
 
   const reducedMotion = usePrefersReducedMotion();
+
+  const stopRecognition = useCallback(() => {
+    speechTokenRef.current += 1;
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+    recognitionRef.current = null;
+    try {
+      recognition.stop();
+    } catch (err) {
+      console.warn("Speech recognition stop failed", err);
+    }
+  }, []);
+
+  const resetAudioHighlight = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setActiveIndex(-1);
+    lastIndexRef.current = -1;
+  }, []);
+
+  const handleClose = useCallback(() => {
+    stopRecognition();
+    const audio = audioRef.current;
+    if (audio) audio.muted = false;
+    onClose();
+  }, [onClose, stopRecognition]);
 
   // Portal target must wait for client mount (SSR-safe, static export).
   useEffect(() => setMounted(true), []);
@@ -109,11 +163,11 @@ export default function ReadingMode({
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") handleClose();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  }, [open, handleClose]);
 
   // Lock body scroll while open.
   useEffect(() => {
@@ -124,6 +178,27 @@ export default function ReadingMode({
       document.body.style.overflow = prev;
     };
   }, [open]);
+
+  // Stop speech recognition if the portal closes or unmounts mid-session.
+  useEffect(() => {
+    if (!open) {
+      stopRecognition();
+      const audio = audioRef.current;
+      if (audio) audio.muted = false;
+      setOverlayMode("listen");
+      setSpeechPhase("idle");
+      setSpeechMessage("");
+      setSpeechResult(null);
+      setReadWordFlags([]);
+      readWordFlagsRef.current = [];
+      speechFinishedRef.current = false;
+      return;
+    }
+
+    return () => {
+      stopRecognition();
+    };
+  }, [open, stopRecognition]);
 
   const words = useMemo(
     () => buildWords(text, resolvedTimings),
@@ -137,6 +212,54 @@ export default function ReadingMode({
     });
     return withIndex;
   }, [words]);
+
+  const speechTargets = useMemo(() => {
+    const targetWords: string[] = [];
+    const wordIndices: number[] = [];
+    words.forEach((w, i) => {
+      if (!w.isSpace) {
+        targetWords.push(w.text);
+        wordIndices.push(i);
+      }
+    });
+    return { targetWords, wordIndices };
+  }, [words]);
+
+  const totalSpeechWords = speechTargets.targetWords.length;
+  const readCount = useMemo(
+    () => readWordFlags.filter(Boolean).length,
+    [readWordFlags],
+  );
+  const readWordIndices = useMemo(() => {
+    const indices = new Set<number>();
+    readWordFlags.forEach((read, i) => {
+      if (!read) return;
+      const wordIndex = speechTargets.wordIndices[i];
+      if (typeof wordIndex === "number") indices.add(wordIndex);
+    });
+    return indices;
+  }, [readWordFlags, speechTargets]);
+
+  useEffect(() => {
+    speechTargetsRef.current = speechTargets;
+  }, [speechTargets]);
+
+  useEffect(() => {
+    readWordFlagsRef.current = readWordFlags;
+  }, [readWordFlags]);
+
+  useEffect(() => {
+    if (overlayMode !== "speak") return;
+    setReadWordFlags((prev) => {
+      if (prev.length === totalSpeechWords) return prev;
+      const next = Array.from(
+        { length: totalSpeechWords },
+        (_, i) => prev[i] ?? false,
+      );
+      readWordFlagsRef.current = next;
+      return next;
+    });
+  }, [overlayMode, totalSpeechWords]);
 
   const sentenceFallback = useMemo<SentenceTiming[]>(() => {
     if (resolvedTimings.length > 0) return [];
@@ -275,6 +398,156 @@ export default function ReadingMode({
     saveReadingSettings(next);
   }, []);
 
+  const finishSpeechSession = useCallback(
+    (matchedCount: number, stopCurrentRecognition: boolean) => {
+      if (speechFinishedRef.current) return;
+      const total = speechTargetsRef.current.targetWords.length;
+      const safeCount = Math.min(Math.max(matchedCount, 0), total);
+      if (safeCount <= 0 || total <= 0) return;
+
+      speechFinishedRef.current = true;
+      if (stopCurrentRecognition) stopRecognition();
+
+      const ratio = safeCount / total;
+      const stars = ratio >= 0.8 ? 3 : ratio >= 0.5 ? 2 : 1;
+      setSpeechPhase("finished");
+      setSpeechResult({ readCount: safeCount, total, stars });
+      recordActivity("speech", { stars });
+    },
+    [stopRecognition],
+  );
+
+  const endSpeechSessionGracefully = useCallback(
+    (stopCurrentRecognition: boolean) => {
+      if (!stopCurrentRecognition) {
+        recognitionRef.current = null;
+        speechTokenRef.current += 1;
+      }
+      const matchedCount = readWordFlagsRef.current.filter(Boolean).length;
+      if (matchedCount > 0) {
+        finishSpeechSession(matchedCount, stopCurrentRecognition);
+        return;
+      }
+      if (stopCurrentRecognition) stopRecognition();
+      setSpeechPhase("idle");
+      setSpeechMessage((message) =>
+        message || "Можно попробовать ещё раз, когда будешь готов.",
+      );
+    },
+    [finishSpeechSession, stopRecognition],
+  );
+
+  const startSpeechSession = useCallback(() => {
+    speechTargetsRef.current = speechTargets;
+    const targets = speechTargets.targetWords;
+    if (targets.length === 0 || !speechSupported()) return;
+
+    stopRecognition();
+
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.muted = true;
+    }
+    setIsPlaying(false);
+    resetAudioHighlight();
+
+    const emptyFlags = Array.from({ length: targets.length }, () => false);
+    readWordFlagsRef.current = emptyFlags;
+    speechFinishedRef.current = false;
+    setReadWordFlags(emptyFlags);
+    setSpeechResult(null);
+    setSpeechMessage("");
+    setOverlayMode("speak");
+    setSpeechPhase("listening");
+
+    const token = speechTokenRef.current + 1;
+    speechTokenRef.current = token;
+    const handle = startRecognition({
+      lang: language === "kk" ? "kk" : "ru",
+      onResult: (spokenWords, _final) => {
+        if (speechTokenRef.current !== token) return;
+        const currentTargets = speechTargetsRef.current.targetWords;
+        const matches = matchWords(currentTargets, spokenWords);
+        const previous = readWordFlagsRef.current;
+        const next = currentTargets.map(
+          (_, i) => Boolean(previous[i]) || Boolean(matches[i]),
+        );
+        readWordFlagsRef.current = next;
+        setReadWordFlags(next);
+      },
+      onError: (message) => {
+        if (speechTokenRef.current !== token) return;
+        setSpeechMessage(message || "Не удалось услышать голос. Попробуй ещё раз.");
+        endSpeechSessionGracefully(true);
+      },
+      onEnd: () => {
+        if (speechTokenRef.current !== token) return;
+        endSpeechSessionGracefully(false);
+      },
+    });
+
+    if (speechTokenRef.current !== token) {
+      try {
+        handle?.stop();
+      } catch (err) {
+        console.warn("Speech recognition stop failed", err);
+      }
+      return;
+    }
+
+    if (!handle) {
+      setSpeechPhase("idle");
+      setSpeechMessage("Микрофон сейчас недоступен. Можно попробовать ещё раз.");
+      return;
+    }
+    recognitionRef.current = handle;
+  }, [
+    endSpeechSessionGracefully,
+    language,
+    resetAudioHighlight,
+    speechTargets,
+    stopRecognition,
+  ]);
+
+  const handleStopSpeech = useCallback(() => {
+    const matchedCount = readWordFlagsRef.current.filter(Boolean).length;
+    if (matchedCount > 0) {
+      finishSpeechSession(matchedCount, true);
+      return;
+    }
+    stopRecognition();
+    setSpeechPhase("idle");
+    setSpeechMessage("Можно начать ещё раз, когда будешь готов.");
+  }, [finishSpeechSession, stopRecognition]);
+
+  const returnToListenMode = useCallback(() => {
+    stopRecognition();
+    const audio = audioRef.current;
+    if (audio) audio.muted = false;
+    resetAudioHighlight();
+    readWordFlagsRef.current = [];
+    speechFinishedRef.current = false;
+    setReadWordFlags([]);
+    setSpeechResult(null);
+    setSpeechMessage("");
+    setSpeechPhase("idle");
+    setOverlayMode("listen");
+  }, [resetAudioHighlight, stopRecognition]);
+
+  useEffect(() => {
+    if (overlayMode !== "speak" || speechPhase !== "listening") return;
+    if (totalSpeechWords > 0 && readCount >= totalSpeechWords) {
+      finishSpeechSession(readCount, true);
+    }
+  }, [
+    finishSpeechSession,
+    overlayMode,
+    readCount,
+    speechPhase,
+    totalSpeechWords,
+  ]);
+
   const handlePlayPause = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -305,6 +578,7 @@ export default function ReadingMode({
 
   const hasAudio = audioState === "ready" && !!resolvedAudioUrl;
   const fontSize = FONT_SCALE[settings.fontSize];
+  const canSpeak = speechSupported() && totalSpeechWords > 0;
 
   const overlay = (
     <div
@@ -332,7 +606,7 @@ export default function ReadingMode({
           </button>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Закрыть режим чтения"
             className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
@@ -524,9 +798,17 @@ export default function ReadingMode({
               <span
                 key={i}
                 data-wi={i}
-                className={
-                  activeWordIndices.has(i) ? "rm-word rm-word-active" : "rm-word"
-                }
+                className={[
+                  "rm-word",
+                  overlayMode === "speak" && readWordIndices.has(i)
+                    ? "rm-word-read"
+                    : "",
+                  overlayMode === "listen" && activeWordIndices.has(i)
+                    ? "rm-word-active"
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
               >
                 {w.text}
               </span>
@@ -566,52 +848,130 @@ export default function ReadingMode({
 
       {/* Bottom controls */}
       <div className="border-t border-black/5 bg-white/70 px-4 py-3 backdrop-blur sm:px-6">
-        {hasAudio ? (
-          <div className="mx-auto flex max-w-3xl items-center gap-3">
-            <button
-              type="button"
-              onClick={handleRestart}
-              aria-label="Начать сначала"
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-            >
-              <RotateCcw className="h-6 w-6" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={handlePlayPause}
-              aria-label={isPlaying ? "Пауза" : "Слушать"}
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-            >
-              {isPlaying ? (
-                <Pause className="h-7 w-7" aria-hidden="true" />
-              ) : (
-                <Play className="h-7 w-7" aria-hidden="true" />
-              )}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={duration || 0}
-              step={0.1}
-              value={currentTime}
-              onChange={handleScrub}
-              aria-label="Перемотка"
-              className="h-3 flex-1 cursor-pointer accent-brand-500"
-            />
+        {overlayMode === "speak" ? (
+          <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
+            <p className="text-sm font-black text-ink/70">
+              Прочитано {readCount} из {totalSpeechWords}
+            </p>
+            {speechMessage && (
+              <p className="text-sm font-bold text-ink/60">{speechMessage}</p>
+            )}
+            {speechResult ? (
+              <div className="w-full rounded-2xl bg-white/90 px-4 py-3 shadow-clay-soft">
+                <p className="text-lg font-black text-ink">
+                  Ты прочитал {speechResult.readCount} из {speechResult.total} слов!
+                </p>
+                <p
+                  className="mt-1 text-2xl"
+                  aria-label={`Звёзд: ${speechResult.stars}`}
+                >
+                  {"⭐".repeat(speechResult.stars)}
+                </p>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={startSpeechSession}
+                    className="h-12 flex-1 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-4 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  >
+                    Ещё раз
+                  </button>
+                  <button
+                    type="button"
+                    onClick={returnToListenMode}
+                    className="h-12 flex-1 rounded-xl bg-white px-4 text-sm font-extrabold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  >
+                    Слушать
+                  </button>
+                </div>
+              </div>
+            ) : speechPhase === "listening" ? (
+              <button
+                type="button"
+                onClick={handleStopSpeech}
+                className="h-12 rounded-xl bg-white px-6 text-sm font-extrabold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              >
+                Стоп
+              </button>
+            ) : (
+              <div className="flex w-full flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={startSpeechSession}
+                  className="h-12 flex-1 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-4 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  Ещё раз
+                </button>
+                <button
+                  type="button"
+                  onClick={returnToListenMode}
+                  className="h-12 flex-1 rounded-xl bg-white px-4 text-sm font-extrabold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  Слушать
+                </button>
+              </div>
+            )}
           </div>
-        ) : audioState === "resolving" ? (
-          <p className="text-center text-sm font-bold text-ink/50">
-            Готовим озвучку…
-          </p>
         ) : (
-          <p className="text-center text-sm font-bold text-ink/50">
-            Читай в своём темпе — настройки шрифта работают и без звука.
-          </p>
-        )}
-        {usingSentenceFallback && hasAudio && (
-          <p className="mt-1 text-center text-[0.7rem] font-semibold text-ink/40">
-            Подсветка по предложениям (для этой записи нет точных таймингов слов)
-          </p>
+          <>
+            {hasAudio ? (
+              <div className="mx-auto flex max-w-3xl items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleRestart}
+                  aria-label="Начать сначала"
+                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  <RotateCcw className="h-6 w-6" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePlayPause}
+                  aria-label={isPlaying ? "Пауза" : "Слушать"}
+                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  {isPlaying ? (
+                    <Pause className="h-7 w-7" aria-hidden="true" />
+                  ) : (
+                    <Play className="h-7 w-7" aria-hidden="true" />
+                  )}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={duration || 0}
+                  step={0.1}
+                  value={currentTime}
+                  onChange={handleScrub}
+                  aria-label="Перемотка"
+                  className="h-3 flex-1 cursor-pointer accent-brand-500"
+                />
+              </div>
+            ) : audioState === "resolving" ? (
+              <p className="text-center text-sm font-bold text-ink/50">
+                Готовим озвучку…
+              </p>
+            ) : (
+              <p className="text-center text-sm font-bold text-ink/50">
+                Читай в своём темпе — настройки шрифта работают и без звука.
+              </p>
+            )}
+            {canSpeak && (
+              <div className="mx-auto mt-3 flex max-w-3xl justify-center">
+                <button
+                  type="button"
+                  onClick={startSpeechSession}
+                  className="h-12 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-5 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  Теперь ты! 🎤
+                </button>
+              </div>
+            )}
+            {usingSentenceFallback && hasAudio && (
+              <p className="mt-1 text-center text-[0.7rem] font-semibold text-ink/40">
+                Подсветка по предложениям (для этой записи нет точных таймингов слов)
+              </p>
+            )}
+          </>
         )}
       </div>
     </div>

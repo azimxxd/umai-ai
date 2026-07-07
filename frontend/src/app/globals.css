@@ -80,6 +80,8 @@ body {
   --rm-text: #211a35;
   --rm-highlight-bg: #ede9fe;
   --rm-highlight-text: #5b21b6;
+  --rm-read-bg: #bbf7d0;
+  --rm-read-text: #166534;
 }
 
 .rm-theme-warm {
@@ -87,6 +89,8 @@ body {
   --rm-text: #3a2e1f;
   --rm-highlight-bg: #fde68a;
   --rm-highlight-text: #78350f;
+  --rm-read-bg: #a7f3d0;
+  --rm-read-text: #065f46;
 }
 
 .rm-theme-dark {
@@ -94,6 +98,8 @@ body {
   --rm-text: #f3f0ff;
   --rm-highlight-bg: #7c3aed;
   --rm-highlight-text: #ffffff;
+  --rm-read-bg: #34d399;
+  --rm-read-text: #052e1b;
 }
 
 .rm-word {
@@ -107,6 +113,12 @@ body {
   color: var(--rm-highlight-text);
   font-weight: 900;
   transform: scale(1.04);
+}
+
+.rm-word-read {
+  background: var(--rm-read-bg);
+  color: var(--rm-read-text);
+  font-weight: 900;
 }
 
 @media (prefers-reduced-motion: reduce) {

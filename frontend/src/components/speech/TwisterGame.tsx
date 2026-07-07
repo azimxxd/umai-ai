@@ -18,7 +18,10 @@ import {
   appendExtraTwisters,
   getExtraTwisters,
   getSpeechSettings,
+  saveSpeechSettings,
 } from "@/lib/speechSettings";
+import { useLang } from "@/lib/i18n";
+import SoundPicker from "@/components/speech/SoundPicker";
 
 const SESSION_SIZE = 5;
 const MAX_ATTEMPTS = 3;
@@ -45,10 +48,13 @@ function buildSession(): Twister[] {
   return shuffle(source).slice(0, SESSION_SIZE);
 }
 
-function accuracyLabel(pct: number): string {
-  if (pct >= 0.8) return "Отлично! 🎉";
-  if (pct >= 0.5) return "Почти получилось!";
-  return "Давай ещё разок";
+function accuracyLabel(
+  pct: number,
+  t: (key: string, vars?: Record<string, string | number>) => string,
+): string {
+  if (pct >= 0.8) return t("twister.feedback.great");
+  if (pct >= 0.5) return t("twister.feedback.good");
+  return t("twister.feedback.retry");
 }
 
 function starsFor(avgAccuracy: number): 1 | 2 | 3 {
@@ -117,13 +123,11 @@ function ConfettiBurst() {
 }
 
 export default function TwisterGame() {
-  const [sessionKey, setSessionKey] = useState(0);
-  const queue = useMemo(
-    () => buildSession(),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sessionKey],
-  );
-
+  const { lang, t } = useLang();
+  const [settingsReady, setSettingsReady] = useState(false);
+  const [needsSoundPicker, setNeedsSoundPicker] = useState(false);
+  const [selectedSounds, setSelectedSounds] = useState<string[]>([]);
+  const [queue, setQueue] = useState<Twister[]>([]);
   const [index, setIndex] = useState(0);
   const [attempt, setAttempt] = useState(1);
   const [matched, setMatched] = useState<boolean[]>([]);
@@ -149,6 +153,15 @@ export default function TwisterGame() {
   );
   const fontSize = getReadingSettings().fontSize;
   const canUseMic = speechSupported();
+
+  useEffect(() => {
+    const settings = getSpeechSettings();
+    const needsPicker = settings.sounds.length === 0;
+    setSelectedSounds(settings.sounds);
+    setNeedsSoundPicker(needsPicker);
+    setQueue(needsPicker ? [] : buildSession());
+    setSettingsReady(true);
+  }, []);
 
   // Reset per-twister state when moving to a new item in the queue.
   useEffect(() => {
@@ -191,7 +204,7 @@ export default function TwisterGame() {
     }
     setVoiceState("loading");
     try {
-      const result = await postTTS(current.text, "ru");
+      const result = await postTTS(current.text, lang);
       const fullUrl = `${API_URL}${result.audio_url}`;
       audioCacheRef.current.set(cacheKey, fullUrl);
       setVoiceState("idle");
@@ -209,7 +222,7 @@ export default function TwisterGame() {
     const correctCount = matchedFlags.filter(Boolean).length;
     const pct = targetWords.length > 0 ? correctCount / targetWords.length : 0;
     setMatched(matchedFlags);
-    setFeedback(accuracyLabel(pct));
+    setFeedback(accuracyLabel(pct, t));
 
     const advance = pct >= 0.5 || attempt >= MAX_ATTEMPTS;
     if (advance) {
@@ -238,7 +251,7 @@ export default function TwisterGame() {
     setMicError(null);
     setListening(true);
     const handle = startRecognition({
-      lang: "ru",
+      lang,
       onResult: (words, final) => {
         const flags = matchWords(targetWords, words);
         setMatched(flags);
@@ -255,16 +268,38 @@ export default function TwisterGame() {
         setListening(false);
       },
     });
-    recognitionRef.current = handle;
+      recognitionRef.current = handle;
     if (!handle) {
       setListening(false);
-      setMicError("Микрофон недоступен.");
+      setMicError(t("twister.micUnavailable"));
     }
   }
 
   function stopListening() {
     recognitionRef.current?.stop();
     setListening(false);
+  }
+
+  function confirmSounds(picked: string[]) {
+    if (picked.length === 0) return;
+    recognitionRef.current?.stop();
+    audioCacheRef.current.clear();
+    playedOnceRef.current.clear();
+    saveSpeechSettings({ sounds: picked });
+    setSelectedSounds(picked);
+    setQueue(buildSession());
+    setNeedsSoundPicker(false);
+    setIndex(0);
+    setAttempt(1);
+    setMatched([]);
+    setListening(false);
+    setMicError(null);
+    setVoiceState("idle");
+    setFeedback(null);
+    setAccuracies([]);
+    setFinished(false);
+    setRecorded(false);
+    setMoreError(null);
   }
 
   /** No-mic fallback: self-assessment buttons instead of recognition. */
@@ -278,7 +313,7 @@ export default function TwisterGame() {
     setMoreError(null);
     try {
       const settings = getSpeechSettings();
-      const sound = settings.sounds[0] ?? "Р";
+      const sound = settings.sounds[0] ?? t("speech.defaultSound");
       const token = getToken();
       const res = await fetch(`${API_URL}/api/speech/twisters`, {
         method: "POST",
@@ -286,58 +321,87 @@ export default function TwisterGame() {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ sound, language: "ru" }),
+        body: JSON.stringify({ sound, language: lang }),
       });
       if (res.status === 429) {
-        setMoreError("ИИ отдыхает, попробуй позже 😴");
+        setMoreError(t("twister.aiBusy"));
         return;
       }
       if (!res.ok) {
-        setMoreError("Не получилось придумать новые. Попробуй ещё раз.");
+        setMoreError(t("twister.aiFailed"));
         return;
       }
       const data = (await res.json()) as { twisters?: string[] };
       const items = (data.twisters ?? []).map((text) => ({ text, sound }));
       if (items.length > 0) appendExtraTwisters(items);
-      setSessionKey((k) => k + 1);
+      setQueue(buildSession());
       setIndex(0);
       setAccuracies([]);
       setFinished(false);
       setRecorded(false);
     } catch {
-      setMoreError("Сервер недоступен. Попробуй позже.");
+      setMoreError(t("twister.serverUnavailable"));
     } finally {
       setFetchingMore(false);
     }
   }
 
   function restart() {
-    setSessionKey((k) => k + 1);
+    setQueue(buildSession());
     setIndex(0);
     setAccuracies([]);
     setFinished(false);
     setRecorded(false);
   }
 
+  if (!settingsReady) {
+    return (
+      <section
+        aria-busy="true"
+        className="flex flex-1 items-center justify-center rounded-blob bg-white p-10 shadow-clay-soft"
+      >
+        <div className="h-16 w-16 animate-pulse rounded-blob bg-brand-100" />
+      </section>
+    );
+  }
+
+  if (needsSoundPicker) {
+    return (
+      <SoundPicker
+        initialSelected={selectedSounds}
+        onDone={confirmSounds}
+        ariaLabelKey="soundPicker.twisters.aria"
+        titleKey="soundPicker.twisters.title"
+        descriptionKey="soundPicker.twisters.description"
+        doneKey="soundPicker.start"
+      />
+    );
+  }
+
   // ---------- empty queue (no sounds picked / no matching content) ----------
   if (queue.length === 0) {
     return (
       <section
-        aria-label="Нет скороговорок"
+        aria-label={t("twister.empty.aria")}
         className="flex flex-1 flex-col items-center justify-center gap-4 rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
         <p className="text-lg font-extrabold text-ink/80">
-          Скороговорок пока нет
+          {t("twister.empty.title")}
         </p>
-        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/50">
-          Выбери звуки для тренировки на экране логопеда.
+        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
+          {t("twister.empty.body")}
         </p>
-        <Link
-          href="/speech"
-          className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-6 py-3 text-base font-extrabold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedSounds(getSpeechSettings().sounds);
+            setQueue([]);
+            setNeedsSoundPicker(true);
+          }}
+          className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-3 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
         >
-          Назад к логопеду
-        </Link>
+          {t("twister.empty.select")}
+        </button>
       </section>
     );
   }
@@ -351,14 +415,14 @@ export default function TwisterGame() {
     const stars = starsFor(avg);
     return (
       <section
-        aria-label="Результат тренировки"
+        aria-label={t("twister.result.aria")}
         className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
         {stars >= 2 && <ConfettiBurst />}
-        <div className="rounded-blob bg-gradient-to-br from-sunny-300 to-sunny-500 p-5 shadow-clay-sunny">
-          <Sparkles className="h-10 w-10 text-ink" aria-hidden="true" />
+        <div className="rounded-blob bg-gradient-to-br from-coral-400 to-coral-500 p-5 shadow-clay-coral">
+          <Sparkles className="h-10 w-10 text-white" aria-hidden="true" />
         </div>
-        <div className="flex items-center gap-2" role="img" aria-label={`${stars} из 3 звёзд`}>
+        <div className="flex items-center gap-2" role="img" aria-label={t("twister.stars.aria", { stars })}>
           {[1, 2, 3].map((n) => (
             <Star
               key={n}
@@ -371,37 +435,37 @@ export default function TwisterGame() {
         </div>
         <p className="text-lg font-extrabold text-ink/80">
           {stars === 3
-            ? "Ты настоящий скороговорщик!"
+            ? t("twister.result.3")
             : stars === 2
-              ? "Отличная тренировка!"
-              : "Молодец, что тренировался!"}
+              ? t("twister.result.2")
+              : t("twister.result.1")}
         </p>
         {moreError && (
-          <p className="max-w-xs text-sm font-semibold text-ink/50">{moreError}</p>
+          <p className="max-w-xs text-sm font-semibold text-ink/60">{moreError}</p>
         )}
         <div className="flex w-full flex-col gap-3 sm:flex-row">
           <button
             type="button"
             onClick={restart}
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             <RotateCcw className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
-            Ещё раз
+            {t("speech.common.again")}
           </button>
           <button
             type="button"
             onClick={fetchMore}
             disabled={fetchingMore}
-            className="flex-1 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-6 py-3 text-base font-extrabold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-60"
+            className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-3 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
           >
             <Sparkles className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
-            {fetchingMore ? "Придумываем…" : "Ещё! ✨"}
+            {fetchingMore ? t("twister.more.loading") : t("twister.more")}
           </button>
           <Link
             href="/speech"
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
-            Назад
+            {t("speech.common.back")}
           </Link>
         </div>
       </section>
@@ -411,23 +475,25 @@ export default function TwisterGame() {
   // ---------- exercise screen ----------
   return (
     <section
-      aria-label="Скороговорка"
+      aria-label={t("twister.aria")}
       className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
     >
-      <div className="flex items-center justify-between text-xs font-extrabold text-ink/50">
-        <span>
-          {index + 1} из {queue.length}
-        </span>
-        <span>Попытка {attempt} из {MAX_ATTEMPTS}</span>
+      <div className="flex flex-col gap-1 text-sm font-extrabold text-ink/70">
+        <span>{t("twister.status", { current: index + 1, total: queue.length })}</span>
+        {attempt > 1 && (
+          <span className="text-utility font-bold text-ink/60">
+            {t("twister.gentleAttempt", { attempt, max: MAX_ATTEMPTS })}
+          </span>
+        )}
       </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-brand-50">
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all duration-300"
+          className="h-full rounded-full bg-gradient-to-r from-coral-400 to-coral-500 transition-all duration-300"
           style={{ width: `${Math.round((index / queue.length) * 100)}%` }}
         />
       </div>
 
-      <div className="flex flex-col items-center gap-3 rounded-blob bg-gradient-to-br from-brand-50 to-white px-6 py-8 text-center shadow-clay-soft">
+      <div className="flex flex-col items-center gap-3 rounded-blob bg-gradient-to-br from-coral-50 to-white px-6 py-8 text-center shadow-clay-soft">
         <p className={`${FONT_SIZE_CLASS[fontSize]} font-black leading-snug text-ink`}>
           {targetWords.map((w, i) => (
             <span
@@ -441,19 +507,19 @@ export default function TwisterGame() {
       </div>
 
       {feedback && (
-        <p className="text-center text-base font-extrabold text-brand-600">{feedback}</p>
+        <p className="text-center text-base font-extrabold text-coral-600">{feedback}</p>
       )}
       {micError && (
-        <p className="text-center text-sm font-semibold text-ink/50">{micError}</p>
+        <p className="text-center text-sm font-semibold text-ink/60">{micError}</p>
       )}
       {voiceState === "guest" && (
-        <p className="text-center text-sm font-semibold text-ink/50">
-          Войдите, чтобы услышать эталон.
+        <p className="text-center text-sm font-semibold text-ink/60">
+          {t("twister.guest")}
         </p>
       )}
       {voiceState === "error" && (
-        <p className="text-center text-sm font-semibold text-ink/50">
-          Не удалось озвучить. Попробуй ещё раз.
+        <p className="text-center text-sm font-semibold text-ink/60">
+          {t("twister.voiceError")}
         </p>
       )}
 
@@ -462,10 +528,10 @@ export default function TwisterGame() {
           type="button"
           onClick={() => playReference()}
           disabled={voiceState === "loading"}
-          className="flex-1 rounded-2xl bg-sky-100 px-6 py-4 text-base font-extrabold text-sky-700 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-60"
+          className="flex-1 rounded-2xl bg-coral-50 px-6 py-4 text-base font-extrabold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
         >
           <Volume2 className="mr-2 inline h-5 w-5" aria-hidden="true" />
-          {voiceState === "loading" ? "Загружаем…" : "Послушать"}
+          {voiceState === "loading" ? t("twister.listen.loading") : t("twister.listen")}
         </button>
 
         {canUseMic ? (
@@ -473,19 +539,19 @@ export default function TwisterGame() {
             <button
               type="button"
               onClick={stopListening}
-              className="flex-1 rounded-2xl bg-red-100 px-6 py-4 text-base font-extrabold text-red-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="flex-1 rounded-2xl bg-coral-100 px-6 py-4 text-base font-extrabold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <Square className="mr-2 inline h-5 w-5" aria-hidden="true" />
-              Стоп
+              {t("twister.stop")}
             </button>
           ) : (
             <button
               type="button"
               onClick={startListening}
-              className="flex-1 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-6 py-4 text-base font-extrabold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <Mic className="mr-2 inline h-5 w-5" aria-hidden="true" />
-              Повторяй!
+              {t("twister.try")}
             </button>
           )
         ) : (
@@ -494,22 +560,22 @@ export default function TwisterGame() {
               <button
                 type="button"
                 onClick={() => selfAssess(true)}
-                className="flex-1 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-4 py-4 text-sm font-extrabold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-4 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
               >
                 <ThumbsUp className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
-                Получилось!
+                {t("twister.self.good")}
               </button>
               <button
                 type="button"
                 onClick={() => selfAssess(false)}
-                className="flex-1 rounded-2xl bg-slate-100 px-4 py-4 text-sm font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="flex-1 rounded-2xl bg-slate-100 px-4 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
               >
                 <RotateCcw className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
-                Ещё раз
+                {t("twister.self.retry")}
               </button>
             </div>
-            <p className="text-center text-xs font-semibold text-ink/40">
-              Микрофонная проверка недоступна в этом браузере
+            <p className="text-center text-utility font-semibold text-ink/60">
+              {t("twister.noMic")}
             </p>
           </div>
         )}

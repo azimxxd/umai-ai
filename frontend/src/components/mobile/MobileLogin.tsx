@@ -94,7 +94,7 @@ export default function MobileLogin() {
     <main className="bg-confetti flex min-h-screen flex-col items-center gap-6 p-6 pb-10">
       <LangSwitch className="self-end" />
       <div className="flex flex-col items-center gap-2">
-        <div className="animate-float flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-sunny-300 to-sunny-500 text-3xl shadow-clay-sunny">
+        <div className="animate-float flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-sunny-400 to-sunny-500 text-3xl shadow-clay-sunny">
           <Sparkles className="h-8 w-8 text-ink" aria-hidden="true" />
         </div>
         <h1 className="text-center text-2xl font-black text-ink">
@@ -159,7 +159,7 @@ export default function MobileLogin() {
                   aria-label={t("login.avatar.aria.one", { a })}
                   onClick={() => setAvatar(a)}
                   disabled={busy}
-                  className={`flex h-11 w-11 items-center justify-center rounded-2xl text-2xl transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-60 ${
+                  className={`flex h-12 w-12 items-center justify-center rounded-2xl text-2xl transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-60 ${
                     avatar === a
                       ? "bg-gradient-to-br from-brand-400 to-brand-600 shadow-clay"
                       : "bg-brand-50 hover:bg-brand-100"
@@ -183,7 +183,7 @@ export default function MobileLogin() {
                 disabled={busy}
                 className="rounded-2xl border-2 border-brand-100 bg-brand-50/40 px-4 py-3 text-center text-lg font-extrabold text-ink placeholder-ink/30 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
               />
-              <span className="text-center text-xs font-semibold text-ink/40">
+              <span className="text-center text-xs font-semibold text-ink/60">
                 {t("login.parentCode.hint")}
               </span>
             </label>
@@ -226,7 +226,7 @@ export default function MobileLogin() {
         )}
 
         {busy && (
-          <p className="text-center text-sm font-bold text-ink/40" aria-live="polite">
+          <p className="text-center text-sm font-bold text-ink/60" aria-live="polite">
             {t("login.busy")}
           </p>
         )}
@@ -270,13 +270,13 @@ export default function MobileLogin() {
           setGuest();
           router.push("/");
         }}
-        className="mt-2 rounded-2xl bg-white/70 px-5 py-2.5 text-sm font-extrabold text-ink/50 shadow-clay-soft transition hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        className="mt-2 rounded-2xl bg-white/70 px-5 py-2.5 text-sm font-extrabold text-ink/60 shadow-clay-soft transition hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
       >
         {t("login.guest")}
       </button>
       <a
         href="/parent"
-        className="mt-3 text-xs font-bold text-ink/35 underline-offset-2 transition hover:text-ink/60 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        className="mt-3 text-xs font-bold text-ink/60 underline-offset-2 transition hover:text-ink/60 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
       >
         {t("login.parentLink")}
       </a>

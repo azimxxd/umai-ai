@@ -136,7 +136,7 @@ export default function UploadZone({
           <p className="text-lg font-extrabold text-ink">
             Перетащи скан страницы сюда
           </p>
-          <p className="text-sm font-semibold text-ink/50">
+          <p className="text-sm font-semibold text-ink/60">
             или нажми, чтобы выбрать файл
           </p>
           <p className="flex items-center gap-1 rounded-full bg-sunny-100 px-3 py-1 text-xs font-bold text-ink/60">

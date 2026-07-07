@@ -103,7 +103,7 @@ export default function DesktopHome() {
             />
             <div className="relative max-w-xl">
               <div className="mb-3 flex flex-wrap items-center gap-2">
-                <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-white/80">
+                <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-white/90">
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   {t("home.hero.badge")}
                 </p>
@@ -125,7 +125,7 @@ export default function DesktopHome() {
                 {t("home.hero.title1")}{" "}
                 <span className="text-sunny-300">{t("home.hero.title2")}</span>
               </h1>
-              <p className="mt-3 text-lg font-semibold leading-relaxed text-white/80">
+              <p className="mt-3 text-lg font-semibold leading-relaxed text-white/90">
                 {t("home.hero.subtitle")}
               </p>
               <Link
@@ -154,7 +154,7 @@ export default function DesktopHome() {
                   <BookOpen className="h-7 w-7 text-white" aria-hidden="true" />
                 </div>
                 <p className="font-extrabold text-ink">{t("home.recent.empty.title")}</p>
-                <p className="max-w-xs text-sm font-semibold text-ink/50">
+                <p className="max-w-xs text-sm font-semibold text-ink/60">
                   {t("home.recent.empty.body")}
                 </p>
                 <Link
@@ -176,11 +176,11 @@ export default function DesktopHome() {
                         className="flex h-full flex-col gap-2 rounded-blob border-2 border-slate-100 bg-white p-4 transition hover:border-brand-200 hover:bg-brand-50/40 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-ink/40">
+                          <span className="text-xs font-bold text-ink/60">
                             {formatDate(h.date)}
                           </span>
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-[0.65rem] font-black tracking-wide ${chip.className}`}
+                            className={`rounded-full px-2.5 py-0.5 text-utility font-black tracking-wide ${chip.className}`}
                           >
                             {chip.label}
                           </span>
@@ -216,7 +216,7 @@ export default function DesktopHome() {
                 <p className="font-extrabold text-white">
                   {t("home.task.empty.title")}
                 </p>
-                <p className="max-w-xs text-sm font-semibold text-white/70">
+                <p className="max-w-xs text-sm font-semibold text-white/90">
                   {t("home.task.empty.body")}
                 </p>
                 <Link
@@ -248,7 +248,7 @@ export default function DesktopHome() {
                     <div className="mb-1.5 flex items-center justify-between">
                       <p className="flex items-center gap-2 text-sm font-extrabold text-ink/70">
                         <Icon
-                          className="h-4 w-4 text-ink/40"
+                          className="h-4 w-4 text-ink/60"
                           aria-hidden="true"
                         />
                         {label}

@@ -3,13 +3,17 @@
 import { useMemo, useState } from "react";
 import {
   AlertCircle,
+  CheckCircle2,
+  Headphones,
   History,
   Loader2,
   RotateCcw,
   Search,
   Sparkles,
+  type LucideIcon,
 } from "lucide-react";
 import { useAdaptation } from "@/lib/useAdaptation";
+import { useLang } from "@/lib/i18n";
 import DesktopShell from "@/components/desktop/DesktopShell";
 import UploadZone from "@/components/shared/UploadZone";
 import ResultSkeleton from "@/components/shared/ResultSkeleton";
@@ -27,6 +31,56 @@ const resultLangLabel = (language: string) =>
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 
+/** Same 1-фото / 2-адаптируй / 3-читай progression as MobileWorkspace's
+ * stepper, reusing its i18n keys — desktop just lays the steps out
+ * horizontally above the two-column workspace instead of as a nav strip. */
+function WorkspaceStepStrip({
+  currentStep,
+  t,
+}: {
+  currentStep: number;
+  t: (key: string, vars?: Record<string, string | number>) => string;
+}) {
+  const steps: { number: number; label: string; icon: LucideIcon }[] = [
+    { number: 1, label: t("workspace.step.photo"), icon: Sparkles },
+    { number: 2, label: t("workspace.step.adapt"), icon: Sparkles },
+    { number: 3, label: t("workspace.step.read"), icon: Headphones },
+  ];
+
+  return (
+    <ol aria-label={t("workspace.step.aria")} className="flex items-center gap-3">
+      {steps.map(({ number, label, icon: Icon }, i) => {
+        const done = currentStep > number;
+        const active = currentStep === number;
+        return (
+          <li key={number} className="flex items-center gap-3">
+            <div
+              aria-current={active ? "step" : undefined}
+              className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-extrabold transition ${
+                active
+                  ? "bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-clay"
+                  : done
+                    ? "bg-mint-100 text-mint-500"
+                    : "bg-slate-50 text-ink/60"
+              }`}
+            >
+              {done ? (
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              )}
+              {number}. {label}
+            </div>
+            {i < steps.length - 1 && (
+              <span className="h-px w-6 bg-slate-200" aria-hidden="true" />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export default function DesktopWorkspace() {
   const {
     file,
@@ -41,6 +95,7 @@ export default function DesktopWorkspace() {
     restore,
   } = useAdaptation();
   const [query, setQuery] = useState("");
+  const { t } = useLang();
 
   const filteredHistory = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -48,9 +103,13 @@ export default function DesktopWorkspace() {
     return history.filter((h) => h.preview.toLowerCase().includes(q));
   }, [history, query]);
 
+  const currentStep = result ? 3 : file || status === "loading" ? 2 : 1;
+
   return (
     <DesktopShell>
-      <div className="grid h-full grid-cols-[380px_1fr] gap-6 p-8">
+      <div className="flex h-full flex-col gap-4 p-8">
+        <WorkspaceStepStrip currentStep={currentStep} t={t} />
+        <div className="grid min-h-0 flex-1 grid-cols-[380px_1fr] gap-6">
         {/* ---------- Left panel: upload + history ---------- */}
         <section
           aria-label="Загрузка страницы учебника"
@@ -104,7 +163,7 @@ export default function DesktopWorkspace() {
 
             <div className="relative mb-3">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/30"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/60"
                 aria-hidden="true"
               />
               <input
@@ -119,11 +178,11 @@ export default function DesktopWorkspace() {
 
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
               {history.length === 0 ? (
-                <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm font-semibold text-ink/40">
+                <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm font-semibold text-ink/60">
                   История пуста. Адаптируй страницу — она сохранится здесь.
                 </p>
               ) : filteredHistory.length === 0 ? (
-                <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm font-semibold text-ink/40">
+                <p className="rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm font-semibold text-ink/60">
                   Ничего не найдено.
                 </p>
               ) : (
@@ -143,11 +202,11 @@ export default function DesktopWorkspace() {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-ink/40">
+                        <span className="text-xs font-bold text-ink/60">
                           {formatDate(h.date)}
                         </span>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[0.6rem] font-black tracking-wide ${chip.className}`}
+                          className={`rounded-full px-2 py-0.5 text-utility font-black tracking-wide ${chip.className}`}
                         >
                           {chip.label}
                         </span>
@@ -224,13 +283,14 @@ export default function DesktopWorkspace() {
                 <p className="text-lg font-extrabold text-ink/80">
                   Здесь появится адаптированный материал
                 </p>
-                <p className="max-w-sm text-sm font-semibold text-ink/50">
+                <p className="max-w-sm text-sm font-semibold text-ink/60">
                   Загрузи скан страницы слева и нажми «Адаптировать».
                 </p>
               </div>
             )}
           </div>
         </section>
+        </div>
       </div>
     </DesktopShell>
   );

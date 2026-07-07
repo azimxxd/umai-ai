@@ -620,7 +620,7 @@ export default function ReadingMode({
         <div className="mx-4 mb-2 rounded-blob bg-white/90 p-4 shadow-clay-soft sm:mx-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/50">
+              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
                 Размер текста
               </p>
               <div className="flex gap-2">
@@ -643,7 +643,7 @@ export default function ReadingMode({
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/50">
+              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
                 Скорость озвучки
               </p>
               <div className="flex gap-2">
@@ -666,7 +666,7 @@ export default function ReadingMode({
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/50">
+              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
                 Межбуквенный интервал
               </p>
               <div className="flex gap-2">
@@ -700,7 +700,7 @@ export default function ReadingMode({
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/50">
+              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
                 Межстрочный интервал
               </p>
               <div className="flex gap-2">
@@ -734,7 +734,7 @@ export default function ReadingMode({
             </div>
 
             <div className="sm:col-span-2">
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/50">
+              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
                 Тема
               </p>
               <div className="flex gap-2">
@@ -752,7 +752,7 @@ export default function ReadingMode({
                     aria-pressed={settings.theme === t.id}
                     className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                       settings.theme === t.id
-                        ? "bg-gradient-to-r from-sunny-300 to-sunny-500 text-ink shadow-clay-sunny"
+                        ? "bg-gradient-to-r from-sunny-400 to-sunny-500 text-ink shadow-clay-sunny"
                         : "bg-slate-100 text-ink/60 hover:bg-slate-200"
                     }`}
                   >
@@ -947,11 +947,11 @@ export default function ReadingMode({
                 />
               </div>
             ) : audioState === "resolving" ? (
-              <p className="text-center text-sm font-bold text-ink/50">
+              <p className="text-center text-sm font-bold text-ink/60">
                 Готовим озвучку…
               </p>
             ) : (
-              <p className="text-center text-sm font-bold text-ink/50">
+              <p className="text-center text-sm font-bold text-ink/60">
                 Читай в своём темпе — настройки шрифта работают и без звука.
               </p>
             )}
@@ -967,7 +967,7 @@ export default function ReadingMode({
               </div>
             )}
             {usingSentenceFallback && hasAudio && (
-              <p className="mt-1 text-center text-[0.7rem] font-semibold text-ink/40">
+              <p className="mt-1 text-center text-utility font-semibold text-ink/60">
                 Подсветка по предложениям (для этой записи нет точных таймингов слов)
               </p>
             )}

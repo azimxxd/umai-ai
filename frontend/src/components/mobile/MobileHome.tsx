@@ -2,16 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Camera,
-  Flame,
-  History,
-  Layers,
-  Sparkles,
-  Star,
-  Upload,
-  UserRound,
-} from "lucide-react";
+import { Camera, Flame, Gamepad2, Sparkles, Star } from "lucide-react";
 import type { Flashcard } from "@/lib/api";
 import {
   getHistory,
@@ -23,12 +14,13 @@ import {
   type UserProfile,
 } from "@/lib/profile";
 import { getStreak } from "@/lib/activity";
-import { isNative } from "@/lib/platform";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
+import { isNative } from "@/lib/platform";
 import BottomNav from "@/components/mobile/BottomNav";
 import FlipCard from "@/components/shared/FlipCard";
 import InstallHint from "@/components/mobile/InstallHint";
+import A11yOnboarding from "@/components/shared/A11yOnboarding";
 import Avatar from "@/components/shared/Avatar";
 
 const WEEK_GOAL = 5;
@@ -95,7 +87,7 @@ export default function MobileHome() {
   if (!profile || !stats || history === null) {
     return (
       <>
-        <main className="bg-confetti mx-auto max-w-2xl p-6 pb-24" aria-busy="true">
+        <main className="bg-confetti mx-auto max-w-2xl p-6" aria-busy="true">
           <div className="h-32 animate-pulse rounded-blob bg-brand-100" />
           <div className="mt-5 h-56 animate-pulse rounded-blob bg-brand-100" />
         </main>
@@ -107,50 +99,16 @@ export default function MobileHome() {
   const { level } = getLevel(stats);
   const weekPct = Math.min(100, Math.round((weekPages / WEEK_GOAL) * 100));
 
-  const captureTile = isNative()
-    ? {
-        icon: Camera,
-        label: t("home.action.capture"),
-        href: "/dashboard?action=capture",
-        card: "from-brand-400 to-brand-600 shadow-clay",
-      }
-    : {
-        icon: Upload,
-        label: t("home.action.upload"),
-        href: "/dashboard?action=pick",
-        card: "from-brand-400 to-brand-600 shadow-clay",
-      };
-
-  const actions = [
-    captureTile,
-    {
-      icon: History,
-      label: t("home.action.history"),
-      href: "/dashboard",
-      card: "from-sunny-300 to-sunny-500 shadow-clay-sunny",
-    },
-    {
-      icon: Layers,
-      label: t("home.action.cards"),
-      href: "/cards",
-      card: "from-mint-400 to-mint-500 shadow-clay-soft",
-    },
-    {
-      icon: UserRound,
-      label: t("home.action.profile"),
-      href: "/profile",
-      card: "from-sky-400 to-sky-500 shadow-clay-soft",
-    },
-  ];
+  const captureHref = isNative() ? "/dashboard?action=capture" : "/dashboard?action=pick";
 
   return (
     <>
-      <main className="bg-confetti mx-auto flex min-h-screen max-w-2xl flex-col gap-5 p-6 pb-24">
+      <main className="bg-confetti mx-auto flex min-h-screen max-w-2xl flex-col gap-5 p-6">
         {/* ---------- Header: greeting + level chip ---------- */}
         <header className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-sunny-300 to-sunny-500 text-3xl shadow-clay-sunny"
+              className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-sunny-400 to-sunny-500 text-3xl shadow-clay-sunny"
               role="img"
               aria-label={t("profile.avatar.display", { a: profile.avatar })}
             >
@@ -160,13 +118,13 @@ export default function MobileHome() {
               <h1 className="text-2xl font-black leading-tight text-ink">
                 {t("home.greeting", { name: profile.name })}
               </h1>
-              <p className="text-sm font-semibold text-ink/50">
+              <p className="text-sm font-semibold text-ink/60">
                 {t("home.subgreeting")} <span aria-hidden="true">✨</span>
               </p>
             </div>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <span className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sunny-300 to-sunny-400 px-4 py-2 text-sm font-black text-ink shadow-clay-sunny">
+            <span className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sunny-400 to-sunny-400 px-4 py-2 text-sm font-black text-ink shadow-clay-sunny">
               <Star className="h-4 w-4 fill-ink/80" aria-hidden="true" />
               {t("home.level", { level })}
             </span>
@@ -189,18 +147,34 @@ export default function MobileHome() {
         </header>
 
         <InstallHint />
+        <A11yOnboarding />
+
+        {/* ---------- Primary path ---------- */}
+        <section aria-label={t("home.actions.aria")}>
+          <Link
+            href={captureHref}
+            className="flex min-h-[9rem] items-center gap-5 rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-6 text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          >
+            <span className="rounded-blob bg-white/25 p-4">
+              <Camera className="h-9 w-9" aria-hidden="true" />
+            </span>
+            <span className="text-2xl font-black leading-tight">
+              {t("home.action.capturePage")}
+            </span>
+          </Link>
+        </section>
 
         {/* ---------- Task of the day ---------- */}
         {dailyCard ? (
           <section
             aria-label={t("home.task.aria")}
-            className="rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-6 shadow-clay"
+            className="rounded-blob bg-white p-6 shadow-clay-soft"
           >
-            <p className="mb-3 flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-white/80">
+            <p className="mb-3 flex items-center gap-2 text-sm font-extrabold text-brand-600">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               {t("home.task.label")}
             </p>
-            <p className="mb-4 text-lg font-extrabold leading-snug text-white">
+            <p className="mb-4 text-lg font-extrabold leading-snug text-ink">
               {t("home.task.prompt")}
             </p>
             {/* FlipCard records the flip itself and matches the app's flip mechanic. */}
@@ -209,43 +183,35 @@ export default function MobileHome() {
         ) : (
           <section
             aria-label={t("home.task.first.aria")}
-            className="rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-7 text-center shadow-clay"
+            className="rounded-blob bg-white p-7 text-center shadow-clay-soft"
           >
-            <div className="animate-float mx-auto mb-4 inline-flex rounded-blob bg-white/25 p-4">
-              <Sparkles className="h-9 w-9 text-white" aria-hidden="true" />
+            <div className="animate-float mx-auto mb-4 inline-flex rounded-blob bg-brand-50 p-4">
+              <Sparkles className="h-9 w-9 text-brand-600" aria-hidden="true" />
             </div>
-            <p className="mb-2 text-xl font-black text-white">
+            <p className="mb-2 text-xl font-black text-ink">
               {t("home.task.first.title")}
             </p>
-            <p className="mx-auto mb-5 max-w-xs text-sm font-semibold leading-relaxed text-white/85">
+            <p className="mx-auto mb-5 max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
               {t("home.task.first.body")}
             </p>
             <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-2xl bg-white px-6 py-3 text-base font-extrabold text-brand-600 shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/60"
+              href={captureHref}
+              className="inline-flex items-center gap-2 rounded-2xl bg-brand-50 px-6 py-3 text-base font-extrabold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
+              <Camera className="h-5 w-5" aria-hidden="true" />
               {t("home.task.first.cta")}
             </Link>
           </section>
         )}
 
-        {/* ---------- 2×2 action grid ---------- */}
-        <section aria-label={t("home.actions.aria")} className="grid grid-cols-2 gap-4">
-          {actions.map(({ icon: Icon, label, href, card }) => (
-            <Link
-              key={label}
-              href={href}
-              className={`flex flex-col gap-3 rounded-blob bg-gradient-to-br p-5 text-white transition hover:scale-[1.03] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${card}`}
-            >
-              <span className="inline-flex w-fit rounded-2xl bg-white/25 p-2.5">
-                <Icon className="h-6 w-6" aria-hidden="true" />
-              </span>
-              <span className="text-base font-extrabold leading-tight drop-shadow-sm">
-                {label}
-              </span>
-            </Link>
-          ))}
-        </section>
+        {/* ---------- Secondary play path ---------- */}
+        <Link
+          href="/cards"
+          className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-6 py-4 text-lg font-extrabold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        >
+          <Gamepad2 className="h-6 w-6" aria-hidden="true" />
+          {t("home.action.play")}
+        </Link>
 
         {/* ---------- Week progress ---------- */}
         <section
@@ -256,7 +222,7 @@ export default function MobileHome() {
             <p className="font-extrabold text-ink">{t("home.week.title")}</p>
             <p className="font-black text-brand-600">
               {weekPages}{" "}
-              <span className="text-sm font-bold text-ink/40">
+              <span className="text-sm font-bold text-ink/60">
                 / {WEEK_GOAL} {t("home.week.unit")}
               </span>
             </p>
@@ -274,11 +240,11 @@ export default function MobileHome() {
               style={{ width: `${weekPct}%` }}
             />
           </div>
-          <p className="mt-2 text-xs font-bold text-ink/50">
+          <p className="mt-2 text-xs font-bold text-ink/60">
             {weekPages === 0
-              ? `${t("home.week.empty")} 🚀`
+              ? t("home.week.empty")
               : weekPages >= WEEK_GOAL
-                ? `${t("home.week.done")} 🎉`
+                ? t("home.week.done")
                 : t("home.week.remaining", { n: WEEK_GOAL - weekPages })}
           </p>
         </section>

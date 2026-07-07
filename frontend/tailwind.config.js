@@ -22,9 +22,19 @@ module.exports = {
           500: "#f59e0b",
         },
         mint: {
+          50: "#ecfdf5",
           100: "#d1fae5",
           400: "#34d399",
           500: "#10b981",
+          700: "#047857",
+        },
+        coral: {
+          50: "#fff1f2",
+          100: "#ffe4e6",
+          300: "#fda4af",
+          400: "#fb7185",
+          500: "#f43f5e",
+          600: "#e11d48",
         },
         sky: {
           100: "#e0f2fe",
@@ -34,6 +44,12 @@ module.exports = {
         ink: "#211a35",
       },
       fontSize: {
+        display: ["2rem", { lineHeight: "1.15", fontWeight: "900", letterSpacing: "0" }],
+        title: ["1.5rem", { lineHeight: "1.2", fontWeight: "900", letterSpacing: "0" }],
+        heading: ["1.25rem", { lineHeight: "1.3", fontWeight: "800", letterSpacing: "0" }],
+        body: ["1.125rem", { lineHeight: "1.6", fontWeight: "700", letterSpacing: "0" }],
+        label: ["1rem", { lineHeight: "1.45", fontWeight: "800", letterSpacing: "0" }],
+        utility: ["0.75rem", { lineHeight: "1.35", letterSpacing: "0" }],
         // Dyslexia-friendly reading scale: large glyphs, generous leading
         "read-base": ["1.25rem", { lineHeight: "1.8", letterSpacing: "0.02em" }],
         "read-lg": ["1.5rem", { lineHeight: "1.8", letterSpacing: "0.02em" }],
@@ -44,6 +60,8 @@ module.exports = {
       boxShadow: {
         // Claymorphism: soft outer drop + inner top light / bottom dark
         clay: "0 12px 24px -8px rgba(124, 58, 237, 0.35), inset 0 -4px 8px rgba(0, 0, 0, 0.10), inset 0 4px 8px rgba(255, 255, 255, 0.45)",
+        "clay-coral":
+          "0 12px 24px -8px rgba(244, 63, 94, 0.35), inset 0 -4px 8px rgba(0, 0, 0, 0.10), inset 0 4px 8px rgba(255, 255, 255, 0.45)",
         "clay-sunny":
           "0 12px 24px -8px rgba(245, 158, 11, 0.35), inset 0 -4px 8px rgba(0, 0, 0, 0.08), inset 0 4px 8px rgba(255, 255, 255, 0.55)",
         "clay-soft": "0 10px 30px -12px rgba(33, 26, 53, 0.25)",

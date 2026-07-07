@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ShieldCheck } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { localDay } from "@/lib/activity";
 import {
@@ -150,7 +151,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-brand-50/40 p-6">
-        <p className="text-sm font-semibold text-ink/50" aria-live="polite">
+        <p className="text-sm font-semibold text-ink/60" aria-live="polite">
           Загружаем данные…
         </p>
       </main>
@@ -166,7 +167,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
         <button
           type="button"
           onClick={handleLogout}
-          className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-ink/60 shadow-clay-soft"
+          className="rounded-2xl bg-white px-4 py-2 text-sm font-bold text-ink/60 shadow-clay-soft"
         >
           Выйти
         </button>
@@ -182,15 +183,19 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
     <main className="min-h-screen bg-brand-50/40 p-4 sm:p-8">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 rounded-2xl bg-white p-5 shadow-clay-soft">
+        <div className="flex items-center justify-between gap-4 rounded-blob bg-white p-5 shadow-clay-soft">
           <div className="flex items-center gap-3">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-100 text-3xl">
               <Avatar avatar={overview.avatar} className="h-full w-full" alt="" />
             </div>
             <div>
-              <p className="text-lg font-black text-ink">{overview.name}</p>
-              <p className="text-sm font-medium text-ink/50">@{overview.nick}</p>
-              <p className="text-xs font-medium text-ink/40">
+              <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-utility font-extrabold text-brand-600">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                Взрослая зона
+              </div>
+              <p className="text-heading font-black text-ink">{overview.name}</p>
+              <p className="text-sm font-semibold text-ink/60">@{overview.nick}</p>
+              <p className="text-utility font-medium text-ink/60">
                 Профиль создан: {formatCreatedAt(overview.created_at)}
               </p>
             </div>
@@ -198,17 +203,17 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
           <button
             type="button"
             onClick={handleLogout}
-            className="shrink-0 rounded-xl bg-brand-50 px-3 py-2 text-xs font-bold text-ink/60 transition hover:bg-brand-100"
+            className="shrink-0 rounded-2xl bg-brand-50 px-3 py-2 text-utility font-bold text-ink/60 transition hover:bg-brand-100"
           >
             Выйти
           </button>
         </div>
 
         {/* Активность */}
-        <section className="flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-clay-soft">
+        <section className="flex flex-col gap-3 rounded-blob bg-white p-5 shadow-clay-soft">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold text-ink/70">Активность</h2>
-            <span className="text-xs font-semibold text-ink/40">
+            <h2 className="text-label font-extrabold text-ink/80">Активность</h2>
+            <span className="text-utility font-semibold text-ink/60">
               Серия дней подряд: {streak}
             </span>
           </div>
@@ -227,33 +232,33 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
               );
             })}
           </div>
-          <p className="text-xs font-medium text-ink/40">
+          <p className="text-utility font-medium text-ink/60">
             Всего адаптаций за всё время: {overview.history_count}
           </p>
         </section>
 
         {/* Статистика */}
-        <section className="flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-clay-soft">
-          <h2 className="text-sm font-extrabold text-ink/70">Статистика</h2>
+        <section className="flex flex-col gap-3 rounded-blob bg-white p-5 shadow-clay-soft">
+          <h2 className="text-label font-extrabold text-ink/80">Статистика</h2>
           <div className="grid grid-cols-3 gap-3">
-            <div className="flex flex-col items-center gap-1 rounded-xl bg-brand-50/60 py-3">
+            <div className="flex flex-col items-center gap-1 rounded-2xl bg-brand-50/60 py-3">
               <span className="text-2xl font-black text-ink">{overview.stats.adapted}</span>
-              <span className="text-xs font-semibold text-ink/50">Адаптировано</span>
+              <span className="text-utility font-semibold text-ink/60">Адаптировано</span>
             </div>
-            <div className="flex flex-col items-center gap-1 rounded-xl bg-brand-50/60 py-3">
+            <div className="flex flex-col items-center gap-1 rounded-2xl bg-brand-50/60 py-3">
               <span className="text-2xl font-black text-ink">{overview.stats.flipped}</span>
-              <span className="text-xs font-semibold text-ink/50">Карточек</span>
+              <span className="text-utility font-semibold text-ink/60">Карточек</span>
             </div>
-            <div className="flex flex-col items-center gap-1 rounded-xl bg-brand-50/60 py-3">
+            <div className="flex flex-col items-center gap-1 rounded-2xl bg-brand-50/60 py-3">
               <span className="text-2xl font-black text-ink">{overview.stats.listened}</span>
-              <span className="text-xs font-semibold text-ink/50">Прослушано</span>
+              <span className="text-utility font-semibold text-ink/60">Прослушано</span>
             </div>
           </div>
         </section>
 
         {/* Управление */}
-        <section className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-clay-soft">
-          <h2 className="text-sm font-extrabold text-ink/70">Управление</h2>
+        <section className="flex flex-col gap-4 rounded-blob bg-white p-5 shadow-clay-soft">
+          <h2 className="text-label font-extrabold text-ink/80">Управление</h2>
 
           <form onSubmit={handleChangePin} className="flex flex-col gap-2">
             <span className="text-sm font-semibold text-ink/60">Сменить PIN ребёнка</span>
@@ -266,12 +271,12 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
                 placeholder="0000"
                 aria-label="Новый PIN"
                 disabled={pinBusy}
-                className="w-28 rounded-xl border-2 border-brand-100 bg-brand-50/30 px-3 py-2 text-center text-lg font-black tracking-widest text-ink focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
+                className="w-28 rounded-2xl border-2 border-brand-100 bg-brand-50/30 px-3 py-2 text-center text-lg font-black tracking-widest text-ink focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
               />
               <button
                 type="submit"
                 disabled={pinBusy || pin.length !== 4}
-                className="rounded-xl bg-brand-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-brand-600 disabled:opacity-50"
+                className="rounded-2xl bg-brand-500 px-4 py-2 text-sm font-extrabold text-white transition hover:bg-brand-600 disabled:opacity-50"
               >
                 {pinBusy ? "Сохраняем…" : "Сохранить"}
               </button>
@@ -290,12 +295,12 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
                 placeholder="Новый код"
                 aria-label="Новый родительский код"
                 disabled={codeBusy}
-                className="flex-1 rounded-xl border-2 border-brand-100 bg-brand-50/30 px-3 py-2 text-base font-semibold text-ink focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
+                className="flex-1 rounded-2xl border-2 border-brand-100 bg-brand-50/30 px-3 py-2 text-base font-semibold text-ink focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
               />
               <button
                 type="submit"
                 disabled={codeBusy || code.trim().length < 6}
-                className="rounded-xl bg-brand-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-brand-600 disabled:opacity-50"
+                className="rounded-2xl bg-brand-500 px-4 py-2 text-sm font-extrabold text-white transition hover:bg-brand-600 disabled:opacity-50"
               >
                 {codeBusy ? "Сохраняем…" : "Сохранить"}
               </button>

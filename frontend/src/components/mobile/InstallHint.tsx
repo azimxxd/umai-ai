@@ -103,9 +103,9 @@ export default function InstallHint() {
           Установи Umai.AI на телефон
         </p>
         {iosHint ? (
-          <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-ink/50">
+          <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-ink/60">
             <Share className="h-3.5 w-3.5" aria-hidden="true" />
-            Поделиться → «На экран "Домой"»
+            Поделиться → «На экран &quot;Домой&quot;»
           </p>
         ) : (
           <button
@@ -121,7 +121,7 @@ export default function InstallHint() {
         type="button"
         onClick={handleDismiss}
         aria-label="Скрыть подсказку"
-        className="shrink-0 rounded-full p-1.5 text-ink/40 transition hover:bg-ink/5 hover:text-ink/70"
+        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-2.5 text-ink/60 transition hover:bg-ink/5 hover:text-ink/70"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>

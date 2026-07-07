@@ -5,17 +5,26 @@ import { usePathname, useRouter } from "next/navigation";
 import { isAuthed, isGuest } from "@/lib/auth";
 import { syncFromServer } from "@/lib/sync";
 import { applySettings } from "@/lib/settings";
+import { useLang } from "@/lib/i18n";
 
 export default function AuthGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const syncedOnceRef = useRef(false);
+  const { lang } = useLang();
 
   useEffect(() => {
     setMounted(true);
     applySettings();
   }, []);
+
+  // Keep <html lang> in sync with the chosen UI language (event-based, same
+  // mechanism as useLang everywhere else) — screen readers and browser
+  // spell-check/translate need this, not just the visible RU/KZ strings.
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const isPublicPath =
     pathname === "/login" ||

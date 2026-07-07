@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Mic, RefreshCcw, RotateCcw, Sparkles, Wind } from "lucide-react";
 import { recordActivity } from "@/lib/activity";
+import { useLang } from "@/lib/i18n";
 
 declare global {
   interface Window {
@@ -24,14 +25,12 @@ type MicState = "idle" | "loading" | "ready" | "error";
 // low sensitivity needs a stronger blow, high sensitivity reacts sooner.
 const SENSITIVITY: Record<
   Sensitivity,
-  { label: string; threshold: number; hint: string }
+  { threshold: number }
 > = {
-  low: { label: "Низкая", threshold: 0.16, hint: "для сильного выдоха" },
-  normal: { label: "Обычная", threshold: 0.1, hint: "для спокойной тренировки" },
-  high: { label: "Высокая", threshold: 0.06, hint: "для мягкого выдоха" },
+  low: { threshold: 0.16 },
+  normal: { threshold: 0.1 },
+  high: { threshold: 0.06 },
 };
-
-const SENSITIVITY_ORDER: Sensitivity[] = ["low", "normal", "high"];
 
 function isSensitivity(value: unknown): value is Sensitivity {
   return value === "low" || value === "normal" || value === "high";
@@ -42,16 +41,19 @@ function clampLevel(level: number): number {
   return Math.min(1, Math.max(0, level));
 }
 
-function micErrorMessage(err: unknown): string {
+function micErrorMessage(
+  err: unknown,
+  t: (key: string, vars?: Record<string, string | number>) => string,
+): string {
   if (err instanceof DOMException) {
     if (err.name === "NotAllowedError" || err.name === "SecurityError") {
-      return "Микрофон не включился. Нажми «Попробовать снова», когда будешь готов.";
+      return t("breath.mic.permission");
     }
     if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
-      return "Микрофон не найден. Попробуй на устройстве с микрофоном.";
+      return t("breath.mic.notFound");
     }
   }
-  return "Не получилось включить микрофон. Попробуй ещё раз, когда будешь готов.";
+  return t("breath.mic.generic");
 }
 
 /** Lightweight CSS/emoji confetti burst — mirrors QuizGame's inline version. */
@@ -119,6 +121,7 @@ function ConfettiBurst() {
 
 interface CandleSvgProps {
   extinguished: boolean;
+  ariaLabel: string;
   level: number;
   progress: number;
   smokeKey: number;
@@ -127,6 +130,7 @@ interface CandleSvgProps {
 
 function CandleSvg({
   extinguished,
+  ariaLabel,
   level,
   progress,
   smokeKey,
@@ -147,7 +151,7 @@ function CandleSvg({
     <svg
       viewBox="0 0 220 250"
       role="img"
-      aria-label={extinguished ? "Свеча потушена" : "Горящая свеча"}
+      aria-label={ariaLabel}
       className="h-72 w-full max-w-[280px]"
     >
       <ellipse cx="110" cy="221" rx="68" ry="13" fill="#dbeafe" opacity="0.55" />
@@ -279,6 +283,7 @@ function CandleSvg({
 }
 
 export default function BreathGame() {
+  const { t } = useLang();
   const [sensitivity, setSensitivity] = useState<Sensitivity>("normal");
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [micState, setMicState] = useState<MicState>("idle");
@@ -353,7 +358,7 @@ export default function BreathGame() {
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setMicState("error");
-      setMicError("Этот браузер не умеет включать микрофон. Попробуй другое устройство.");
+      setMicError(t("breath.mic.unsupported"));
       return;
     }
 
@@ -409,9 +414,9 @@ export default function BreathGame() {
       if (ctx && ctx.state !== "closed") void ctx.close().catch(() => {});
       if (!mountedRef.current) return;
       setMicState("error");
-      setMicError(micErrorMessage(err));
+      setMicError(micErrorMessage(err, t));
     }
-  }, [stopMic]);
+  }, [stopMic, t]);
 
   const completeCandle = useCallback(() => {
     if (transitioningRef.current || finishedRef.current) return;
@@ -587,33 +592,33 @@ export default function BreathGame() {
   if (finished) {
     return (
       <section
-        aria-label="Результат дыхательной тренировки"
+        aria-label={t("breath.result.aria")}
         className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
         <ConfettiBurst />
-        <div className="rounded-blob bg-gradient-to-br from-sunny-300 to-sunny-500 p-5 shadow-clay-sunny">
-          <Sparkles className="h-10 w-10 text-ink" aria-hidden="true" />
+        <div className="rounded-blob bg-gradient-to-br from-coral-400 to-coral-500 p-5 shadow-clay-coral">
+          <Sparkles className="h-10 w-10 text-white" aria-hidden="true" />
         </div>
         <div>
-          <p className="text-2xl font-black text-ink">Ты задул 5 свечей!</p>
-          <p className="mt-2 max-w-xs text-sm font-semibold leading-relaxed text-ink/50">
-            Дыхание получилось ровным и сильным. Можно сыграть ещё один раз.
+          <p className="text-title font-black text-ink">{t("breath.result.title")}</p>
+          <p className="mt-2 max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
+            {t("breath.result.body")}
           </p>
         </div>
         <div className="flex w-full flex-col gap-3 sm:flex-row">
           <button
             type="button"
             onClick={restart}
-            className="flex-1 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-6 py-4 text-base font-extrabold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             <RotateCcw className="mr-1.5 inline h-5 w-5" aria-hidden="true" />
-            Ещё раз
+            {t("speech.common.again")}
           </button>
           <Link
             href="/speech"
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex-1 rounded-2xl bg-slate-100 px-6 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
-            Назад
+            {t("speech.common.back")}
           </Link>
         </div>
       </section>
@@ -622,32 +627,33 @@ export default function BreathGame() {
 
   return (
     <section
-      aria-label="Задуй свечу"
+      aria-label={t("breath.aria")}
       className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
     >
       <div>
-        <div className="mb-1.5 flex items-center justify-between text-xs font-extrabold text-ink/50">
+        <div className="mb-1.5 flex items-center justify-between text-utility font-extrabold text-ink/60">
           <span>
-            Свеча {candleNumber} из {TOTAL_CANDLES}
+            {t("breath.counter", { current: candleNumber, total: TOTAL_CANDLES })}
           </span>
-          <span>{SENSITIVITY[sensitivity].label}</span>
+          <span>{progressPct}%</span>
         </div>
-        <div className="h-2.5 w-full overflow-hidden rounded-full bg-brand-50">
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all duration-300"
+            className="h-full rounded-full bg-gradient-to-r from-coral-400 to-coral-500 transition-all duration-300"
             style={{ width: `${sessionPct}%` }}
           />
         </div>
       </div>
 
-      <div className="flex flex-col items-center gap-4 rounded-blob bg-gradient-to-br from-brand-50 via-white to-sunny-50 px-6 py-7 text-center shadow-clay-soft">
-        <div className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2 text-sm font-extrabold text-ink/60 shadow-clay-soft">
-          <Wind className="h-5 w-5 text-sky-500" aria-hidden="true" />
-          {isBlowing ? "Отлично, держи ветерок!" : "Дуй мягко и ровно"}
+      <div className="flex flex-col items-center gap-4 rounded-blob bg-gradient-to-br from-coral-50 via-white to-coral-50 px-6 py-7 text-center shadow-clay-soft">
+        <div className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2 text-sm font-extrabold text-ink/70 shadow-clay-soft">
+          <Wind className="h-5 w-5 text-coral-500" aria-hidden="true" />
+          {isBlowing ? t("breath.status.active") : t("breath.status.idle")}
         </div>
 
         <CandleSvg
           extinguished={extinguished}
+          ariaLabel={t(extinguished ? "breath.candle.extinguished" : "breath.candle.burning")}
           level={level}
           progress={progress}
           smokeKey={smokeKey}
@@ -655,74 +661,47 @@ export default function BreathGame() {
         />
 
         <div className="w-full max-w-sm">
-          <div className="mb-2 flex items-center justify-between text-xs font-extrabold text-ink/50">
-            <span>Держи выдох 3 секунды</span>
+          <div className="mb-2 flex items-center justify-between text-utility font-extrabold text-ink/60">
+            <span>{t("breath.hold")}</span>
             <span>{progressPct}%</span>
           </div>
           <div className="h-4 w-full overflow-hidden rounded-full bg-white shadow-inner">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-mint-400 via-sky-400 to-brand-500 transition-all duration-150"
+              className="h-full rounded-full bg-gradient-to-r from-coral-400 to-coral-500 transition-all duration-150"
               style={{ width: `${progressPct}%` }}
             />
           </div>
         </div>
       </div>
 
-      <div className="rounded-blob bg-brand-50 p-3">
-        <p className="mb-2 px-1 text-xs font-extrabold uppercase tracking-widest text-ink/45">
-          Чувствительность
-        </p>
-        <div className="grid grid-cols-3 gap-2">
-          {SENSITIVITY_ORDER.map((option) => {
-            const active = option === sensitivity;
-            return (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setSensitivity(option)}
-                className={`rounded-2xl px-3 py-3 text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-                  active
-                    ? "bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay"
-                    : "bg-white text-ink/65 shadow-clay-soft hover:bg-brand-100"
-                }`}
-                aria-pressed={active}
-                title={SENSITIVITY[option].hint}
-              >
-                {SENSITIVITY[option].label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       <div className="rounded-blob bg-slate-50 p-4 text-center shadow-clay-soft">
         {micState === "loading" && (
-          <p className="text-sm font-extrabold text-ink/55" aria-live="polite">
-            Включаем микрофон…
+          <p className="text-sm font-extrabold text-ink/60" aria-live="polite">
+            {t("breath.mic.loading")}
           </p>
         )}
         {micState === "ready" && (
           <p className="text-sm font-extrabold text-mint-700" aria-live="polite">
-            Микрофон готов
+            {t("breath.mic.ready")}
           </p>
         )}
         {micState === "idle" && (
-          <p className="text-sm font-extrabold text-ink/55" aria-live="polite">
-            Готовим свечу
+          <p className="text-sm font-extrabold text-ink/60" aria-live="polite">
+            {t("breath.mic.idle")}
           </p>
         )}
         {micState === "error" && (
           <div className="flex flex-col items-center gap-3" aria-live="polite">
-            <p className="max-w-sm text-sm font-semibold leading-relaxed text-ink/55">
+            <p className="max-w-sm text-sm font-semibold leading-relaxed text-ink/60">
               {micError}
             </p>
             <button
               type="button"
               onClick={() => void startMic()}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-5 py-3 text-sm font-extrabold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-5 py-3 text-sm font-extrabold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <Mic className="h-5 w-5" aria-hidden="true" />
-              Попробовать снова
+              {t("breath.mic.retry")}
             </button>
           </div>
         )}
@@ -731,10 +710,10 @@ export default function BreathGame() {
       <button
         type="button"
         onClick={restart}
-        className="rounded-2xl bg-slate-100 px-6 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        className="rounded-2xl bg-slate-100 px-6 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
       >
         <RefreshCcw className="mr-1.5 inline h-5 w-5" aria-hidden="true" />
-        Начать заново
+        {t("speech.common.restart")}
       </button>
     </section>
   );

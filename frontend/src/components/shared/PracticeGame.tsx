@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Layers, RotateCcw, Sparkles, Volume2 } from "lucide-react";
+import { CheckCircle2, Layers, RotateCcw, Sparkles, Volume2 } from "lucide-react";
 import { API_URL, ApiError, type Flashcard } from "@/lib/api";
 import { getHistory, recordFlip, type HistoryEntry } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
@@ -235,13 +235,13 @@ export default function PracticeGame() {
   if (total === 0) {
     return (
       <div className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-        <div className="animate-float rounded-blob bg-gradient-to-br from-sunny-300 to-sunny-500 p-6 shadow-clay-sunny">
+        <div className="animate-float rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-6 shadow-clay-sunny">
           <Layers className="h-10 w-10 text-ink" aria-hidden="true" />
         </div>
         <p className="text-xl font-extrabold text-ink/80">
           Пока нечего повторять
         </p>
-        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/50">
+        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
           Сначала адаптируй страницу учебника — и здесь появятся карточки для
           тренировки.
         </p>
@@ -342,7 +342,7 @@ export default function PracticeGame() {
           aria-label={voiceTitle}
           className={`absolute right-0 top-0 z-10 rounded-2xl p-3 shadow-clay-soft transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
             voiceState === "guest"
-              ? "cursor-not-allowed bg-white/60 text-ink/30"
+              ? "cursor-not-allowed bg-white/60 text-ink/60"
               : "bg-white text-brand-600 hover:scale-110"
           } ${voiceDisabled ? "animate-pulse" : ""}`}
         >
@@ -360,24 +360,24 @@ export default function PracticeGame() {
         >
           <div className="flip-card-inner relative h-full w-full">
             <div className="flip-card-face absolute inset-0 flex flex-col justify-between rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-6 shadow-clay">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-white/70">
+              <p className="text-xs font-extrabold uppercase tracking-widest text-white/90">
                 Вопрос
               </p>
               <p className="text-xl font-extrabold leading-snug text-white">
                 {current.question}
               </p>
-              <p className="text-xs font-bold text-white/60">
+              <p className="text-xs font-bold text-white/90">
                 Нажми, чтобы увидеть ответ
               </p>
             </div>
-            <div className="flip-card-face flip-card-back absolute inset-0 flex flex-col justify-between rounded-blob bg-gradient-to-br from-sunny-300 to-sunny-500 p-6 shadow-clay-sunny">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-ink/50">
+            <div className="flip-card-face flip-card-back absolute inset-0 flex flex-col justify-between rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-6 shadow-clay-sunny">
+              <p className="text-xs font-extrabold uppercase tracking-widest text-ink/60">
                 Ответ
               </p>
               <p className="text-xl font-extrabold leading-snug text-ink">
                 {current.answer}
               </p>
-              <p className="text-xs font-bold text-ink/50">
+              <p className="text-xs font-bold text-ink/60">
                 Нажми, чтобы вернуться
               </p>
             </div>
@@ -395,14 +395,16 @@ export default function PracticeGame() {
           onClick={() => advance(false)}
           className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-4 text-base font-extrabold text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
-          🔁 Ещё раз
+          <RotateCcw className="h-5 w-5" aria-hidden="true" />
+          Ещё раз
         </button>
         <button
           type="button"
           onClick={() => advance(true)}
           className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-4 py-4 text-base font-extrabold text-white shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
-          ✅ Знаю
+          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+          Знаю
         </button>
       </div>
     </div>

@@ -95,7 +95,7 @@ export default function DesktopLogin() {
       <div className="flex w-full max-w-md flex-col items-center gap-6">
         <LangSwitch className="self-end" />
         <div className="flex flex-col items-center gap-2">
-          <div className="animate-float flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-sunny-300 to-sunny-500 shadow-clay-sunny">
+          <div className="animate-float flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-sunny-400 to-sunny-500 shadow-clay-sunny">
             <Sparkles className="h-8 w-8 text-ink" aria-hidden="true" />
           </div>
           <h1 className="text-center text-2xl font-black text-ink">
@@ -184,7 +184,7 @@ export default function DesktopLogin() {
                   disabled={busy}
                   className="rounded-2xl border-2 border-brand-100 bg-brand-50/40 px-4 py-3 text-center text-lg font-extrabold text-ink placeholder-ink/30 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
                 />
-                <span className="text-center text-xs font-semibold text-ink/40">
+                <span className="text-center text-xs font-semibold text-ink/60">
                   {t("login.parentCode.hint")}
                 </span>
               </label>
@@ -227,7 +227,7 @@ export default function DesktopLogin() {
           )}
 
           {busy && (
-            <p className="text-center text-sm font-bold text-ink/40" aria-live="polite">
+            <p className="text-center text-sm font-bold text-ink/60" aria-live="polite">
               {t("login.busy")}
             </p>
           )}
@@ -271,13 +271,13 @@ export default function DesktopLogin() {
             setGuest();
             router.push("/");
           }}
-          className="rounded-2xl bg-white/70 px-5 py-2.5 text-sm font-extrabold text-ink/50 shadow-clay-soft transition hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="rounded-2xl bg-white/70 px-5 py-2.5 text-sm font-extrabold text-ink/60 shadow-clay-soft transition hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           {t("login.guest")}
         </button>
         <a
           href="/parent"
-          className="mt-3 block text-center text-xs font-bold text-ink/35 underline-offset-2 transition hover:text-ink/60 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="mt-3 block text-center text-xs font-bold text-ink/60 underline-offset-2 transition hover:text-ink/60 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           {t("login.parentLink")}
         </a>

@@ -20,10 +20,10 @@ export default function LangSwitch({ className = "" }: { className?: string }) {
           role="radio"
           aria-checked={lang === code}
           onClick={() => setLang(code)}
-          className={`min-h-10 rounded-full px-4 py-1.5 text-sm font-black tracking-wide transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+          className={`min-h-12 rounded-full px-4 py-1.5 text-sm font-black tracking-wide transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
             lang === code
               ? "bg-brand-500 text-white shadow-clay-soft"
-              : "text-ink/50 hover:bg-brand-100"
+              : "text-ink/60 hover:bg-brand-100"
           }`}
         >
           {t(`lang.${code}`)}

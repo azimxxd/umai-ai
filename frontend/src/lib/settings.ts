@@ -6,6 +6,7 @@
 export interface AppSettings {
   reduceMotion: boolean;
   appFontSize: 1 | 2 | 3; // 1 = A (15px), 2 = AA (16px), 3 = AAA (17.5px)
+  darkTheme: boolean;
 }
 
 const KEY = "umai.settings";
@@ -13,6 +14,7 @@ const KEY = "umai.settings";
 export const DEFAULT_SETTINGS: AppSettings = {
   reduceMotion: false,
   appFontSize: 2,
+  darkTheme: false,
 };
 
 const FONT_SIZE_PX: Record<AppSettings["appFontSize"], string> = {
@@ -42,10 +44,14 @@ export function saveSettings(settings: AppSettings): void {
   }
 }
 
-/** Applies the current (or given) settings to <html>: reduce-motion class + font-size. */
+/** Applies the current (or given) settings to <html>: reduce-motion class,
+ * font-size, and dark theme (class + color-scheme so native form controls /
+ * scrollbars follow too). */
 export function applySettings(settings: AppSettings = getSettings()): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.classList.toggle("reduce-motion", settings.reduceMotion);
   root.style.fontSize = FONT_SIZE_PX[settings.appFontSize];
+  root.classList.toggle("theme-dark", settings.darkTheme);
+  root.style.colorScheme = settings.darkTheme ? "dark" : "light";
 }

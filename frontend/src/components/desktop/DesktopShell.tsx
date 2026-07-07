@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, GraduationCap, House, Star, UserRound } from "lucide-react";
+import { Camera, ChevronRight, Gamepad2, House, Star, UserRound } from "lucide-react";
 import {
   getLevel,
   getProfile,
@@ -25,8 +25,9 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
 
   const NAV_ITEMS = [
     { href: "/", label: t("nav.home"), icon: House },
-    { href: "/dashboard", label: t("nav.study"), icon: GraduationCap },
-    { href: "/profile", label: t("nav.profile"), icon: UserRound },
+    { href: "/dashboard", label: t("nav.read"), icon: Camera },
+    { href: "/cards", label: t("nav.play"), icon: Gamepad2 },
+    { href: "/profile", label: t("nav.me"), icon: UserRound },
   ];
 
   // Re-read on every route change so name / avatar / level stay fresh
@@ -66,7 +67,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
                   className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                     active
                       ? "bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-clay"
-                      : "text-white/50 hover:bg-white/10 hover:text-white"
+                      : "text-white/90 hover:bg-white/10 hover:text-white"
                   }`}
                 >
                   <Icon className="h-5 w-5" aria-hidden="true" />
@@ -80,7 +81,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
         {/* Mini level card */}
         <div className="rounded-blob bg-white/10 p-5">
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-white/60">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-white/90">
               {t("nav.level")}
             </p>
             <p className="flex items-center gap-1 text-sm font-black text-sunny-400">
@@ -101,7 +102,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
               style={{ width: `${level.progressPct}%` }}
             />
           </div>
-          <p className="mt-2 text-xs font-bold text-white/45">
+          <p className="mt-2 text-xs font-bold text-white/90">
             {t("nav.pagesLeft", { n: pagesLeft, level: level.level + 1 })}
           </p>
         </div>
@@ -119,7 +120,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
             className="flex flex-shrink-0 items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2 text-sm font-extrabold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sunny-300 to-sunny-500 text-lg shadow-clay-sunny"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sunny-400 to-sunny-500 text-lg shadow-clay-sunny"
               aria-hidden="true"
             >
               <Avatar avatar={profile?.avatar ?? "🦊"} className="h-full w-full" alt="" />

@@ -24,6 +24,7 @@ export default function Avatar({
 
   if (slug) {
     return (
+      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={`/avatars/${slug}.svg`}
         className={className}

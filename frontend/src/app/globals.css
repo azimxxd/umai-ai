@@ -8,6 +8,42 @@
 
 body {
   @apply bg-[#f4f2fb] text-ink antialiased;
+  font-family: var(--font-nunito), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* ---------- Dark theme (umai.settings.darkTheme) ----------
+ * Separate namespace from .rm-theme-* (Reading Mode's own bg/text tokens) —
+ * this only recolors the app chrome; ReadingMode keeps its own theme picker. */
+.theme-dark body,
+.theme-dark {
+  color-scheme: dark;
+}
+
+.theme-dark body {
+  background-color: #17132a;
+  color: #f3f0ff;
+}
+
+.theme-dark .bg-confetti {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(251, 191, 36, 0.1) 0, transparent 22%),
+    radial-gradient(circle at 85% 12%, rgba(124, 58, 237, 0.16) 0, transparent 24%),
+    radial-gradient(circle at 78% 82%, rgba(52, 211, 153, 0.1) 0, transparent 22%),
+    radial-gradient(circle at 18% 85%, rgba(56, 189, 248, 0.1) 0, transparent 22%);
+}
+
+.theme-dark .bg-white {
+  background-color: #241d3d !important;
+}
+
+.theme-dark .text-ink {
+  color: #f3f0ff !important;
+}
+
+.theme-dark .text-ink\/60,
+.theme-dark .text-ink\/70,
+.theme-dark .text-ink\/80 {
+  color: rgba(243, 240, 255, 0.7) !important;
 }
 
 /* Playful blob background for hero/cards */

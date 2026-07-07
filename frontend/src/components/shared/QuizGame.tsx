@@ -199,13 +199,13 @@ export default function QuizGame() {
         aria-label="Недостаточно терминов"
         className="flex flex-1 flex-col items-center justify-center gap-4 rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
-        <div className="animate-float rounded-blob bg-gradient-to-br from-sunny-300 to-sunny-500 p-5 shadow-clay-sunny">
+        <div className="animate-float rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-5 shadow-clay-sunny">
           <Sparkles className="h-9 w-9 text-ink" aria-hidden="true" />
         </div>
         <p className="text-lg font-extrabold text-ink/80">
           Пока маловато слов для квиза
         </p>
-        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/50">
+        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
           Сначала адаптируй страницу — квиз соберётся из терминов твоего
           словаря.
         </p>
@@ -228,7 +228,7 @@ export default function QuizGame() {
         className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
         {stars >= 2 && <ConfettiBurst />}
-        <div className="rounded-blob bg-gradient-to-br from-sunny-300 to-sunny-500 p-5 shadow-clay-sunny">
+        <div className="rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-5 shadow-clay-sunny">
           <Trophy className="h-10 w-10 text-ink" aria-hidden="true" />
         </div>
         <div
@@ -251,7 +251,7 @@ export default function QuizGame() {
         <p className="text-2xl font-black text-ink">
           {correctCount} из {round.length}
         </p>
-        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/50">
+        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
           {stars === 3
             ? "Отлично! Ты настоящий знаток!"
             : stars === 2
@@ -308,7 +308,7 @@ export default function QuizGame() {
     >
       {/* ---------- Progress ---------- */}
       <div>
-        <div className="mb-1.5 flex items-center justify-between text-xs font-extrabold text-ink/50">
+        <div className="mb-1.5 flex items-center justify-between text-xs font-extrabold text-ink/60">
           <span>
             Вопрос {step + 1} из {round.length}
           </span>
@@ -326,7 +326,7 @@ export default function QuizGame() {
 
       {/* ---------- Term ---------- */}
       <div className="flex flex-col items-center gap-2 rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 px-6 py-8 text-center shadow-clay">
-        <p className="text-xs font-extrabold uppercase tracking-widest text-white/70">
+        <p className="text-xs font-extrabold uppercase tracking-widest text-white/90">
           Что означает это слово?
         </p>
         <p className="text-3xl font-black leading-snug text-white">
@@ -349,7 +349,7 @@ export default function QuizGame() {
             } else if (isCorrectOption) {
               stateClass = "bg-mint-100 text-ink ring-2 ring-mint-500";
             } else {
-              stateClass = "bg-slate-50 text-ink/40";
+              stateClass = "bg-slate-50 text-ink/60";
             }
           }
           return (

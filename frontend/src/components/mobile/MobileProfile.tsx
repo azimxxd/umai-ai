@@ -9,6 +9,7 @@ import {
   Headphones,
   Layers,
   Medal,
+  Moon,
   Pencil,
   Settings2,
   Star,
@@ -121,7 +122,7 @@ export default function MobileProfile() {
   if (!profile || !stats || !readingSettings || !appSettings) {
     return (
       <>
-        <main className="mx-auto max-w-2xl p-6 pb-28" aria-busy="true">
+        <main className="mx-auto max-w-2xl p-6" aria-busy="true">
           <div className="h-52 animate-pulse rounded-blob bg-brand-100" />
         </main>
         <BottomNav />
@@ -137,7 +138,7 @@ export default function MobileProfile() {
 
   return (
     <>
-      <main className="bg-confetti mx-auto flex min-h-screen max-w-2xl flex-col gap-5 p-6 pb-28">
+      <main className="bg-confetti mx-auto flex min-h-screen max-w-2xl flex-col gap-5 p-6">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-black text-ink">{t("profile.title")}</h1>
           <LangSwitch />
@@ -149,7 +150,7 @@ export default function MobileProfile() {
           className="flex flex-col items-center gap-4 rounded-blob bg-gradient-to-br from-brand-400 via-brand-500 to-brand-700 p-8 shadow-clay"
         >
           <div
-            className="animate-float flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-sunny-300 to-sunny-500 text-5xl shadow-clay-sunny"
+            className="animate-float flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-sunny-400 to-sunny-500 text-5xl shadow-clay-sunny"
             role="img"
             aria-label={t("profile.avatar.display", { a: profile.avatar })}
           >
@@ -182,7 +183,7 @@ export default function MobileProfile() {
               aria-label={t("profile.name.editHint", { name: profile.name })}
             >
               {profile.name}
-              <Pencil className="h-4 w-4 text-white/70" aria-hidden="true" />
+              <Pencil className="h-4 w-4 text-white/90" aria-hidden="true" />
             </button>
           )}
 
@@ -199,7 +200,7 @@ export default function MobileProfile() {
                 aria-checked={profile.avatar === a}
                 aria-label={t("login.avatar.aria.one", { a })}
                 onClick={() => update({ ...profile, avatar: a })}
-                className={`flex h-11 w-11 items-center justify-center rounded-2xl text-2xl transition focus:outline-none focus-visible:ring-4 focus-visible:ring-white/50 ${
+                className={`flex h-12 w-12 items-center justify-center rounded-2xl text-2xl transition focus:outline-none focus-visible:ring-4 focus-visible:ring-white/50 ${
                   profile.avatar === a
                     ? "bg-white shadow-clay-soft"
                     : "bg-white/20 hover:bg-white/35"
@@ -236,7 +237,7 @@ export default function MobileProfile() {
               style={{ width: `${progressPct}%` }}
             />
           </div>
-          <p className="mt-2 text-xs font-bold text-white/50">
+          <p className="mt-2 text-xs font-bold text-white/90">
             {t("profile.level.pagesLeft", {
               n: PAGES_PER_LEVEL - (stats.adapted % PAGES_PER_LEVEL),
               level: level + 1,
@@ -265,10 +266,10 @@ export default function MobileProfile() {
                   }`}
                 >
                   <Icon
-                    className={`h-7 w-7 ${earned ? "text-sunny-300" : "text-white/40"}`}
+                    className={`h-7 w-7 ${earned ? "text-sunny-300" : "text-white/90"}`}
                     aria-hidden="true"
                   />
-                  <span className="text-[0.65rem] font-extrabold leading-tight text-white">
+                  <span className="text-utility font-extrabold leading-tight text-white">
                     {b.label}
                   </span>
                 </div>
@@ -295,7 +296,7 @@ export default function MobileProfile() {
               </div>
               <p className="text-right font-black text-white">
                 {stats[key]}
-                <span className="block text-[0.6rem] font-bold uppercase tracking-wide text-white/70">
+                <span className="block text-utility font-bold uppercase tracking-wide text-white/90">
                   {unit}
                 </span>
               </p>
@@ -354,13 +355,37 @@ export default function MobileProfile() {
               aria-checked={appSettings.reduceMotion}
               aria-label={t("settings.reduceMotion")}
               onClick={() => updateAppSettings({ reduceMotion: !appSettings.reduceMotion })}
-              className={`relative h-8 w-14 shrink-0 rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+              className={`relative h-9 w-16 shrink-0 rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                 appSettings.reduceMotion ? "bg-brand-500" : "bg-brand-100"
               }`}
             >
               <span
-                className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow-clay-soft transition-transform ${
-                  appSettings.reduceMotion ? "translate-x-7" : "translate-x-1"
+                className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow-clay-soft transition-transform ${
+                  appSettings.reduceMotion ? "translate-x-8" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Dark theme */}
+          <div className="flex items-center justify-between gap-3">
+            <p className="flex items-center gap-1.5 text-sm font-extrabold text-ink/70">
+              <Moon className="h-4 w-4" aria-hidden="true" />
+              {t("settings.darkTheme")}
+            </p>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={appSettings.darkTheme}
+              aria-label={t("settings.darkTheme")}
+              onClick={() => updateAppSettings({ darkTheme: !appSettings.darkTheme })}
+              className={`relative h-9 w-16 shrink-0 rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                appSettings.darkTheme ? "bg-brand-500" : "bg-brand-100"
+              }`}
+            >
+              <span
+                className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow-clay-soft transition-transform ${
+                  appSettings.darkTheme ? "translate-x-8" : "translate-x-1"
                 }`}
               />
             </button>

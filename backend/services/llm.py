@@ -252,3 +252,70 @@ async def adapt_text(raw_text: str) -> LLMAdaptation:
         status_code=502,
         detail=f"Не удалось получить адаптацию от ИИ: {last_error}",
     )
+
+
+_TWISTER_PROMPT = """\
+Ты добрый детский логопед. Придумай РОВНО 3 короткие весёлые чистоговорки или \
+скороговорки на {lang_name} языке для тренировки звука «{sound}» у ребёнка \
+6-10 лет. Требования: одна строка каждая, 4-10 простых слов, тренируемый звук \
+встречается часто, без сложных или взрослых слов, можно рифмованные слоговые \
+("ша-ша-ша — ...").
+Ответ — ТОЛЬКО валидный JSON без пояснений: {{"twisters": ["...", "...", "..."]}}"""
+
+_LANG_NAMES = {"ru": "русском", "kk": "казахском"}
+
+
+async def generate_twisters(sound: str, language: str) -> list[str]:
+    """Generate 3 kid-friendly tongue twisters for a target sound (HF chain).
+
+    Only the HF provider is wired here — the free tier this feature is designed
+    around; without an HF token this returns a clean 500.
+    """
+    from openai import AsyncOpenAI
+
+    from schemas import TwistersResponse
+
+    settings = get_settings()
+    if not settings.hf_token:
+        raise HTTPException(status_code=500, detail="HF_TOKEN не задан в backend/.env.")
+
+    system = _TWISTER_PROMPT.format(
+        lang_name=_LANG_NAMES.get(language, _LANG_NAMES["ru"]), sound=sound
+    )
+    client = AsyncOpenAI(
+        base_url="https://router.huggingface.co/v1",
+        api_key=settings.hf_token,
+        timeout=60.0,
+    )
+
+    last_error: Exception | None = None
+    for model in settings.hf_model_chain:
+        for _attempt in range(2):
+            try:
+                response = await client.chat.completions.create(
+                    model=model,
+                    max_tokens=500,
+                    temperature=0.8,
+                    messages=[
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": f"Звук: {sound}"},
+                    ],
+                )
+                content = response.choices[0].message.content or ""
+                parsed = TwistersResponse.model_validate_json(_strip_json_fences(content))
+                cleaned = [t.strip() for t in parsed.twisters if t.strip()]
+                if not cleaned:
+                    raise ValueError("empty twisters list")
+                return cleaned[:3]
+            except (ValidationError, ValueError, json.JSONDecodeError) as exc:
+                last_error = exc
+                logger.warning("Twister output invalid (model=%s): %s", model, exc)
+            except Exception as exc:
+                last_error = exc
+                logger.warning("Twister model %s failed: %s — next model", model, exc)
+                break
+
+    raise HTTPException(
+        status_code=502,
+        detail=f"Не удалось придумать скороговорки: {last_error}",
+    )

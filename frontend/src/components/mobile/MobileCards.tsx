@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Layers, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowLeft, Layers, Mic, RotateCcw, Sparkles } from "lucide-react";
 import type { Flashcard } from "@/lib/api";
 import { getHistory, type HistoryEntry } from "@/lib/profile";
 import { useProfileTick } from "@/lib/useProfileSync";
@@ -71,6 +71,17 @@ export default function MobileCards() {
             </span>
             <span className="text-base font-extrabold leading-tight">
               Квиз
+            </span>
+          </Link>
+          <Link
+            href="/speech"
+            className="flex flex-col gap-3 rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-5 text-white shadow-clay-soft transition hover:scale-[1.03] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          >
+            <span className="inline-flex w-fit rounded-2xl bg-white/25 p-2.5">
+              <Mic className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <span className="text-base font-extrabold leading-tight drop-shadow-sm">
+              Логопед 🗣️
             </span>
           </Link>
         </section>

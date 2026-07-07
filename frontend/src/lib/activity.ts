@@ -5,7 +5,7 @@
  * getStreak(extraDates). Documented compromise.
  */
 
-export type ActivityKind = "adapt" | "practice" | "quiz" | "reading";
+export type ActivityKind = "adapt" | "practice" | "quiz" | "reading" | "speech";
 
 export interface ActivityData {
   /** Local calendar days ("YYYY-MM-DD") that had any learning activity. */
@@ -13,6 +13,8 @@ export interface ActivityData {
   practiceSessions: number;
   quizBestStars: number;
   readingSessions: number;
+  speechSessions: number;
+  speechBestStars: number;
 }
 
 const KEY = "umai.activity";
@@ -23,6 +25,8 @@ const DEFAULT: ActivityData = {
   practiceSessions: 0,
   quizBestStars: 0,
   readingSessions: 0,
+  speechSessions: 0,
+  speechBestStars: 0,
 };
 
 /** Local-timezone calendar day, "YYYY-MM-DD". Accepts Date or ISO string. */
@@ -46,6 +50,8 @@ export function getActivity(): ActivityData {
       practiceSessions: parsed.practiceSessions ?? 0,
       quizBestStars: parsed.quizBestStars ?? 0,
       readingSessions: parsed.readingSessions ?? 0,
+      speechSessions: parsed.speechSessions ?? 0,
+      speechBestStars: parsed.speechBestStars ?? 0,
     };
   } catch {
     return { ...DEFAULT, dates: [] };
@@ -74,6 +80,12 @@ export function recordActivity(
   }
   if (kind === "practice") data.practiceSessions += 1;
   if (kind === "reading") data.readingSessions += 1;
+  if (kind === "speech") {
+    data.speechSessions += 1;
+    if (typeof opts.stars === "number") {
+      data.speechBestStars = Math.max(data.speechBestStars, Math.min(3, Math.max(0, opts.stars)));
+    }
+  }
   if (kind === "quiz" && typeof opts.stars === "number") {
     data.quizBestStars = Math.max(data.quizBestStars, Math.min(3, Math.max(0, opts.stars)));
   }

@@ -285,6 +285,20 @@ def note_adapt_attempt(request: Request) -> None:
     )
 
 
+def ensure_speech_not_limited(request: Request) -> None:
+    """429 if this IP exceeded the hourly twister-generation quota."""
+    _ensure_not_locked(f"speech:ip:{_client_ip(request)}")
+
+
+def note_speech_attempt(request: Request) -> None:
+    _note_failure(
+        f"speech:ip:{_client_ip(request)}",
+        10,  # generations per hour — plenty for a child, useless for abuse
+        _TTS_WINDOW_SECONDS,
+        _TTS_WINDOW_SECONDS,
+    )
+
+
 def ensure_parent_login_not_limited(nick: str, request: Request) -> None:
     """Separate `parent:` namespace so parent-login attempts don't consume
     the child recover/login quota. Same thresholds as recover."""

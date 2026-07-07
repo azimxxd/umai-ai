@@ -34,7 +34,15 @@ from config import get_settings
 from db import get_db, init_db
 from models import HistoryItem, User, UserStats
 from parent import router as parent_router
-from schemas import AdaptationResponse, ErrorResponse, TTSRequest, TTSResponse, WordTiming
+from schemas import (
+    AdaptationResponse,
+    ErrorResponse,
+    TTSRequest,
+    TTSResponse,
+    TwistersRequest,
+    TwistersResponse,
+    WordTiming,
+)
 from services import llm, ocr, tts
 
 logging.basicConfig(level=logging.INFO)
@@ -145,6 +153,20 @@ async def tts_endpoint(
         # TTS backend failed (network/edge-tts). Surface as 502 so client can fall back.
         raise HTTPException(status_code=502, detail="Не удалось озвучить текст. Попробуйте позже.")
     return TTSResponse(audio_url=audio_url, timings=timings)
+
+
+@app.post(
+    "/api/speech/twisters",
+    response_model=TwistersResponse,
+    responses={429: {"model": ErrorResponse}, 500: {"model": ErrorResponse}, 502: {"model": ErrorResponse}},
+)
+async def speech_twisters(request: Request, payload: TwistersRequest) -> TwistersResponse:
+    """Generate fresh tongue twisters for the speech trainer (free LLM behind, per-IP quota)."""
+    auth.ensure_speech_not_limited(request)
+    auth.note_speech_attempt(request)
+
+    twisters = await llm.generate_twisters(payload.sound, payload.language)
+    return TwistersResponse(twisters=twisters)
 
 
 # ---------------------------------------------------------------------------

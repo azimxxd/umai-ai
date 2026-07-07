@@ -1,0 +1,29 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import TwisterGame from "@/components/speech/TwisterGame";
+
+export default function Page() {
+  return (
+    <main className="bg-confetti mx-auto flex min-h-screen max-w-2xl flex-col gap-5 p-6 pb-10">
+      <header className="flex items-center gap-3 rounded-blob bg-white px-5 py-4 shadow-clay-soft">
+        <Link
+          href="/speech"
+          className="rounded-2xl bg-brand-50 p-2.5 text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          aria-label="Назад к логопеду"
+        >
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+        </Link>
+        <div>
+          <h1 className="text-lg font-extrabold text-ink">Скороговорки</h1>
+          <p className="text-xs font-semibold text-ink/50">
+            Повторяй чётко и не спеша
+          </p>
+        </div>
+      </header>
+
+      <TwisterGame />
+    </main>
+  );
+}

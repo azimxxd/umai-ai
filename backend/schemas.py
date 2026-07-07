@@ -68,5 +68,16 @@ class TTSResponse(BaseModel):
     timings: list[WordTiming] = Field(default_factory=list)
 
 
+class TwistersRequest(BaseModel):
+    """POST /api/speech/twisters — generate tongue twisters for a target sound."""
+
+    sound: str = Field(min_length=1, max_length=3)
+    language: str = Field(default="ru")  # "kk" | "ru"
+
+
+class TwistersResponse(BaseModel):
+    twisters: list[str] = Field(min_length=1, max_length=5)
+
+
 class ErrorResponse(BaseModel):
     detail: str

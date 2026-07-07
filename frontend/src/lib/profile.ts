@@ -127,6 +127,16 @@ export const BADGES: Badge[] = [
     label: "Читатель",
     earned: (_s, a) => a.readingSessions >= 5,
   },
+  {
+    id: "speech-5",
+    label: "Звонкий голос",
+    earned: (_s, a) => a.speechSessions >= 5,
+  },
+  {
+    id: "speech-master",
+    label: "Скороговорщик",
+    earned: (_s, a) => a.speechBestStars === 3,
+  },
 ];
 
 // ---------- history ----------

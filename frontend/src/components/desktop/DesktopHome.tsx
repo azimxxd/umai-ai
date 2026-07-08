@@ -6,11 +6,15 @@ import {
   ArrowRight,
   BookOpen,
   CalendarHeart,
+  Camera,
   Clock,
   Flame,
   Headphones,
   Layers,
+  Mic,
   Sparkles,
+  Volume2,
+  Wand2,
 } from "lucide-react";
 import type { Flashcard } from "@/lib/api";
 import {
@@ -24,6 +28,7 @@ import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
 import DesktopShell from "@/components/desktop/DesktopShell";
 import FlipCard from "@/components/shared/FlipCard";
+import TutorialOverlay from "@/components/shared/TutorialOverlay";
 
 const langChip = (language: string) =>
   language === "kk"
@@ -92,6 +97,7 @@ export default function DesktopHome() {
 
   return (
     <DesktopShell>
+      <TutorialOverlay />
       <div className="grid gap-6 p-8 xl:grid-cols-[1.6fr_1fr]">
         {/* ================= Left column ================= */}
         <div className="flex flex-col gap-6">
@@ -105,7 +111,7 @@ export default function DesktopHome() {
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-white/90">
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t("home.hero.badge")}
+                  {t("home.ai.badge")}
                 </p>
                 {streak > 0 && (
                   <p
@@ -128,6 +134,25 @@ export default function DesktopHome() {
               <p className="mt-3 text-lg font-semibold leading-relaxed text-white/90">
                 {t("home.hero.subtitle")}
               </p>
+              <div
+                aria-label={t("home.ai.flow.title")}
+                className="mt-5 flex flex-wrap items-center gap-2"
+              >
+                <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white">
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                  {t("home.ai.flow.step1")}
+                </span>
+                <ArrowRight className="h-4 w-4 text-white/60" aria-hidden="true" />
+                <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white">
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  {t("home.ai.flow.step2")}
+                </span>
+                <ArrowRight className="h-4 w-4 text-white/60" aria-hidden="true" />
+                <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white">
+                  <Volume2 className="h-4 w-4" aria-hidden="true" />
+                  {t("home.ai.flow.step3")}
+                </span>
+              </div>
               <Link
                 href="/dashboard"
                 className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-ink px-7 py-4 text-lg font-extrabold text-white shadow-clay-soft transition hover:scale-105 hover:bg-black focus:outline-none focus-visible:ring-4 focus-visible:ring-white/50"
@@ -135,6 +160,35 @@ export default function DesktopHome() {
                 {t("home.hero.cta")}
                 <ArrowRight className="h-5 w-5" aria-hidden="true" />
               </Link>
+            </div>
+          </section>
+
+          {/* AI powers */}
+          <section className="rounded-blob bg-white p-5 shadow-clay-soft">
+            <h2 className="mb-3 flex items-center gap-2 text-lg font-black text-ink">
+              <Sparkles className="h-5 w-5 text-brand-500" aria-hidden="true" />
+              {t("home.ai.caps.title")}
+            </h2>
+            <div
+              aria-label={t("home.ai.caps.aria")}
+              className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+            >
+              <p className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3 py-2 text-sm font-bold text-ink">
+                <Wand2 className="h-4 w-4 text-brand-500" aria-hidden="true" />
+                {t("home.ai.cap.simplify")} <span aria-hidden="true">✨</span>
+              </p>
+              <p className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3 py-2 text-sm font-bold text-ink">
+                <BookOpen className="h-4 w-4 text-brand-500" aria-hidden="true" />
+                {t("home.ai.cap.explain")} <span aria-hidden="true">✨</span>
+              </p>
+              <p className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3 py-2 text-sm font-bold text-ink">
+                <Volume2 className="h-4 w-4 text-brand-500" aria-hidden="true" />
+                {t("home.ai.cap.read")} <span aria-hidden="true">✨</span>
+              </p>
+              <p className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3 py-2 text-sm font-bold text-ink">
+                <Mic className="h-4 w-4 text-brand-500" aria-hidden="true" />
+                {t("home.ai.cap.listen")} <span aria-hidden="true">✨</span>
+              </p>
             </div>
           </section>
 
@@ -157,13 +211,6 @@ export default function DesktopHome() {
                 <p className="max-w-xs text-sm font-semibold text-ink/60">
                   {t("home.recent.empty.body")}
                 </p>
-                <Link
-                  href="/dashboard"
-                  className="mt-1 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  {t("home.recent.start")}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
               </div>
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2">
@@ -219,13 +266,6 @@ export default function DesktopHome() {
                 <p className="max-w-xs text-sm font-semibold text-white/90">
                   {t("home.task.empty.body")}
                 </p>
-                <Link
-                  href="/dashboard"
-                  className="mt-1 inline-flex items-center gap-2 rounded-2xl bg-ink px-5 py-2.5 text-sm font-extrabold text-white shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/50"
-                >
-                  {t("home.task.empty.cta")}
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
               </div>
             )}
           </section>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Camera, Flame, LayoutGrid, Sparkles, Star } from "lucide-react";
+import { Camera, Flame, Sparkles, Star } from "lucide-react";
 import type { Flashcard } from "@/lib/api";
 import {
   getHistory,
@@ -21,6 +21,7 @@ import BottomNav from "@/components/mobile/BottomNav";
 import FlipCard from "@/components/shared/FlipCard";
 import InstallHint from "@/components/mobile/InstallHint";
 import A11yOnboarding from "@/components/shared/A11yOnboarding";
+import TutorialOverlay from "@/components/shared/TutorialOverlay";
 import Avatar from "@/components/shared/Avatar";
 
 const WEEK_GOAL = 5;
@@ -148,6 +149,7 @@ export default function MobileHome() {
 
         <InstallHint />
         <A11yOnboarding />
+        <TutorialOverlay />
 
         {/* ---------- Primary path ---------- */}
         <section aria-label={t("home.actions.aria")}>
@@ -158,11 +160,35 @@ export default function MobileHome() {
             <span className="rounded-blob bg-white/25 p-4">
               <Camera className="h-9 w-9" aria-hidden="true" />
             </span>
-            <span className="text-2xl font-black leading-tight">
-              {t("home.action.capturePage")}
+            <span className="flex flex-col">
+              <span className="text-2xl font-black leading-tight">
+                {t("home.action.capturePage")}
+              </span>
+              <span className="mt-1 block text-sm font-bold text-white/85">
+                {t("home.ai.hero.caption")}
+              </span>
             </span>
           </Link>
         </section>
+
+        {/* ---------- AI powers ribbon ---------- */}
+        <div
+          aria-label={t("home.ai.caps.aria")}
+          className="flex flex-wrap gap-2"
+        >
+          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-brand-600 shadow-clay-soft">
+            {t("home.ai.cap.simplify")}
+          </span>
+          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-brand-600 shadow-clay-soft">
+            {t("home.ai.cap.explain")}
+          </span>
+          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-brand-600 shadow-clay-soft">
+            {t("home.ai.cap.read")}
+          </span>
+          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-brand-600 shadow-clay-soft">
+            {t("home.ai.cap.listen")}
+          </span>
+        </div>
 
         {/* ---------- Task of the day ---------- */}
         {dailyCard ? (
@@ -194,24 +220,8 @@ export default function MobileHome() {
             <p className="mx-auto mb-5 max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
               {t("home.task.first.body")}
             </p>
-            <Link
-              href={captureHref}
-              className="inline-flex items-center gap-2 rounded-2xl bg-brand-50 px-6 py-3 text-base font-extrabold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-            >
-              <Camera className="h-5 w-5" aria-hidden="true" />
-              {t("home.task.first.cta")}
-            </Link>
           </section>
         )}
-
-        {/* ---------- Secondary activity path ---------- */}
-        <Link
-          href="/cards"
-          className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-6 py-4 text-lg font-extrabold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-        >
-          <LayoutGrid className="h-6 w-6" aria-hidden="true" />
-          {t("home.action.play")}
-        </Link>
 
         {/* ---------- Week progress ---------- */}
         <section

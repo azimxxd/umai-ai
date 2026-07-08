@@ -2,8 +2,16 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Camera, ChevronRight, House, LayoutGrid, Star, UserRound } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Camera,
+  ChevronRight,
+  HelpCircle,
+  House,
+  LayoutGrid,
+  Star,
+  UserRound,
+} from "lucide-react";
 import {
   getLevel,
   getProfile,
@@ -14,10 +22,12 @@ import {
 } from "@/lib/profile";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
+import { startTutorial } from "@/lib/tutorial";
 import Avatar from "@/components/shared/Avatar";
 
 export default function DesktopShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const tick = useProfileTick();
@@ -78,33 +88,50 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
           </nav>
         </div>
 
-        {/* Mini level card */}
-        <div className="rounded-blob bg-white/10 p-5">
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs font-extrabold uppercase tracking-wide text-white/90">
-              {t("nav.level")}
-            </p>
-            <p className="flex items-center gap-1 text-sm font-black text-sunny-400">
-              <Star className="h-4 w-4 fill-sunny-400" aria-hidden="true" />
-              {level.level}
-            </p>
-          </div>
-          <div
-            role="progressbar"
-            aria-valuenow={level.progressPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={t("profile.level.title")}
-            className="h-2.5 overflow-hidden rounded-full bg-white/15"
-          >
+        <div className="flex flex-col gap-3">
+          {/* Mini level card */}
+          <div className="rounded-blob bg-white/10 p-5">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-xs font-extrabold uppercase tracking-wide text-white/90">
+                {t("nav.level")}
+              </p>
+              <p className="flex items-center gap-1 text-sm font-black text-sunny-400">
+                <Star className="h-4 w-4 fill-sunny-400" aria-hidden="true" />
+                {level.level}
+              </p>
+            </div>
             <div
-              className="h-full rounded-full bg-gradient-to-r from-sunny-400 to-sunny-500 transition-all duration-500"
-              style={{ width: `${level.progressPct}%` }}
-            />
+              role="progressbar"
+              aria-valuenow={level.progressPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={t("profile.level.title")}
+              className="h-2.5 overflow-hidden rounded-full bg-white/15"
+            >
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-sunny-400 to-sunny-500 transition-all duration-500"
+                style={{ width: `${level.progressPct}%` }}
+              />
+            </div>
+            <p className="mt-2 text-xs font-bold text-white/90">
+              {t("nav.pagesLeft", { n: pagesLeft, level: level.level + 1 })}
+            </p>
           </div>
-          <p className="mt-2 text-xs font-bold text-white/90">
-            {t("nav.pagesLeft", { n: pagesLeft, level: level.level + 1 })}
-          </p>
+
+          {/* Replay onboarding tutorial — TutorialOverlay only mounts on
+              Home, so navigate there; startTutorial()'s force-open flag
+              makes it reopen once Home's copy mounts. */}
+          <button
+            type="button"
+            onClick={() => {
+              startTutorial();
+              router.push("/");
+            }}
+            className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-extrabold text-white/90 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          >
+            <HelpCircle className="h-5 w-5" aria-hidden="true" />
+            {t("tutorial.replay")}
+          </button>
         </div>
       </aside>
 

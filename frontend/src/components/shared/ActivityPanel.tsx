@@ -116,7 +116,7 @@ export function ActivityPanel({
         />
         <span
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-br from-white/95 via-white/70 to-white/5"
+          className="absolute inset-0 bg-gradient-to-br from-white/75 via-white/35 to-transparent"
         />
         <div className="relative z-10 flex min-h-[13.25rem] min-w-0 flex-col justify-between gap-4 p-5">
           {header}

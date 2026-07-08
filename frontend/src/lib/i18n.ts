@@ -310,7 +310,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     // Home — action grid
     "home.actions.aria": "Быстрые действия",
     "home.action.newPage": "Новая страница",
-    "home.action.capturePage": "Сфотографировать страницу",
+    "home.action.capturePage": "Сфоткать страницу",
     "home.action.play": "Занятия",
 
     // Home — week progress
@@ -326,7 +326,21 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "home.hero.title1": "Играем, читаем,",
     "home.hero.title2": "понимаем!",
     "home.hero.subtitle": "Загрузи скан страницы учебника — упростим текст, объясним термины и озвучим.",
-    "home.hero.cta": "Новая страница",
+    "home.hero.cta": "Сделать страницу понятной",
+
+    // Home — AI pipeline & capabilities
+    "home.ai.badge": "Работает на ИИ",
+    "home.ai.flow.title": "Магия ИИ в 3 шага",
+    "home.ai.flow.step1": "Фото страницы",
+    "home.ai.flow.step2": "ИИ упрощает и объясняет",
+    "home.ai.flow.step3": "Читаем вслух и играем",
+    "home.ai.caps.title": "Что умеет наш ИИ",
+    "home.ai.caps.aria": "Возможности ИИ",
+    "home.ai.cap.simplify": "Упрощает текст",
+    "home.ai.cap.explain": "Объясняет трудные слова",
+    "home.ai.cap.read": "Читает вслух",
+    "home.ai.cap.listen": "Слышит твой голос",
+    "home.ai.hero.caption": "ИИ упростит и озвучит ✨",
 
     // Home (desktop) — recent
     "home.recent.aria": "Недавние адаптации",
@@ -419,6 +433,23 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "a11yOnboarding.largerText": "Крупнее текст?",
     "a11yOnboarding.done": "Готово",
     "a11yOnboarding.skip": "Пропустить",
+
+    // First-run story tutorial (4 slides)
+    "tutorial.aria": "Обучение",
+    "tutorial.step": "Шаг {n} из {total}",
+    "tutorial.skip": "Пропустить",
+    "tutorial.next": "Дальше",
+    "tutorial.back": "Назад",
+    "tutorial.start": "Начать!",
+    "tutorial.replay": "Как играть?",
+    "tutorial.s0.title": "Привет! Я Умай.",
+    "tutorial.s0.body": "Покажу за минуту, как здесь читать и играть.",
+    "tutorial.s1.title": "Сфоткай страницу книги",
+    "tutorial.s1.body": "ИИ превратит её в простую сказку, словарик и карточки.",
+    "tutorial.s2.title": "Слушай и читай вслух",
+    "tutorial.s2.body": "Слова подсвечиваются — читай вместе с голосом.",
+    "tutorial.s3.title": "Играй и собирай звёзды",
+    "tutorial.s3.body": "Карточки, викторина и весёлые игры со звуками.",
   },
   kk: {
     // Language switcher
@@ -682,7 +713,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     // Home — action grid
     "home.actions.aria": "Жылдам әрекеттер",
     "home.action.newPage": "Жаңа бет",
-    "home.action.capturePage": "Бетті суретке түсіру",
+    "home.action.capturePage": "Бетті суретке түсір",
     "home.action.play": "Жаттығулар",
 
     // Home — week progress
@@ -698,7 +729,21 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "home.hero.title1": "Ойнаймыз, оқимыз,",
     "home.hero.title2": "түсінеміз!",
     "home.hero.subtitle": "Оқулық бетінің сканын жүкте — мәтінді жеңілдетеміз, терминдерді түсіндіреміз және дауыстап оқимыз.",
-    "home.hero.cta": "Жаңа бет",
+    "home.hero.cta": "Бетті түсінікті ету",
+
+    // Home — AI pipeline & capabilities
+    "home.ai.badge": "ИИ негізінде жұмыс істейді",
+    "home.ai.flow.title": "ИИ сиқыры — 3 қадам",
+    "home.ai.flow.step1": "Беттің фотосы",
+    "home.ai.flow.step2": "ИИ жеңілдетіп, түсіндіреді",
+    "home.ai.flow.step3": "Дауыстап оқып, ойнаймыз",
+    "home.ai.caps.title": "Біздің ИИ не істей алады",
+    "home.ai.caps.aria": "ИИ мүмкіндіктері",
+    "home.ai.cap.simplify": "Мәтінді жеңілдетеді",
+    "home.ai.cap.explain": "Қиын сөздерді түсіндіреді",
+    "home.ai.cap.read": "Дауыстап оқиды",
+    "home.ai.cap.listen": "Сенің дауысыңды естиді",
+    "home.ai.hero.caption": "ИИ жеңілдетіп, дауыстайды ✨",
 
     // Home (desktop) — recent
     "home.recent.aria": "Соңғы бейімдеулер",
@@ -791,6 +836,23 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "a11yOnboarding.largerText": "Мәтінді ірілету?",
     "a11yOnboarding.done": "Дайын",
     "a11yOnboarding.skip": "Өткізу",
+
+    // First-run story tutorial (4 slides)
+    "tutorial.aria": "Оқыту",
+    "tutorial.step": "{total} қадамның {n}-і",
+    "tutorial.skip": "Өткізу",
+    "tutorial.next": "Келесі",
+    "tutorial.back": "Артқа",
+    "tutorial.start": "Бастау!",
+    "tutorial.replay": "Қалай ойнау керек?",
+    "tutorial.s0.title": "Сәлем! Мен — Умаймын.",
+    "tutorial.s0.body": "Бір минутта оқып, ойнауды көрсетемін.",
+    "tutorial.s1.title": "Кітап бетін суретке түсір",
+    "tutorial.s1.body": "Жасанды интеллект оны жеңіл ертегіге, сөздікке және карточкаларға айналдырады.",
+    "tutorial.s2.title": "Тыңдап, дауыстап оқы",
+    "tutorial.s2.body": "Сөздер жанып тұрады — дауыспен бірге оқы.",
+    "tutorial.s3.title": "Ойна да, жұлдыз жина",
+    "tutorial.s3.body": "Карточкалар, викторина және дыбысты қызық ойындар.",
   },
 };
 

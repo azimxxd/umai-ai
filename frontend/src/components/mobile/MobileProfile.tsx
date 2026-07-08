@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Award,
   BookOpen,
   Flame,
   GraduationCap,
   Headphones,
+  HelpCircle,
   Layers,
   Medal,
   Moon,
@@ -38,6 +40,7 @@ import {
 } from "@/lib/settings";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
+import { startTutorial } from "@/lib/tutorial";
 import BottomNav from "@/components/mobile/BottomNav";
 import LangSwitch from "@/components/shared/LangSwitch";
 import Avatar from "@/components/shared/Avatar";
@@ -57,6 +60,7 @@ const BADGE_ICONS: Record<string, typeof Star> = {
 };
 
 export default function MobileProfile() {
+  const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [editingName, setEditingName] = useState(false);
@@ -420,6 +424,21 @@ export default function MobileProfile() {
               ))}
             </div>
           </div>
+
+          {/* Replay onboarding tutorial — TutorialOverlay only mounts on
+              Home, so navigate there; startTutorial()'s force-open flag
+              makes it reopen once Home's copy mounts. */}
+          <button
+            type="button"
+            onClick={() => {
+              startTutorial();
+              router.push("/");
+            }}
+            className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm font-extrabold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          >
+            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+            {t("tutorial.replay")}
+          </button>
         </section>
       </main>
       <BottomNav />

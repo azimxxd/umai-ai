@@ -52,9 +52,9 @@ body {
 .card-art-scrim {
   background-image: linear-gradient(
     to right,
-    rgba(255, 255, 255, 0.95),
-    rgba(255, 255, 255, 0.8) 45%,
-    rgba(255, 255, 255, 0.25)
+    rgba(255, 255, 255, 0.82),
+    rgba(255, 255, 255, 0.45) 45%,
+    rgba(255, 255, 255, 0) 80%
   );
 }
 .theme-dark .card-art-scrim {
@@ -68,7 +68,7 @@ body {
 
 /* Translucent panel sitting over art (expanded action row). */
 .card-art-panel {
-  background-color: rgba(255, 255, 255, 0.8);
+  background-color: rgba(255, 255, 255, 0.72);
   border-color: rgba(255, 255, 255, 0.6);
 }
 .theme-dark .card-art-panel {

@@ -20,16 +20,15 @@ import {
 
 interface Slide {
   art: ActivityArt;
-  emoji: string;
   titleKey: string;
   bodyKey: string;
 }
 
 const SLIDES: Slide[] = [
-  { art: "reward", emoji: "👋", titleKey: "tutorial.s0.title", bodyKey: "tutorial.s0.body" },
-  { art: "scan", emoji: "📸✨", titleKey: "tutorial.s1.title", bodyKey: "tutorial.s1.body" },
-  { art: "speech", emoji: "🎧", titleKey: "tutorial.s2.title", bodyKey: "tutorial.s2.body" },
-  { art: "cards", emoji: "🎮", titleKey: "tutorial.s3.title", bodyKey: "tutorial.s3.body" },
+  { art: "mascotHello", titleKey: "tutorial.s0.title", bodyKey: "tutorial.s0.body" },
+  { art: "mascotCamera", titleKey: "tutorial.s1.title", bodyKey: "tutorial.s1.body" },
+  { art: "mascotReading", titleKey: "tutorial.s2.title", bodyKey: "tutorial.s2.body" },
+  { art: "mascotCards", titleKey: "tutorial.s3.title", bodyKey: "tutorial.s3.body" },
 ];
 
 const SWIPE_THRESHOLD = 40;
@@ -164,9 +163,6 @@ export default function TutorialOverlay() {
             aria-hidden="true"
             className="absolute inset-0 bg-gradient-to-t from-white/90 via-white/10 to-transparent"
           />
-          <span aria-hidden="true" className="absolute bottom-3 right-4 text-5xl leading-none">
-            {slide.emoji}
-          </span>
         </div>
 
         <div className="flex flex-col gap-3 p-6">

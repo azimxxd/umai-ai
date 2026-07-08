@@ -18,13 +18,18 @@ import {
   saveSpeechSettings,
 } from "@/lib/speechSettings";
 import { useLang } from "@/lib/i18n";
-import { ActivityAction, ActivityPanel } from "@/components/shared/ActivityPanel";
+import {
+  ActivityAction,
+  ActivityPanel,
+  type ActivityArt,
+} from "@/components/shared/ActivityPanel";
 import SoundPicker from "@/components/speech/SoundPicker";
 
 interface SpeechAction {
   href: string;
   label: string;
   icon: LucideIcon;
+  art: ActivityArt;
 }
 
 function SpeechActionGrid({ actions }: { actions: SpeechAction[] }) {
@@ -61,36 +66,43 @@ export default function SpeechHub() {
       href: "/speech/twisters",
       label: t("cards.tile.twisters"),
       icon: Sparkles,
+      art: "speechTwisters",
     },
     {
       href: "/speech/warmup",
       label: t("cards.tile.warmup"),
       icon: BookOpenText,
+      art: "speechWarmup",
     },
     {
       href: "/speech/breath",
       label: t("cards.tile.breath"),
       icon: Wind,
+      art: "speechBreath",
     },
     {
       href: "/speech/letters",
       label: t("cards.tile.letters"),
       icon: Puzzle,
+      art: "speechLetters",
     },
     {
       href: "/speech/sound-start",
       label: t("cards.tile.soundStart"),
       icon: Search,
+      art: "speechSoundStart",
     },
     {
       href: "/speech/pairs",
       label: t("cards.tile.pairs"),
       icon: Ear,
+      art: "speechPairs",
     },
     {
       href: "/speech/stories",
       label: t("cards.tile.stories"),
       icon: BookOpen,
+      art: "speechStories",
     },
   ];
 

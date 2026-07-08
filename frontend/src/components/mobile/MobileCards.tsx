@@ -34,6 +34,7 @@ interface HubAction {
   href: string;
   label: string;
   icon: LucideIcon;
+  art?: ActivityArt;
 }
 
 interface HubSection {
@@ -182,13 +183,43 @@ export default function MobileCards({ hideNav = false }: { hideNav?: boolean }) 
       art: "speech",
       tone: "speech",
       actions: [
-        { href: "/speech/twisters", label: t("cards.tile.twisters"), icon: Mic },
-        { href: "/speech/warmup", label: t("cards.tile.warmup"), icon: Sparkles },
-        { href: "/speech/breath", label: t("cards.tile.breath"), icon: Wind },
-        { href: "/speech/letters", label: t("cards.tile.letters"), icon: Puzzle },
-        { href: "/speech/sound-start", label: t("cards.tile.soundStart"), icon: Search },
-        { href: "/speech/pairs", label: t("cards.tile.pairs"), icon: Ear },
-        { href: "/speech/stories", label: t("cards.tile.stories"), icon: BookOpen },
+        {
+          href: "/speech/twisters",
+          label: t("cards.tile.twisters"),
+          icon: Mic,
+          art: "speechTwisters",
+        },
+        {
+          href: "/speech/warmup",
+          label: t("cards.tile.warmup"),
+          icon: Sparkles,
+          art: "speechWarmup",
+        },
+        {
+          href: "/speech/breath",
+          label: t("cards.tile.breath"),
+          icon: Wind,
+          art: "speechBreath",
+        },
+        {
+          href: "/speech/letters",
+          label: t("cards.tile.letters"),
+          icon: Puzzle,
+          art: "speechLetters",
+        },
+        {
+          href: "/speech/sound-start",
+          label: t("cards.tile.soundStart"),
+          icon: Search,
+          art: "speechSoundStart",
+        },
+        { href: "/speech/pairs", label: t("cards.tile.pairs"), icon: Ear, art: "speechPairs" },
+        {
+          href: "/speech/stories",
+          label: t("cards.tile.stories"),
+          icon: BookOpen,
+          art: "speechStories",
+        },
       ],
     },
     {

@@ -35,3 +35,4 @@ frontend/android/.idea/
 
 # Misc
 .DS_Store
+backend/runtime-logs/

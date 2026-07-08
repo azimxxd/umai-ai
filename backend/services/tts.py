@@ -13,6 +13,16 @@ logger = logging.getLogger(__name__)
 _TICKS_PER_MS = 10_000  # edge-tts offsets are 100-ns ticks
 
 
+def _cleanup_files(*paths) -> None:
+    for path in paths:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        except Exception:
+            logger.warning("Failed to remove partial TTS artifact %s", path, exc_info=True)
+
+
 def _voice_for(language: str) -> str:
     settings = get_settings()
     return settings.tts_voice_kk if language == "kk" else settings.tts_voice_ru
@@ -34,12 +44,13 @@ async def synthesize_with_timings(
     voice = _voice_for(language)
     settings.audio_dir.mkdir(parents=True, exist_ok=True)
     mp3_path = settings.audio_dir / f"{file_id}.mp3"
+    tmp_mp3_path = settings.audio_dir / f"{file_id}.mp3.tmp"
     json_path = settings.audio_dir / f"{file_id}.json"
 
     timings: list[WordTiming] = []
     try:
         communicate = edge_tts.Communicate(text, voice, boundary="WordBoundary")
-        with open(mp3_path, "wb") as audio_file:
+        with open(tmp_mp3_path, "wb") as audio_file:
             async for chunk in communicate.stream():
                 ctype = chunk["type"]
                 if ctype == "audio":
@@ -52,8 +63,20 @@ async def synthesize_with_timings(
                     )
     except Exception:
         logger.warning("TTS failed for %s (voice=%s)", file_id, voice, exc_info=True)
-        # best-effort: leave no half-written artifacts referenced
+        _cleanup_files(tmp_mp3_path, mp3_path, json_path)
         return "", []
+
+    if not tmp_mp3_path.exists() or tmp_mp3_path.stat().st_size == 0:
+        logger.warning("TTS produced empty audio for %s (voice=%s)", file_id, voice)
+        _cleanup_files(tmp_mp3_path, mp3_path, json_path)
+        return "", []
+
+    if not timings:
+        logger.warning("TTS produced no WordBoundary timings for %s (voice=%s)", file_id, voice)
+        _cleanup_files(tmp_mp3_path, mp3_path, json_path)
+        return "", []
+
+    tmp_mp3_path.replace(mp3_path)
 
     try:
         json_path.write_text(
@@ -62,7 +85,8 @@ async def synthesize_with_timings(
         )
     except Exception:
         logger.warning("Timings sidecar write failed for %s", file_id, exc_info=True)
-        # sidecar is optional (inline timings still returned); do not fail
+        _cleanup_files(mp3_path, json_path)
+        return "", []
 
     return f"/static/audio/{file_id}.mp3", timings
 

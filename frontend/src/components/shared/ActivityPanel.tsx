@@ -4,7 +4,22 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
-export type ActivityArt = "scan" | "speech" | "cards" | "reward";
+export type ActivityArt =
+  | "scan"
+  | "speech"
+  | "cards"
+  | "reward"
+  | "mascotHello"
+  | "mascotCamera"
+  | "mascotReading"
+  | "mascotCards"
+  | "speechTwisters"
+  | "speechWarmup"
+  | "speechBreath"
+  | "speechLetters"
+  | "speechSoundStart"
+  | "speechPairs"
+  | "speechStories";
 export type ActivityTone = "brand" | "speech" | "cards" | "reward";
 
 export const ACTIVITY_ART: Record<ActivityArt, string> = {
@@ -12,6 +27,17 @@ export const ACTIVITY_ART: Record<ActivityArt, string> = {
   speech: "/button-plates/speech-clay.webp",
   cards: "/button-plates/cards-clay.webp",
   reward: "/button-plates/reward-clay.webp",
+  mascotHello: "/tutorial/umai-mascot-hello.webp",
+  mascotCamera: "/tutorial/umai-mascot-camera.webp",
+  mascotReading: "/tutorial/umai-mascot-reading.webp",
+  mascotCards: "/tutorial/umai-mascot-cards.webp",
+  speechTwisters: "/tutorial/speech-twisters-clay.webp",
+  speechWarmup: "/tutorial/speech-warmup-clay.webp",
+  speechBreath: "/tutorial/speech-breath-clay.webp",
+  speechLetters: "/tutorial/speech-letters-clay.webp",
+  speechSoundStart: "/tutorial/speech-sound-start-clay.webp",
+  speechPairs: "/tutorial/speech-pairs-clay.webp",
+  speechStories: "/tutorial/speech-stories-clay.webp",
 };
 
 const TONE: Record<ActivityTone, { icon: string; action: string }> = {
@@ -38,19 +64,33 @@ export function ActivityAction({
   label,
   icon: Icon,
   tone = "brand",
+  art,
 }: {
   href: string;
   label: string;
   icon: LucideIcon;
   tone?: ActivityTone;
+  art?: ActivityArt;
 }) {
   return (
     <Link
       href={href}
-      className={`tap-press flex min-h-12 min-w-0 items-center gap-2 rounded-2xl px-3 py-2.5 text-sm font-extrabold leading-tight shadow-clay-soft transition duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 ${TONE[tone].action}`}
+      className={`tap-press relative flex min-w-0 items-center gap-2 overflow-hidden rounded-2xl px-3 py-2.5 text-sm font-extrabold leading-tight shadow-clay-soft transition duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 ${
+        art ? "min-h-[4.5rem]" : "min-h-12"
+      } ${TONE[tone].action}`}
     >
-      <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-      <span className="min-w-0">{label}</span>
+      {art && (
+        <>
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 bg-cover bg-right"
+            style={{ backgroundImage: `url(${ACTIVITY_ART[art]})` }}
+          />
+          <span aria-hidden="true" className="card-art-scrim absolute inset-0" />
+        </>
+      )}
+      <Icon className="relative z-10 h-5 w-5 shrink-0" aria-hidden="true" />
+      <span className="relative z-10 min-w-0">{label}</span>
     </Link>
   );
 }

@@ -46,6 +46,179 @@ body {
   color: rgba(243, 240, 255, 0.7) !important;
 }
 
+/* Legibility scrim over decorative art plates (cards hub / activity panels).
+ * Light by default; flips to the dark card surface in dark theme so the
+ * near-white text stays readable instead of white-on-white. */
+.card-art-scrim {
+  background-image: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0.95),
+    rgba(255, 255, 255, 0.8) 45%,
+    rgba(255, 255, 255, 0.25)
+  );
+}
+.theme-dark .card-art-scrim {
+  background-image: linear-gradient(
+    to right,
+    rgba(36, 29, 61, 0.97),
+    rgba(36, 29, 61, 0.86) 45%,
+    rgba(36, 29, 61, 0.4)
+  );
+}
+
+/* Translucent panel sitting over art (expanded action row). */
+.card-art-panel {
+  background-color: rgba(255, 255, 255, 0.8);
+  border-color: rgba(255, 255, 255, 0.6);
+}
+.theme-dark .card-art-panel {
+  background-color: rgba(36, 29, 61, 0.86) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* ---------- Liveliness layer (calm, child-safe motion) ----------
+ * Gentle entrance + tactile feedback. Deliberately soft (short, ease-out, no
+ * flashing/looping-bounce) for kids with special needs. Fully disabled under
+ * prefers-reduced-motion. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes umai-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* Stagger direct children into view on mount. */
+  .umai-stagger > * {
+    animation: umai-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .umai-stagger > *:nth-child(1) { animation-delay: 0.02s; }
+  .umai-stagger > *:nth-child(2) { animation-delay: 0.08s; }
+  .umai-stagger > *:nth-child(3) { animation-delay: 0.14s; }
+  .umai-stagger > *:nth-child(4) { animation-delay: 0.2s; }
+  .umai-stagger > *:nth-child(5) { animation-delay: 0.26s; }
+  .umai-stagger > *:nth-child(6) { animation-delay: 0.32s; }
+  .umai-stagger > *:nth-child(n + 7) { animation-delay: 0.36s; }
+
+  /* Single-element entrance (headers, hero). */
+  .umai-rise {
+    animation: umai-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Very slow, low-amplitude idle float for a hero accent (one per view). */
+  @keyframes umai-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+  }
+  .umai-float {
+    animation: umai-float 4.5s ease-in-out infinite;
+  }
+}
+
+/* Tactile press — works with or without motion pref (transform only). */
+.tap-press {
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tap-press:active {
+  transform: scale(0.96);
+}
+
+/* ---------- Dark theme: pastel tint surfaces ----------
+ * Light "-50/-100" tint chips (buttons, icon badges, pills, skeletons) and
+ * translucent-white panels are hardcoded light and would otherwise stay
+ * bright-on-dark or wash out their text. Remap each to a translucent tinted
+ * dark surface, and lift the colored text a few steps so it stays readable. */
+.theme-dark .bg-brand-50 {
+  background-color: rgba(124, 58, 237, 0.16) !important;
+}
+.theme-dark .bg-brand-100 {
+  background-color: rgba(124, 58, 237, 0.26) !important;
+}
+.theme-dark .bg-coral-50 {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+}
+.theme-dark .bg-coral-100 {
+  background-color: rgba(244, 63, 94, 0.26) !important;
+}
+.theme-dark .bg-mint-50 {
+  background-color: rgba(52, 211, 153, 0.14) !important;
+}
+.theme-dark .bg-mint-100 {
+  background-color: rgba(52, 211, 153, 0.24) !important;
+}
+.theme-dark .bg-sunny-50 {
+  background-color: rgba(251, 191, 36, 0.14) !important;
+}
+.theme-dark .bg-sunny-100 {
+  background-color: rgba(251, 191, 36, 0.22) !important;
+}
+.theme-dark .bg-sky-100 {
+  background-color: rgba(56, 189, 248, 0.22) !important;
+}
+
+.theme-dark .bg-white\/70 {
+  background-color: rgba(36, 29, 61, 0.7) !important;
+}
+.theme-dark .bg-white\/80 {
+  background-color: rgba(36, 29, 61, 0.82) !important;
+}
+.theme-dark .bg-white\/90 {
+  background-color: rgba(36, 29, 61, 0.9) !important;
+}
+.theme-dark .bg-white\/95 {
+  background-color: rgba(36, 29, 61, 0.95) !important;
+}
+
+/* Colored text/icons that sit on those tinted chips → lighter in dark. */
+.theme-dark .text-brand-600,
+.theme-dark .text-brand-700 {
+  color: #c4b5fd !important;
+}
+.theme-dark .text-coral-500,
+.theme-dark .text-coral-600 {
+  color: #fda4af !important;
+}
+.theme-dark .text-mint-600,
+.theme-dark .text-mint-700 {
+  color: #6ee7b7 !important;
+}
+.theme-dark .text-sky-600,
+.theme-dark .text-sky-700 {
+  color: #7dd3fc !important;
+}
+
+/* Neutral slate surfaces (inactive tabs, secondary buttons, skeletons,
+ * disabled gradients) → subtle light-on-dark elevated surfaces. */
+.theme-dark .bg-slate-50 {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+}
+.theme-dark .bg-slate-100 {
+  background-color: rgba(255, 255, 255, 0.09) !important;
+}
+.theme-dark .bg-slate-200 {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+}
+.theme-dark .hover\:bg-slate-50:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+.theme-dark .hover\:bg-slate-200:hover {
+  background-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+/* Disabled brand-gradient buttons fall back to slate-300→400 (light);
+ * in dark, make them a muted dark surface so the label stays visible. */
+.theme-dark .disabled\:from-slate-300:disabled {
+  --tw-gradient-from: rgba(255, 255, 255, 0.14) var(--tw-gradient-from-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+.theme-dark .disabled\:to-slate-400:disabled {
+  --tw-gradient-to: rgba(255, 255, 255, 0.09) var(--tw-gradient-to-position) !important;
+}
+
 /* Playful blob background for hero/cards */
 .bg-confetti {
   background-image:

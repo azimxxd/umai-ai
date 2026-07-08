@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Camera, ChevronRight, Gamepad2, House, Star, UserRound } from "lucide-react";
+import { Camera, ChevronRight, House, LayoutGrid, Star, UserRound } from "lucide-react";
 import {
   getLevel,
   getProfile,
@@ -26,7 +26,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
   const NAV_ITEMS = [
     { href: "/", label: t("nav.home"), icon: House },
     { href: "/dashboard", label: t("nav.read"), icon: Camera },
-    { href: "/cards", label: t("nav.play"), icon: Gamepad2 },
+    { href: "/cards", label: t("nav.play"), icon: LayoutGrid },
     { href: "/profile", label: t("nav.me"), icon: UserRound },
   ];
 

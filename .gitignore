@@ -1,3 +1,7 @@
+# Dev server logs (background preview runner)
+*.log
+frontend/dev-server.*
+
 # Python
 __pycache__/
 *.pyc

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Camera, Gamepad2, House, UserRound } from "lucide-react";
+import { Camera, House, LayoutGrid, UserRound } from "lucide-react";
 import { useLang } from "@/lib/i18n";
 
 export default function BottomNav() {
@@ -12,7 +12,7 @@ export default function BottomNav() {
   const ITEMS = [
     { href: "/", label: t("nav.home"), icon: House },
     { href: "/dashboard", label: t("nav.read"), icon: Camera },
-    { href: "/cards", label: t("nav.play"), icon: Gamepad2 },
+    { href: "/cards", label: t("nav.play"), icon: LayoutGrid },
     { href: "/profile", label: t("nav.me"), icon: UserRound },
   ];
 

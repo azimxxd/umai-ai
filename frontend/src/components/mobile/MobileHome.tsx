@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Camera, Flame, Gamepad2, Sparkles, Star } from "lucide-react";
+import { Camera, Flame, LayoutGrid, Sparkles, Star } from "lucide-react";
 import type { Flashcard } from "@/lib/api";
 import {
   getHistory,
@@ -204,12 +204,12 @@ export default function MobileHome() {
           </section>
         )}
 
-        {/* ---------- Secondary play path ---------- */}
+        {/* ---------- Secondary activity path ---------- */}
         <Link
           href="/cards"
           className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-6 py-4 text-lg font-extrabold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
-          <Gamepad2 className="h-6 w-6" aria-hidden="true" />
+          <LayoutGrid className="h-6 w-6" aria-hidden="true" />
           {t("home.action.play")}
         </Link>
 

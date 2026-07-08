@@ -1,15 +1,41 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookOpenText, Settings2, Sparkles, Wind } from "lucide-react";
+import {
+  BookOpen,
+  BookOpenText,
+  Ear,
+  Puzzle,
+  Search,
+  Settings2,
+  Sparkles,
+  Wind,
+  type LucideIcon,
+} from "lucide-react";
 import {
   getSpeechSettings,
   hasCompletedSpeechOnboarding,
   saveSpeechSettings,
 } from "@/lib/speechSettings";
 import { useLang } from "@/lib/i18n";
-import GameTile, { type GameTileProps } from "@/components/shared/GameTile";
+import { ActivityAction, ActivityPanel } from "@/components/shared/ActivityPanel";
 import SoundPicker from "@/components/speech/SoundPicker";
+
+interface SpeechAction {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+function SpeechActionGrid({ actions }: { actions: SpeechAction[] }) {
+  return (
+    <div className="umai-stagger grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {actions.map((action) => (
+        <ActivityAction key={action.href} {...action} tone="speech" />
+      ))}
+    </div>
+  );
+}
 
 export default function SpeechHub() {
   const [ready, setReady] = useState(false);
@@ -30,27 +56,41 @@ export default function SpeechHub() {
     setNeedsOnboarding(false);
   }
 
-  const tiles: GameTileProps[] = [
+  const actions: SpeechAction[] = [
     {
       href: "/speech/twisters",
       label: t("cards.tile.twisters"),
       icon: Sparkles,
-      gradient: "from-coral-400 to-coral-500 shadow-clay-coral",
-      textClass: "text-white",
     },
     {
       href: "/speech/warmup",
       label: t("cards.tile.warmup"),
       icon: BookOpenText,
-      gradient: "from-coral-400 to-coral-500 shadow-clay-coral",
-      textClass: "text-white",
     },
     {
       href: "/speech/breath",
       label: t("cards.tile.breath"),
       icon: Wind,
-      gradient: "from-coral-400 to-coral-500 shadow-clay-coral",
-      textClass: "text-white",
+    },
+    {
+      href: "/speech/letters",
+      label: t("cards.tile.letters"),
+      icon: Puzzle,
+    },
+    {
+      href: "/speech/sound-start",
+      label: t("cards.tile.soundStart"),
+      icon: Search,
+    },
+    {
+      href: "/speech/pairs",
+      label: t("cards.tile.pairs"),
+      icon: Ear,
+    },
+    {
+      href: "/speech/stories",
+      label: t("cards.tile.stories"),
+      icon: BookOpen,
     },
   ];
 
@@ -93,11 +133,15 @@ export default function SpeechHub() {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        {tiles.map((tile) => (
-          <GameTile key={tile.href} {...tile} />
-        ))}
-      </div>
+      <ActivityPanel
+        title={t("cards.group.speech")}
+        subtitle={t("speech.settings.title")}
+        icon={Sparkles}
+        art="speech"
+        tone="speech"
+      >
+        <SpeechActionGrid actions={actions} />
+      </ActivityPanel>
     </section>
   );
 }

@@ -236,7 +236,7 @@ export default function PracticeGame() {
     return (
       <div className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
         <div className="animate-float rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-6 shadow-clay-sunny">
-          <Layers className="h-10 w-10 text-ink" aria-hidden="true" />
+          <Layers className="h-10 w-10 text-ink-fixed" aria-hidden="true" />
         </div>
         <p className="text-xl font-extrabold text-ink/80">
           Пока нечего повторять
@@ -371,13 +371,13 @@ export default function PracticeGame() {
               </p>
             </div>
             <div className="flip-card-face flip-card-back absolute inset-0 flex flex-col justify-between rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-6 shadow-clay-sunny">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-ink/60">
+              <p className="text-xs font-extrabold uppercase tracking-widest text-ink-fixed/60">
                 Ответ
               </p>
-              <p className="text-xl font-extrabold leading-snug text-ink">
+              <p className="text-xl font-extrabold leading-snug text-ink-fixed">
                 {current.answer}
               </p>
-              <p className="text-xs font-bold text-ink/60">
+              <p className="text-xs font-bold text-ink-fixed/60">
                 Нажми, чтобы вернуться
               </p>
             </div>

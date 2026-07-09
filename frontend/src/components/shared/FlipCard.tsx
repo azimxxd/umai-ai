@@ -42,13 +42,13 @@ export default function FlipCard({
           </p>
         </div>
         <div className="flip-card-face flip-card-back absolute inset-0 flex flex-col justify-between rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-5 shadow-clay-sunny">
-          <p className="text-xs font-extrabold uppercase tracking-widest text-ink/60">
+          <p className="text-xs font-extrabold uppercase tracking-widest text-ink-fixed/60">
             Ответ
           </p>
-          <p className="text-lg font-extrabold leading-snug text-ink">
+          <p className="text-lg font-extrabold leading-snug text-ink-fixed">
             {card.answer}
           </p>
-          <p className="text-xs font-bold text-ink/60">Нажми, чтобы вернуться</p>
+          <p className="text-xs font-bold text-ink-fixed/60">Нажми, чтобы вернуться</p>
         </div>
       </div>
     </button>

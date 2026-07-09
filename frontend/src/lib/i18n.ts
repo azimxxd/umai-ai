@@ -159,8 +159,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "stories.answerIs": "Правильный ответ: {answer}",
     "stories.next": "Дальше",
 
-    // Speech hub / sound picker
-    "speech.hub.aria": "Речевые игры",
+    // Speech sound picker
     "speech.settings.title": "Тренируем звуки",
     "speech.settings.empty": "Звуки не выбраны",
     "speech.settings.change": "Изменить звуки",
@@ -562,8 +561,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "stories.answerIs": "Дұрыс жауабы: {answer}",
     "stories.next": "Әрі қарай",
 
-    // Speech hub / sound picker
-    "speech.hub.aria": "Сөйлеу ойындары",
+    // Speech sound picker
     "speech.settings.title": "Дыбыстарды жаттықтырамыз",
     "speech.settings.empty": "Дыбыстар таңдалмаған",
     "speech.settings.change": "Дыбыстарды өзгерту",

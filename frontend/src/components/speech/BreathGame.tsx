@@ -615,7 +615,7 @@ export default function BreathGame() {
             {t("speech.common.again")}
           </button>
           <Link
-            href="/speech"
+            href="/cards"
             className="flex-1 rounded-2xl bg-slate-100 px-6 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             {t("speech.common.back")}

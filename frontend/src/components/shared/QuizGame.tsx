@@ -200,7 +200,7 @@ export default function QuizGame() {
         className="flex flex-1 flex-col items-center justify-center gap-4 rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
         <div className="animate-float rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-5 shadow-clay-sunny">
-          <Sparkles className="h-9 w-9 text-ink" aria-hidden="true" />
+          <Sparkles className="h-9 w-9 text-ink-fixed" aria-hidden="true" />
         </div>
         <p className="text-lg font-extrabold text-ink/80">
           Пока маловато слов для квиза
@@ -229,7 +229,7 @@ export default function QuizGame() {
       >
         {stars >= 2 && <ConfettiBurst />}
         <div className="rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-5 shadow-clay-sunny">
-          <Trophy className="h-10 w-10 text-ink" aria-hidden="true" />
+          <Trophy className="h-10 w-10 text-ink-fixed" aria-hidden="true" />
         </div>
         <div
           className="flex items-center gap-2"

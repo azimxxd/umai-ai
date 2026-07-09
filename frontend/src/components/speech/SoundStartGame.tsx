@@ -190,7 +190,7 @@ export default function SoundStartGame() {
       <GameResult
         stars={stars}
         onRepeat={restart}
-        exitHref="/speech"
+        exitHref="/cards"
         labels={{
           title:
             stars === 3

@@ -27,6 +27,7 @@ import {
   type ActivityArt,
   type ActivityTone,
 } from "@/components/shared/ActivityPanel";
+import SpeechSoundControl from "@/components/speech/SpeechSoundControl";
 
 type HubSectionId = "speech" | "scan" | "cards" | "reward";
 
@@ -161,7 +162,13 @@ function HubSectionCard({
           className={`overflow-hidden ${expanded ? "" : "pointer-events-none"}`}
         >
           <div className="card-art-panel border-t p-4 backdrop-blur-md">
-            <ActionGrid section={section} />
+            {section.id === "speech" ? (
+              <SpeechSoundControl>
+                <ActionGrid section={section} />
+              </SpeechSoundControl>
+            ) : (
+              <ActionGrid section={section} />
+            )}
           </div>
         </div>
       </div>

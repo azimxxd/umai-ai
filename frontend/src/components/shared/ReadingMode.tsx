@@ -752,7 +752,7 @@ export default function ReadingMode({
                     aria-pressed={settings.theme === t.id}
                     className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                       settings.theme === t.id
-                        ? "bg-gradient-to-r from-sunny-400 to-sunny-500 text-ink shadow-clay-sunny"
+                        ? "bg-gradient-to-r from-sunny-400 to-sunny-500 text-ink-fixed shadow-clay-sunny"
                         : "bg-slate-100 text-ink/60 hover:bg-slate-200"
                     }`}
                   >

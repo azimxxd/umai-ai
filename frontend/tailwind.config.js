@@ -42,6 +42,11 @@ module.exports = {
           500: "#0ea5e9",
         },
         ink: "#211a35",
+        // Fixed-dark ink for text sitting on a pastel `from-*/to-*` gradient
+        // that keeps its light colors in dark theme (gradient stops aren't
+        // recolored by the .theme-dark overrides in globals.css, unlike
+        // flat bg-* utilities). Never flips light, so it stays readable.
+        "ink-fixed": "#211a35",
       },
       fontSize: {
         display: ["2rem", { lineHeight: "1.15", fontWeight: "900", letterSpacing: "0" }],

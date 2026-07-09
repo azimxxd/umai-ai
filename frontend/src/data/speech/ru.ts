@@ -1,6 +1,6 @@
 /** Russian tongue-twisters & articulation drills, tagged by target sound.
  *
- * Consumed by SpeechHub (onboarding sound picker) and TwisterGame (queue
+ * Consumed by SoundPicker (onboarding sound picker) and TwisterGame (queue
  * filter by selected sounds). Sound keys mirror the onboarding chips.
  */
 

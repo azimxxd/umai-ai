@@ -40,10 +40,16 @@ body {
   color: #f3f0ff !important;
 }
 
+.theme-dark .text-ink\/50,
 .theme-dark .text-ink\/60,
 .theme-dark .text-ink\/70,
+.theme-dark .text-ink\/75,
 .theme-dark .text-ink\/80 {
   color: rgba(243, 240, 255, 0.7) !important;
+}
+
+.theme-dark .text-ink\/90 {
+  color: rgba(243, 240, 255, 0.88) !important;
 }
 
 /* Legibility scrim over decorative art plates (cards hub / activity panels).
@@ -63,6 +69,25 @@ body {
     rgba(36, 29, 61, 0.97),
     rgba(36, 29, 61, 0.86) 45%,
     rgba(36, 29, 61, 0.4)
+  );
+}
+
+/* Legibility scrim for the desktop home hero banner (strong left fade so the
+ * headline stays readable over the illustration; flips dark in dark theme). */
+.hero-scrim {
+  background-image: linear-gradient(
+    to right,
+    rgba(255, 255, 255, 1),
+    rgba(255, 255, 255, 0.9) 50%,
+    rgba(255, 255, 255, 0.2)
+  );
+}
+.theme-dark .hero-scrim {
+  background-image: linear-gradient(
+    to right,
+    rgba(36, 29, 61, 0.97),
+    rgba(36, 29, 61, 0.88) 50%,
+    rgba(36, 29, 61, 0.25)
   );
 }
 
@@ -159,7 +184,32 @@ body {
 .theme-dark .bg-sky-100 {
   background-color: rgba(56, 189, 248, 0.22) !important;
 }
+.theme-dark .bg-red-50 {
+  background-color: rgba(239, 68, 68, 0.18) !important;
+}
 
+/* Static opacity variants of the pastel tints (Tailwind emits them as separate
+ * classes, so the rules above don't catch them). */
+.theme-dark .bg-brand-50\/30,
+.theme-dark .bg-brand-50\/40 {
+  background-color: rgba(124, 58, 237, 0.1) !important;
+}
+.theme-dark .bg-brand-50\/60 {
+  background-color: rgba(124, 58, 237, 0.14) !important;
+}
+.theme-dark .bg-brand-100\/70 {
+  background-color: rgba(124, 58, 237, 0.2) !important;
+}
+.theme-dark .bg-coral-50\/70 {
+  background-color: rgba(244, 63, 94, 0.12) !important;
+}
+
+.theme-dark .bg-white\/60 {
+  background-color: rgba(36, 29, 61, 0.6) !important;
+}
+.theme-dark .bg-white\/75 {
+  background-color: rgba(36, 29, 61, 0.75) !important;
+}
 .theme-dark .bg-white\/70 {
   background-color: rgba(36, 29, 61, 0.7) !important;
 }
@@ -182,13 +232,45 @@ body {
 .theme-dark .text-coral-600 {
   color: #fda4af !important;
 }
+.theme-dark .text-mint-500,
 .theme-dark .text-mint-600,
 .theme-dark .text-mint-700 {
   color: #6ee7b7 !important;
 }
+.theme-dark .text-sky-500,
 .theme-dark .text-sky-600,
 .theme-dark .text-sky-700 {
   color: #7dd3fc !important;
+}
+
+/* Hover variants of the tinted chips above are separate Tailwind classes
+ * (Tailwind emits `.hover\:bg-brand-100:hover`, not a rule reachable from
+ * `.bg-brand-100`) and were previously left un-recolored: on hover the
+ * background snapped back to its bright light-theme color while the label
+ * stayed light-on-dark, so text vanished against the now-bright chip. */
+.theme-dark .hover\:bg-brand-50:hover {
+  background-color: rgba(124, 58, 237, 0.22) !important;
+}
+.theme-dark .hover\:bg-brand-100:hover {
+  background-color: rgba(124, 58, 237, 0.32) !important;
+}
+.theme-dark .hover\:bg-brand-50\/40:hover {
+  background-color: rgba(124, 58, 237, 0.18) !important;
+}
+.theme-dark .hover\:bg-brand-50\/60:hover {
+  background-color: rgba(124, 58, 237, 0.24) !important;
+}
+.theme-dark .hover\:bg-coral-50:hover {
+  background-color: rgba(244, 63, 94, 0.22) !important;
+}
+.theme-dark .hover\:bg-coral-100:hover {
+  background-color: rgba(244, 63, 94, 0.32) !important;
+}
+.theme-dark .hover\:bg-mint-100:hover {
+  background-color: rgba(52, 211, 153, 0.3) !important;
+}
+.theme-dark .hover\:bg-sunny-300:hover {
+  background-color: rgba(251, 191, 36, 0.32) !important;
 }
 
 /* Neutral slate surfaces (inactive tabs, secondary buttons, skeletons,

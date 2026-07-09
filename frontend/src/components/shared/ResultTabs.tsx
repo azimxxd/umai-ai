@@ -10,11 +10,14 @@ import ReadingMode from "@/components/shared/ReadingMode";
 type ResultView = "text" | "dictionary" | "cards";
 
 // Pastel gradients cycled across dictionary cards (KidZo categories vibe)
+// text-ink-fixed (not text-ink / text-brand-700): these pastel gradients
+// keep their light colors in dark theme, so the label must stay a fixed
+// dark ink rather than flipping light with the rest of the app chrome.
 const TERM_CARD_STYLES = [
-  "from-brand-100 to-brand-200 text-brand-700",
-  "from-sunny-100 to-sunny-400 text-ink",
-  "from-mint-100 to-mint-400/40 text-ink",
-  "from-sky-100 to-sky-400/40 text-ink",
+  "from-brand-100 to-brand-200 text-ink-fixed",
+  "from-sunny-100 to-sunny-400 text-ink-fixed",
+  "from-mint-100 to-mint-400/40 text-ink-fixed",
+  "from-sky-100 to-sky-400/40 text-ink-fixed",
 ];
 
 export default function ResultTabs({
@@ -62,7 +65,7 @@ export default function ResultTabs({
               <button
                 type="button"
                 onClick={() => setActiveView("dictionary")}
-                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-sunny-400 to-sunny-500 px-5 py-4 text-lg font-extrabold text-ink shadow-clay-sunny transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-sunny-400 to-sunny-500 px-5 py-4 text-lg font-extrabold text-ink-fixed shadow-clay-sunny transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 <Sparkles className="h-6 w-6" aria-hidden="true" />
                 {t("result.dictionary")}

@@ -6,9 +6,7 @@ import {
   ArrowRight,
   BookOpen,
   CalendarHeart,
-  Camera,
   Clock,
-  Flame,
   Headphones,
   Layers,
   Mic,
@@ -23,7 +21,6 @@ import {
   type HistoryEntry,
   type Stats,
 } from "@/lib/profile";
-import { getStreak } from "@/lib/activity";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
 import DesktopShell from "@/components/desktop/DesktopShell";
@@ -85,13 +82,6 @@ export default function DesktopHome() {
     return cards[daysSinceEpoch % cards.length];
   }, [history]);
 
-  // History dates seed the streak on a fresh device after server sync
-  // (documented compromise — see lib/activity.ts).
-  const streak = useMemo(
-    () => getStreak(history.map((h) => h.date)),
-    [history],
-  );
-
   const recent = history.slice(0, 6);
   const maxStat = Math.max(stats.adapted, stats.flipped, stats.listened, 1);
 
@@ -102,60 +92,24 @@ export default function DesktopHome() {
         {/* ================= Left column ================= */}
         <div className="flex flex-col gap-6">
           {/* Hero */}
-          <section className="relative overflow-hidden rounded-blob bg-gradient-to-br from-brand-500 via-brand-600 to-brand-700 p-10 shadow-clay">
-            <div
-              className="animate-float absolute -right-6 -top-6 h-32 w-32 rounded-full bg-sunny-400/30 blur-2xl"
+          <section className="relative min-h-[22rem] overflow-hidden rounded-blob bg-white shadow-clay-soft">
+            <span
               aria-hidden="true"
+              className="absolute inset-0 bg-cover bg-center"
+              style={{ backgroundImage: "url('/hero-inclusive-reading-clay.webp')" }}
             />
-            <div className="relative max-w-xl">
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-white/90">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t("home.ai.badge")}
-                </p>
-                {streak > 0 && (
-                  <p
-                    className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-orange-400 to-red-500 px-3 py-1 text-xs font-black text-white shadow-clay-soft"
-                    aria-label={t("home.streak.aria", {
-                      n: streak,
-                      unit: t(streak === 1 ? "home.streak.day" : "home.streak.days"),
-                    })}
-                  >
-                    <Flame className="h-3.5 w-3.5 fill-white/90" aria-hidden="true" />
-                    {streak} {t(streak === 1 ? "home.streak.day" : "home.streak.days")}{" "}
-                    {t("home.streak.daysInARow")}
-                  </p>
-                )}
-              </div>
-              <h1 className="text-4xl font-black leading-tight text-white">
+            <div className="hero-scrim absolute inset-0" aria-hidden="true" />
+            <div className="relative flex min-h-[22rem] max-w-xl flex-col justify-center p-10 xl:p-12">
+              <h1 className="text-4xl font-black leading-tight text-ink">
                 {t("home.hero.title1")}{" "}
-                <span className="text-sunny-300">{t("home.hero.title2")}</span>
+                <span className="text-brand-600">{t("home.hero.title2")}</span>
               </h1>
-              <p className="mt-3 text-lg font-semibold leading-relaxed text-white/90">
+              <p className="mt-3 text-lg font-semibold leading-relaxed text-ink/70">
                 {t("home.hero.subtitle")}
               </p>
-              <div
-                aria-label={t("home.ai.flow.title")}
-                className="mt-5 flex flex-wrap items-center gap-2"
-              >
-                <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white">
-                  <Camera className="h-4 w-4" aria-hidden="true" />
-                  {t("home.ai.flow.step1")}
-                </span>
-                <ArrowRight className="h-4 w-4 text-white/60" aria-hidden="true" />
-                <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white">
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  {t("home.ai.flow.step2")}
-                </span>
-                <ArrowRight className="h-4 w-4 text-white/60" aria-hidden="true" />
-                <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold text-white">
-                  <Volume2 className="h-4 w-4" aria-hidden="true" />
-                  {t("home.ai.flow.step3")}
-                </span>
-              </div>
               <Link
                 href="/dashboard"
-                className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-ink px-7 py-4 text-lg font-extrabold text-white shadow-clay-soft transition hover:scale-105 hover:bg-black focus:outline-none focus-visible:ring-4 focus-visible:ring-white/50"
+                className="mt-7 inline-flex w-fit items-center gap-2 rounded-2xl bg-ink px-7 py-4 text-lg font-extrabold text-white shadow-clay-soft transition hover:scale-105 hover:bg-black focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 {t("home.hero.cta")}
                 <ArrowRight className="h-5 w-5" aria-hidden="true" />

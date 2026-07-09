@@ -125,7 +125,7 @@ export default function MobileHome() {
             </div>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <span className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sunny-400 to-sunny-400 px-4 py-2 text-sm font-black text-ink shadow-clay-sunny">
+            <span className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sunny-400 to-sunny-400 px-4 py-2 text-sm font-black text-ink-fixed shadow-clay-sunny">
               <Star className="h-4 w-4 fill-ink/80" aria-hidden="true" />
               {t("home.level", { level })}
             </span>

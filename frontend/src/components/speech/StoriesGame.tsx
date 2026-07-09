@@ -560,7 +560,7 @@ export default function StoriesGame() {
     <GameResult
       stars={phase.stars}
       onRepeat={() => setPhase({ kind: "pick" })}
-      exitHref="/speech"
+      exitHref="/cards"
       labels={{
         again: t("result.again"),
         toGames: t("result.toGames"),

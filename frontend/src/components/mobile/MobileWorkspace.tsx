@@ -203,7 +203,7 @@ function MobileWorkspaceInner() {
             </div>
           </div>
           {result && (
-            <span className="rounded-full bg-gradient-to-r from-sunny-400 to-sunny-400 px-4 py-1.5 text-sm font-extrabold text-ink shadow-clay-sunny">
+            <span className="rounded-full bg-gradient-to-r from-sunny-400 to-sunny-400 px-4 py-1.5 text-sm font-extrabold text-ink-fixed shadow-clay-sunny">
               {t(result.language === "kk" ? "workspace.language.kk" : "workspace.language.ru")}
             </span>
           )}

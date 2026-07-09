@@ -6,6 +6,7 @@ Anthropic via tool use with tool_choice, OpenAI via response_format json_schema,
 Hugging Face (free router, OpenAI-compatible) via prompt-enforced JSON — strict
 schema mode is not guaranteed across router backends, so we validate and retry.
 """
+import asyncio
 import json
 import logging
 
@@ -176,6 +177,11 @@ async def _adapt_hf(raw_text: str, model: str | None = None) -> str:
     return _strip_json_fences(content)
 
 
+# Per-model retries for transient transport errors (connection blips), with
+# exponential backoff: 1.5s, 2.25s, 3.4s ≈ rides out a ~7s host hiccup per model.
+_TRANSIENT_RETRIES = 3
+_TRANSIENT_BACKOFF_BASE = 1.5
+
 _PROVIDERS = {
     "anthropic": _adapt_anthropic,
     "openai": _adapt_openai,
@@ -225,8 +231,15 @@ async def adapt_text(raw_text: str) -> LLMAdaptation:
     provider = _PROVIDERS[settings.llm_provider]
     last_error: Exception | None = None
 
+    # All HF fallback models sit behind the SAME host (router.huggingface.co), so a
+    # brief connectivity blip fails every model at once. The openai client's own
+    # retries use sub-second backoff — too short to ride one out. So on a transport
+    # error we retry the SAME model with real exponential backoff before moving on.
     for model in models:
-        for attempt in range(2):
+        label = model or settings.llm_provider
+        validation_attempts = 0
+        transient_attempts = 0
+        while True:
             try:
                 if settings.llm_provider == "hf":
                     raw_json = await _adapt_hf(raw_text, model)
@@ -235,17 +248,28 @@ async def adapt_text(raw_text: str) -> LLMAdaptation:
                 return LLMAdaptation.model_validate_json(raw_json)
             except (ValidationError, ValueError, json.JSONDecodeError) as exc:
                 last_error = exc
+                validation_attempts += 1
                 logger.warning(
                     "LLM output invalid (model=%s, attempt %d): %s",
-                    model or settings.llm_provider, attempt + 1, exc,
+                    label, validation_attempts, exc,
                 )
-            except Exception as exc:  # transport/provider error → next model
+                if validation_attempts >= 2:
+                    break  # bad output from this model → try next model
+            except Exception as exc:  # transport/provider error
                 last_error = exc
+                transient_attempts += 1
+                if transient_attempts > _TRANSIENT_RETRIES:
+                    logger.warning(
+                        "LLM model %s failed %d times (%s) — next model",
+                        label, transient_attempts, exc,
+                    )
+                    break
+                delay = _TRANSIENT_BACKOFF_BASE**transient_attempts
                 logger.warning(
-                    "LLM model %s failed: %s — falling back to next model",
-                    model or settings.llm_provider, exc,
+                    "LLM model %s transient error (retry %d/%d in %.1fs): %s",
+                    label, transient_attempts, _TRANSIENT_RETRIES, delay, exc,
                 )
-                break
+                await asyncio.sleep(delay)
 
     logger.error("All LLM models exhausted: %s", last_error)
     raise HTTPException(

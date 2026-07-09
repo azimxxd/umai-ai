@@ -44,7 +44,7 @@ export function saveSpeechSettings(settings: SpeechSettings): void {
   }
 }
 
-/** True the first time a child opens /speech (no onboarding answer yet). */
+/** True the first time a child opens the speech section (no onboarding answer yet). */
 export function hasCompletedSpeechOnboarding(): boolean {
   if (typeof window === "undefined") return true;
   try {

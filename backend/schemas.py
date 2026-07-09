@@ -1,7 +1,8 @@
 """Pydantic models for API responses and LLM structured output."""
+from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class KeyTerm(BaseModel):
@@ -66,6 +67,36 @@ class TTSRequest(BaseModel):
 class TTSResponse(BaseModel):
     audio_url: str
     timings: list[WordTiming] = Field(default_factory=list)
+
+
+class ReadingSessionCreate(BaseModel):
+    text_id: str = Field(min_length=1, max_length=36)
+    trial_number: int | None = Field(default=None, ge=1)
+    word_count: int = Field(ge=0)
+    correct_words: int = Field(ge=0)
+    missed_words: list[str] = Field(default_factory=list)
+    duration_ms: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _correct_words_cannot_exceed_total(self) -> "ReadingSessionCreate":
+        if self.correct_words > self.word_count:
+            raise ValueError("correct_words cannot exceed word_count")
+        return self
+
+
+class ReadingSessionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    text_id: str
+    trial_number: int
+    word_count: int
+    correct_words: int
+    missed_words: list[str]
+    duration_ms: int
+    wcpm: float
+    created_at: datetime
 
 
 class TwistersRequest(BaseModel):

@@ -169,6 +169,28 @@ export interface TTSResult {
   timings: WordTiming[];
 }
 
+export interface ReadingSessionPayload {
+  text_id: string;
+  trial_number?: number;
+  word_count: number;
+  correct_words: number;
+  missed_words: string[];
+  duration_ms: number;
+}
+
+export interface ReadingSession {
+  id: number;
+  user_id: number;
+  text_id: string;
+  trial_number: number;
+  word_count: number;
+  correct_words: number;
+  missed_words: string[];
+  duration_ms: number;
+  wcpm: number;
+  created_at: string;
+}
+
 /**
  * POST /api/tts — authed, mirrors the frozen contract (spec §6.3).
  * Throws ApiError on non-2xx (401/429/502) so callers can branch on
@@ -209,6 +231,78 @@ export async function postTTS(
   }
 
   return (await response.json()) as TTSResult;
+}
+
+export async function postReadingSession(
+  payload: ReadingSessionPayload,
+): Promise<ReadingSession> {
+  const token = getToken();
+  if (!token) {
+    throw new ApiError("Требуется вход, чтобы сохранить чтение.", 401);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/reading-sessions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new ApiError("Сервер недоступен.", 0);
+  }
+
+  if (!response.ok) {
+    let detail = `Ошибка сервера (${response.status})`;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body.detail) detail = body.detail;
+    } catch {
+      // non-JSON error body — keep the generic message
+    }
+    throw new ApiError(detail, response.status);
+  }
+
+  return (await response.json()) as ReadingSession;
+}
+
+export async function fetchReadingSessions(
+  textId: string,
+): Promise<ReadingSession[]> {
+  const token = getToken();
+  if (!token) {
+    throw new ApiError("Требуется вход, чтобы сравнить попытки.", 401);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(
+      `${API_URL}/api/reading-sessions?text_id=${encodeURIComponent(textId)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    );
+  } catch {
+    throw new ApiError("Сервер недоступен.", 0);
+  }
+
+  if (!response.ok) {
+    let detail = `Ошибка сервера (${response.status})`;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body.detail) detail = body.detail;
+    } catch {
+      // non-JSON error body — keep the generic message
+    }
+    throw new ApiError(detail, response.status);
+  }
+
+  return (await response.json()) as ReadingSession[];
 }
 
 /** GET sidecar `.json` for an existing audio_url. Returns [] on any failure. */

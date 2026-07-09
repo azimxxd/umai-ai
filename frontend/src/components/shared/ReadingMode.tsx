@@ -23,11 +23,14 @@ import {
   DEFAULT_READING,
   buildSentenceFallback,
   buildWords,
+  fetchReadingSessions,
   fetchTimingsSidecar,
   findActive,
   getReadingSettings,
+  postReadingSession,
   postTTS,
   saveReadingSettings,
+  type ReadingSession,
   type ReadingSettings,
   type SentenceTiming,
 } from "@/lib/reading";
@@ -62,6 +65,39 @@ interface SpeechResult {
   readCount: number;
   total: number;
   stars: number;
+  wordFlags: boolean[];
+  missedWords: string[];
+  durationMs: number;
+  wcpm: number;
+  trialNumber: number;
+  previousWcpm?: number | null;
+  saveStatus: "saving" | "saved" | "error";
+  saveMessage?: string;
+}
+
+function byTrialThenCreated(a: ReadingSession, b: ReadingSession): number {
+  if (a.trial_number !== b.trial_number) return a.trial_number - b.trial_number;
+  return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+}
+
+function latestAttempt(sessions: ReadingSession[]): ReadingSession | null {
+  const sorted = [...sessions].sort(byTrialThenCreated);
+  return sorted.length > 0 ? sorted[sorted.length - 1] : null;
+}
+
+function roundedWcpm(value: number): number {
+  return Math.max(0, Math.round(value));
+}
+
+function fluencyDeltaMessage(result: SpeechResult): string {
+  if (typeof result.previousWcpm !== "number") {
+    return "Это первая попытка для этого текста. Теперь есть с чем сравнить!";
+  }
+
+  const delta = roundedWcpm(result.wcpm - result.previousWcpm);
+  if (delta > 0) return `Ты стал быстрее на ${delta} слов/мин!`;
+  if (delta === 0) return "Темп такой же. Повтор помогает читать увереннее.";
+  return `Сейчас на ${Math.abs(delta)} слов/мин спокойнее. Можно разогнаться ещё раз.`;
 }
 
 function usePrefersReducedMotion(): boolean {
@@ -114,6 +150,9 @@ export default function ReadingMode({
   const listenCountedRef = useRef(false);
   const resolveTokenRef = useRef(0);
   const speechTokenRef = useRef(0);
+  const speechSaveTokenRef = useRef(0);
+  const speechStartedAtRef = useRef(0);
+  const speechTrialRef = useRef(1);
   const speechFinishedRef = useRef(false);
   const readWordFlagsRef = useRef<boolean[]>([]);
   const speechTargetsRef = useRef<{ targetWords: string[]; wordIndices: number[] }>({
@@ -159,6 +198,11 @@ export default function ReadingMode({
     if (open) setSettings(getReadingSettings());
   }, [open]);
 
+  useEffect(() => {
+    speechSaveTokenRef.current += 1;
+    speechTrialRef.current = 1;
+  }, [adaptationId]);
+
   // Close on Esc.
   useEffect(() => {
     if (!open) return;
@@ -182,6 +226,7 @@ export default function ReadingMode({
   // Stop speech recognition if the portal closes or unmounts mid-session.
   useEffect(() => {
     if (!open) {
+      speechSaveTokenRef.current += 1;
       stopRecognition();
       const audio = audioRef.current;
       if (audio) audio.muted = false;
@@ -191,6 +236,7 @@ export default function ReadingMode({
       setSpeechResult(null);
       setReadWordFlags([]);
       readWordFlagsRef.current = [];
+      speechStartedAtRef.current = 0;
       speechFinishedRef.current = false;
       return;
     }
@@ -398,23 +444,132 @@ export default function ReadingMode({
     saveReadingSettings(next);
   }, []);
 
+  const persistSpeechResult = useCallback(
+    async (result: SpeechResult, saveToken: number) => {
+      let priorAttempts: ReadingSession[] = [];
+      try {
+        priorAttempts = await fetchReadingSessions(adaptationId);
+      } catch {
+        priorAttempts = [];
+      }
+
+      const maxPriorTrial = priorAttempts.reduce(
+        (max, attempt) => Math.max(max, attempt.trial_number),
+        0,
+      );
+      const trialNumber = Math.max(result.trialNumber, maxPriorTrial + 1);
+      const previousAttempt = latestAttempt(priorAttempts);
+
+      if (
+        speechSaveTokenRef.current === saveToken &&
+        trialNumber !== result.trialNumber
+      ) {
+        setSpeechResult((current) =>
+          current ? { ...current, trialNumber } : current,
+        );
+      }
+
+      try {
+        const saved = await postReadingSession({
+          text_id: adaptationId,
+          trial_number: trialNumber,
+          word_count: result.total,
+          correct_words: result.readCount,
+          missed_words: result.missedWords,
+          duration_ms: result.durationMs,
+        });
+
+        let attemptsAfterSave: ReadingSession[] = priorAttempts;
+        try {
+          attemptsAfterSave = await fetchReadingSessions(adaptationId);
+        } catch {
+          attemptsAfterSave = priorAttempts;
+        }
+
+        const previousAfterSave =
+          latestAttempt(attemptsAfterSave.filter((attempt) => attempt.id !== saved.id)) ??
+          previousAttempt;
+        const maxSavedTrial = attemptsAfterSave.reduce(
+          (max, attempt) => Math.max(max, attempt.trial_number),
+          trialNumber,
+        );
+        speechTrialRef.current = Math.max(speechTrialRef.current, maxSavedTrial + 1);
+
+        if (speechSaveTokenRef.current !== saveToken) return;
+        setSpeechResult((current) =>
+          current
+            ? {
+                ...current,
+                trialNumber: saved.trial_number,
+                wcpm: saved.wcpm,
+                previousWcpm: previousAfterSave?.wcpm ?? null,
+                saveStatus: "saved",
+                saveMessage: "Попытка сохранена.",
+              }
+            : current,
+        );
+      } catch (err) {
+        if (speechSaveTokenRef.current !== saveToken) return;
+        const message =
+          err instanceof ApiError && err.status === 401
+            ? "Войди, чтобы сохранить попытку и сравнить прогресс."
+            : "Не удалось сохранить попытку. Показали результат на экране.";
+        setSpeechResult((current) =>
+          current
+            ? {
+                ...current,
+                previousWcpm: previousAttempt?.wcpm ?? null,
+                saveStatus: "error",
+                saveMessage: message,
+              }
+            : current,
+        );
+      }
+    },
+    [adaptationId],
+  );
+
   const finishSpeechSession = useCallback(
     (matchedCount: number, stopCurrentRecognition: boolean) => {
       if (speechFinishedRef.current) return;
-      const total = speechTargetsRef.current.targetWords.length;
-      const safeCount = Math.min(Math.max(matchedCount, 0), total);
+      const targets = speechTargetsRef.current.targetWords;
+      const total = targets.length;
+      const currentFlags = targets.map((_, i) => Boolean(readWordFlagsRef.current[i]));
+      const flagCount = currentFlags.filter(Boolean).length;
+      const safeCount = Math.min(Math.max(flagCount || matchedCount, 0), total);
       if (safeCount <= 0 || total <= 0) return;
 
       speechFinishedRef.current = true;
       if (stopCurrentRecognition) stopRecognition();
 
+      const startedAt = speechStartedAtRef.current || performance.now();
+      const durationMs = Math.max(1, Math.round(performance.now() - startedAt));
       const ratio = safeCount / total;
       const stars = ratio >= 0.8 ? 3 : ratio >= 0.5 ? 2 : 1;
+      const missedWords = targets.filter((_, i) => !currentFlags[i]);
+      const wcpm = safeCount / (durationMs / 60000);
+      const trialNumber = speechTrialRef.current;
+      speechTrialRef.current = trialNumber + 1;
+      const saveToken = speechSaveTokenRef.current + 1;
+      speechSaveTokenRef.current = saveToken;
+      const result: SpeechResult = {
+        readCount: safeCount,
+        total,
+        stars,
+        wordFlags: currentFlags,
+        missedWords,
+        durationMs,
+        wcpm,
+        trialNumber,
+        previousWcpm: null,
+        saveStatus: "saving",
+      };
       setSpeechPhase("finished");
-      setSpeechResult({ readCount: safeCount, total, stars });
+      setSpeechResult(result);
       recordActivity("speech", { stars });
+      void persistSpeechResult(result, saveToken);
     },
-    [stopRecognition],
+    [persistSpeechResult, stopRecognition],
   );
 
   const endSpeechSessionGracefully = useCallback(
@@ -429,6 +584,7 @@ export default function ReadingMode({
         return;
       }
       if (stopCurrentRecognition) stopRecognition();
+      speechStartedAtRef.current = 0;
       setSpeechPhase("idle");
       setSpeechMessage((message) =>
         message || "Можно попробовать ещё раз, когда будешь готов.",
@@ -442,6 +598,7 @@ export default function ReadingMode({
     const targets = speechTargets.targetWords;
     if (targets.length === 0 || !speechSupported()) return;
 
+    speechSaveTokenRef.current += 1;
     stopRecognition();
 
     const audio = audioRef.current;
@@ -455,6 +612,7 @@ export default function ReadingMode({
     const emptyFlags = Array.from({ length: targets.length }, () => false);
     readWordFlagsRef.current = emptyFlags;
     speechFinishedRef.current = false;
+    speechStartedAtRef.current = performance.now();
     setReadWordFlags(emptyFlags);
     setSpeechResult(null);
     setSpeechMessage("");
@@ -497,6 +655,7 @@ export default function ReadingMode({
     }
 
     if (!handle) {
+      speechStartedAtRef.current = 0;
       setSpeechPhase("idle");
       setSpeechMessage("Микрофон сейчас недоступен. Можно попробовать ещё раз.");
       return;
@@ -517,16 +676,19 @@ export default function ReadingMode({
       return;
     }
     stopRecognition();
+    speechStartedAtRef.current = 0;
     setSpeechPhase("idle");
     setSpeechMessage("Можно начать ещё раз, когда будешь готов.");
   }, [finishSpeechSession, stopRecognition]);
 
   const returnToListenMode = useCallback(() => {
+    speechSaveTokenRef.current += 1;
     stopRecognition();
     const audio = audioRef.current;
     if (audio) audio.muted = false;
     resetAudioHighlight();
     readWordFlagsRef.current = [];
+    speechStartedAtRef.current = 0;
     speechFinishedRef.current = false;
     setReadWordFlags([]);
     setSpeechResult(null);
@@ -857,23 +1019,72 @@ export default function ReadingMode({
               <p className="text-sm font-bold text-ink/60">{speechMessage}</p>
             )}
             {speechResult ? (
-              <div className="w-full rounded-2xl bg-white/90 px-4 py-3 shadow-clay-soft">
+              <div className="w-full rounded-2xl bg-white/90 px-4 py-4 text-left shadow-clay-soft">
                 <p className="text-lg font-black text-ink">
                   Ты прочитал {speechResult.readCount} из {speechResult.total} слов!
                 </p>
                 <p
-                  className="mt-1 text-2xl"
+                  className="mt-1 text-center text-2xl"
                   aria-label={`Звёзд: ${speechResult.stars}`}
                 >
                   {"⭐".repeat(speechResult.stars)}
                 </p>
+                <div className="mt-3 grid gap-2 text-sm font-bold text-ink/70 sm:grid-cols-2">
+                  <div className="rounded-xl bg-mint-50 px-3 py-2">
+                    <span className="block text-utility font-black uppercase text-mint-600">
+                      Скорость
+                    </span>
+                    <span className="text-base text-ink">
+                      {roundedWcpm(speechResult.wcpm)} слов/мин
+                    </span>
+                  </div>
+                  <div className="rounded-xl bg-sky-50 px-3 py-2">
+                    <span className="block text-utility font-black uppercase text-sky-600">
+                      Попытка
+                    </span>
+                    <span className="text-base text-ink">
+                      №{speechResult.trialNumber}
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-3 rounded-xl bg-sunny-100 px-3 py-2 text-center text-sm font-extrabold text-ink">
+                  {speechResult.saveStatus === "saving"
+                    ? "Сравниваем с прошлой попыткой..."
+                    : fluencyDeltaMessage(speechResult)}
+                </p>
+                {speechResult.saveMessage && (
+                  <p
+                    className={`mt-2 text-center text-xs font-bold ${
+                      speechResult.saveStatus === "error"
+                        ? "text-coral-500"
+                        : "text-ink/50"
+                    }`}
+                  >
+                    {speechResult.saveMessage}
+                  </p>
+                )}
+                <div className="mt-3 rounded-xl bg-white px-3 py-2 shadow-inner">
+                  <p className="text-sm font-black text-ink">
+                    Потренируем эти слова:
+                  </p>
+                  {speechResult.missedWords.length > 0 ? (
+                    <p className="mt-1 text-sm font-bold leading-relaxed text-ink/70">
+                      {speechResult.missedWords.join(", ")}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm font-bold text-mint-600">
+                      Сегодня все слова получились.
+                    </p>
+                  )}
+                </div>
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <button
                     type="button"
                     onClick={startSpeechSession}
-                    className="h-12 flex-1 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-4 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-4 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                   >
-                    Ещё раз
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    Прочитать ещё раз
                   </button>
                   <button
                     type="button"

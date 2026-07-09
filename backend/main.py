@@ -10,7 +10,7 @@ import json
 import logging
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete, select
@@ -32,11 +32,13 @@ from auth_schemas import (
 )
 from config import get_settings
 from db import get_db, init_db
-from models import HistoryItem, User, UserStats
+from models import HistoryItem, ReadingSession, User, UserStats
 from parent import router as parent_router
 from schemas import (
     AdaptationResponse,
     ErrorResponse,
+    ReadingSessionCreate,
+    ReadingSessionOut,
     TTSRequest,
     TTSResponse,
     TwistersRequest,
@@ -167,6 +169,80 @@ async def speech_twisters(request: Request, payload: TwistersRequest) -> Twister
 
     twisters = await llm.generate_twisters(payload.sound, payload.language)
     return TwistersResponse(twisters=twisters)
+
+
+# ---------------------------------------------------------------------------
+# Reading fluency sessions
+# ---------------------------------------------------------------------------
+
+def _reading_session_out(session: ReadingSession) -> ReadingSessionOut:
+    return ReadingSessionOut.model_validate(session)
+
+
+def _next_trial_number(user_id: int, text_id: str, db: Session) -> int:
+    trials = (
+        db.execute(
+            select(ReadingSession.trial_number).where(
+                ReadingSession.user_id == user_id,
+                ReadingSession.text_id == text_id,
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return (max(trials) if trials else 0) + 1
+
+
+@app.post(
+    "/api/reading-sessions",
+    response_model=ReadingSessionOut,
+    status_code=201,
+    responses={401: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+)
+def create_reading_session(
+    payload: ReadingSessionCreate,
+    user: User = Depends(auth.get_current_user),
+    db: Session = Depends(get_db),
+) -> ReadingSessionOut:
+    trial_number = payload.trial_number or _next_trial_number(user.id, payload.text_id, db)
+    wcpm = round(payload.correct_words / (payload.duration_ms / 60000), 2)
+
+    session = ReadingSession(
+        user_id=user.id,
+        text_id=payload.text_id,
+        trial_number=trial_number,
+        word_count=payload.word_count,
+        correct_words=payload.correct_words,
+        missed_words=payload.missed_words,
+        duration_ms=payload.duration_ms,
+        wcpm=wcpm,
+    )
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    return _reading_session_out(session)
+
+
+@app.get(
+    "/api/reading-sessions",
+    response_model=list[ReadingSessionOut],
+    responses={401: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+)
+def get_reading_sessions(
+    text_id: str = Query(..., min_length=1, max_length=36),
+    user: User = Depends(auth.get_current_user),
+    db: Session = Depends(get_db),
+) -> list[ReadingSessionOut]:
+    rows = (
+        db.execute(
+            select(ReadingSession)
+            .where(ReadingSession.user_id == user.id, ReadingSession.text_id == text_id)
+            .order_by(ReadingSession.trial_number.asc(), ReadingSession.created_at.asc())
+        )
+        .scalars()
+        .all()
+    )
+    return [_reading_session_out(row) for row in rows]
 
 
 # ---------------------------------------------------------------------------

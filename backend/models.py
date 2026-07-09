@@ -1,7 +1,7 @@
 """SQLAlchemy ORM models: users, their stats, and adaptation history."""
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db import Base
@@ -28,6 +28,10 @@ class User(Base):
         cascade="all, delete-orphan",
     )
     history: Mapped[list["HistoryItem"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+    reading_sessions: Mapped[list["ReadingSession"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
     )
@@ -66,3 +70,25 @@ class HistoryItem(Base):
     )  # server sort key
 
     user: Mapped["User"] = relationship(back_populates="history")
+
+
+class ReadingSession(Base):
+    __tablename__ = "reading_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # Existing adapted passage id: HistoryItem.adaptation_id / AdaptationResponse.id.
+    text_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    trial_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    word_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    correct_words: Mapped[int] = mapped_column(Integer, nullable=False)
+    missed_words: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    wcpm: Mapped[float] = mapped_column(Float, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, index=True, nullable=False
+    )
+
+    user: Mapped["User"] = relationship(back_populates="reading_sessions")

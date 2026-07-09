@@ -181,6 +181,9 @@ body {
 .theme-dark .bg-sunny-100 {
   background-color: rgba(251, 191, 36, 0.22) !important;
 }
+.theme-dark .bg-sky-50 {
+  background-color: rgba(56, 189, 248, 0.14) !important;
+}
 .theme-dark .bg-sky-100 {
   background-color: rgba(56, 189, 248, 0.22) !important;
 }

@@ -9,21 +9,14 @@ import {
   HelpCircle,
   House,
   LayoutGrid,
-  Star,
   UserRound,
 } from "lucide-react";
-import {
-  getLevel,
-  getProfile,
-  getStats,
-  PAGES_PER_LEVEL,
-  type Stats,
-  type UserProfile,
-} from "@/lib/profile";
+import { getProfile, getStats, type Stats, type UserProfile } from "@/lib/profile";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
 import { startTutorial } from "@/lib/tutorial";
 import Avatar from "@/components/shared/Avatar";
+import ProgressPath from "@/components/shared/ProgressPath";
 
 export default function DesktopShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -47,10 +40,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
     setStats(getStats());
   }, [pathname, tick]);
 
-  const level = stats ? getLevel(stats) : { level: 1, progressPct: 0 };
-  const pagesLeft = stats
-    ? PAGES_PER_LEVEL - (stats.adapted % PAGES_PER_LEVEL)
-    : PAGES_PER_LEVEL;
+  const sidebarStats = stats ?? { adapted: 0, flipped: 0, listened: 0 };
 
   return (
     <div className="flex min-h-screen">
@@ -89,33 +79,12 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="flex flex-col gap-3">
-          {/* Mini level card */}
+          {/* Mini growth path — same visual metaphor as Home, just compact. */}
           <div className="rounded-blob bg-white/10 p-5">
-            <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-extrabold uppercase tracking-wide text-white/90">
-                {t("nav.level")}
-              </p>
-              <p className="flex items-center gap-1 text-sm font-black text-sunny-400">
-                <Star className="h-4 w-4 fill-sunny-400" aria-hidden="true" />
-                {level.level}
-              </p>
-            </div>
-            <div
-              role="progressbar"
-              aria-valuenow={level.progressPct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={t("profile.level.title")}
-              className="h-2.5 overflow-hidden rounded-full bg-white/15"
-            >
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-sunny-400 to-sunny-500 transition-all duration-500"
-                style={{ width: `${level.progressPct}%` }}
-              />
-            </div>
-            <p className="mt-2 text-xs font-bold text-white/90">
-              {t("nav.pagesLeft", { n: pagesLeft, level: level.level + 1 })}
+            <p className="mb-3 text-xs font-extrabold uppercase tracking-wide text-white/90">
+              {t("nav.level")}
             </p>
+            <ProgressPath stats={sidebarStats} variant="compact" tone="dark" />
           </div>
 
           {/* Replay onboarding tutorial — TutorialOverlay only mounts on

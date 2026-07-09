@@ -1,14 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Lightbulb,
+  Minus,
+  Repeat,
+  ShieldCheck,
+  Sparkles,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { localDay } from "@/lib/activity";
 import {
   changeCode,
   changePin,
   getParentOverview,
+  getScreening,
   type ParentOverview,
+  type Screening,
 } from "@/lib/parentApi";
 import {
   clearParentNick,
@@ -62,6 +75,269 @@ function formatCreatedAt(iso: string): string {
     month: "long",
     year: "numeric",
   });
+}
+
+const TREND_UI = {
+  up: { Icon: TrendingUp, label: "растёт", color: "text-mint-600" },
+  flat: { Icon: Minus, label: "стабильна", color: "text-sky-600" },
+  down: { Icon: TrendingDown, label: "снижается", color: "text-coral-600" },
+} as const;
+
+/** Small metric tile used inside the screening grid. */
+function MetricCard({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-2xl bg-brand-50/60 p-4">
+      <div className="flex items-center gap-1.5 text-utility font-extrabold uppercase tracking-wide text-ink/60">
+        {icon}
+        {title}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Reading-fluency screening + AI recommendations. Loads independently of the
+ * overview so a slow LLM call never blocks the rest of the cabinet. */
+function ScreeningSection() {
+  const [data, setData] = useState<Screening | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await getScreening();
+        if (!cancelled) setData(res);
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError
+              ? err.message
+              : "Не удалось загрузить скрининг.",
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <section className="flex flex-col gap-4 rounded-blob bg-white p-5 shadow-clay-soft">
+      <div className="flex items-center gap-2">
+        <Sparkles className="h-5 w-5 text-brand-600" aria-hidden="true" />
+        <h2 className="text-label font-extrabold text-ink/80">
+          Скрининг и рекомендации
+        </h2>
+      </div>
+
+      {loading && (
+        <p className="text-sm font-semibold text-ink/60" aria-live="polite">
+          Анализируем чтение ребёнка…
+        </p>
+      )}
+
+      {!loading && error && (
+        <p className="text-sm font-semibold text-coral-600">{error}</p>
+      )}
+
+      {!loading && !error && data?.status === "insufficient_data" && (
+        <div className="flex flex-col items-center gap-2 rounded-2xl bg-brand-50/60 px-4 py-8 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 text-2xl">
+            📖
+          </div>
+          <p className="text-base font-black text-ink">Пока мало данных</p>
+          <p className="max-w-xs text-sm font-medium text-ink/60">
+            Проведите с ребёнком 2-3 сессии чтения — и здесь появятся наблюдения
+            о скорости, трудных словах и персональные рекомендации.
+          </p>
+        </div>
+      )}
+
+      {!loading && !error && data?.status === "ok" && (
+        <ScreeningBody data={data} />
+      )}
+    </section>
+  );
+}
+
+function ScreeningBody({ data }: { data: Screening }) {
+  const m = data.metrics;
+  const trend = m.wcpm_trend ? TREND_UI[m.wcpm_trend] : null;
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Metric cards */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <MetricCard
+          title="Скорость чтения"
+          icon={
+            trend ? (
+              <trend.Icon className={`h-4 w-4 ${trend.color}`} aria-hidden="true" />
+            ) : (
+              <TrendingUp className="h-4 w-4 text-ink/60" aria-hidden="true" />
+            )
+          }
+        >
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-2xl font-black text-ink">
+              {m.wcpm_latest ?? "—"}
+            </span>
+            <span className="text-utility font-semibold text-ink/60">слов/мин</span>
+          </div>
+          {trend && m.wcpm_first != null && (
+            <p className="text-utility font-medium text-ink/60">
+              было {m.wcpm_first} → стало {m.wcpm_latest} ·{" "}
+              <span className={`font-bold ${trend.color}`}>{trend.label}</span>
+            </p>
+          )}
+        </MetricCard>
+
+        <MetricCard
+          title="Повторное чтение"
+          icon={<Repeat className="h-4 w-4 text-brand-600" aria-hidden="true" />}
+        >
+          {m.reread_texts > 0 && m.reread_avg_gain != null ? (
+            <>
+              <div className="flex items-baseline gap-1.5">
+                <span
+                  className={`text-2xl font-black ${
+                    m.reread_improved ? "text-mint-600" : "text-ink"
+                  }`}
+                >
+                  {m.reread_avg_gain >= 0 ? "+" : ""}
+                  {m.reread_avg_gain}
+                </span>
+                <span className="text-utility font-semibold text-ink/60">
+                  слов/мин
+                </span>
+              </div>
+              <p className="text-utility font-medium text-ink/60">
+                прирост при перечитывании · на {m.reread_texts} текст.
+              </p>
+            </>
+          ) : (
+            <p className="pt-1 text-sm font-medium text-ink/60">
+              Повторных прочтений одного текста пока не было.
+            </p>
+          )}
+        </MetricCard>
+
+        <MetricCard
+          title="Трудные слова"
+          icon={<AlertTriangle className="h-4 w-4 text-coral-600" aria-hidden="true" />}
+        >
+          {m.difficult_words.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {m.difficult_words.map((w) => (
+                <span
+                  key={w.word}
+                  className="inline-flex items-center gap-1 rounded-full bg-coral-50 px-2.5 py-1 text-utility font-bold text-coral-600"
+                >
+                  {w.word}
+                  <span className="text-ink/50">×{w.sessions}</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="pt-1 text-sm font-medium text-ink/60">
+              Повторяющихся трудных слов не выявлено.
+            </p>
+          )}
+        </MetricCard>
+
+        <MetricCard
+          title="Регулярность"
+          icon={<Clock className="h-4 w-4 text-sky-600" aria-hidden="true" />}
+        >
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-2xl font-black text-ink">{m.sessions_total}</span>
+            <span className="text-utility font-semibold text-ink/60">
+              сессий · {m.distinct_days} дн.
+            </span>
+          </div>
+          <p className="text-utility font-medium text-ink/60">
+            за 7 дней: {m.sessions_last_7d}
+            {m.days_since_last != null &&
+              ` · последняя ${m.days_since_last === 0 ? "сегодня" : `${m.days_since_last} дн. назад`}`}
+          </p>
+        </MetricCard>
+      </div>
+
+      {/* AI summary */}
+      <div className="flex flex-col gap-3 rounded-2xl bg-brand-50/60 p-4">
+        <p className="text-sm font-semibold leading-relaxed text-ink/80">
+          {data.summary}
+        </p>
+
+        {data.strengths.length > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {data.strengths.map((s, i) => (
+              <li key={i} className="flex items-start gap-2 text-sm font-medium text-ink/70">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-mint-600" aria-hidden="true" />
+                {s}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {data.concerns.length > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {data.concerns.map((c, i) => (
+              <li key={i} className="flex items-start gap-2 text-sm font-medium text-ink/70">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-coral-600" aria-hidden="true" />
+                {c}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Recommendation cards */}
+      {data.recommendations.length > 0 && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-1.5 text-label font-extrabold text-ink/80">
+            <Lightbulb className="h-4 w-4 text-brand-600" aria-hidden="true" />
+            Что делать дома
+          </div>
+          {data.recommendations.map((r, i) => (
+            <div key={i} className="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-clay-soft">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-utility font-black text-brand-600">
+                  {i + 1}
+                </span>
+                <p className="text-base font-black text-ink">{r.title}</p>
+              </div>
+              <p className="text-sm font-medium text-ink/70">{r.why}</p>
+              <p className="rounded-xl bg-brand-50/60 p-3 text-sm font-semibold text-ink/80">
+                {r.how}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Guardrail disclaimer — always shown */}
+      <p className="text-utility font-medium leading-relaxed text-ink/60">
+        Это наблюдения по данным чтения, а не медицинский диагноз. При устойчивых
+        трудностях обратитесь к логопеду или специалисту.
+        {data.source === "fallback" &&
+          " Рекомендации сформированы автоматически по метрикам."}
+      </p>
+    </div>
+  );
 }
 
 export default function ParentDashboard({ onLogout }: { onLogout: () => void }) {
@@ -255,6 +531,9 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
             </div>
           </div>
         </section>
+
+        {/* Скрининг и рекомендации */}
+        <ScreeningSection />
 
         {/* Управление */}
         <section className="flex flex-col gap-4 rounded-blob bg-white p-5 shadow-clay-soft">

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Sparkles, Star, Trophy } from "lucide-react";
 import type { KeyTerm } from "@/lib/api";
 import { getHistory } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
 import { useProfileTick } from "@/lib/useProfileSync";
+import Celebration from "@/components/shared/Celebration";
 
 const MIN_TERMS = 4;
 const MAX_QUESTIONS = 10;
@@ -68,68 +69,6 @@ function starsFor(correct: number, total: number): 0 | 1 | 2 | 3 {
   return 1;
 }
 
-/** Lightweight CSS/emoji confetti burst — no new npm packages. */
-function ConfettiBurst() {
-  const pieces = useMemo(
-    () =>
-      Array.from({ length: 18 }, (_, i) => ({
-        id: i,
-        left: Math.round(Math.random() * 100),
-        delay: Math.round(Math.random() * 300),
-        duration: 1400 + Math.round(Math.random() * 900),
-        emoji: ["🎉", "⭐", "✨", "🎊"][i % 4],
-        size: 16 + Math.round(Math.random() * 14),
-      })),
-    [],
-  );
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 overflow-hidden"
-      aria-hidden="true"
-    >
-      {pieces.map((p) => (
-        <span
-          key={p.id}
-          className="quiz-confetti-piece"
-          style={{
-            left: `${p.left}%`,
-            fontSize: `${p.size}px`,
-            animationDelay: `${p.delay}ms`,
-            animationDuration: `${p.duration}ms`,
-          }}
-        >
-          {p.emoji}
-        </span>
-      ))}
-      <style jsx>{`
-        .quiz-confetti-piece {
-          position: absolute;
-          top: -10%;
-          animation-name: quiz-confetti-fall;
-          animation-timing-function: ease-in;
-          animation-fill-mode: forwards;
-        }
-        @keyframes quiz-confetti-fall {
-          0% {
-            transform: translateY(0) rotate(0deg);
-            opacity: 1;
-          }
-          100% {
-            transform: translateY(420px) rotate(340deg);
-            opacity: 0;
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .quiz-confetti-piece {
-            animation: none;
-            opacity: 0;
-          }
-        }
-      `}</style>
-    </div>
-  );
-}
-
 type FeedbackState = { chosen: string; correct: boolean } | null;
 
 export default function QuizGame() {
@@ -142,10 +81,27 @@ export default function QuizGame() {
     setHistory(getHistory());
   }, [tick]);
 
-  const pool = useMemo(
-    () => (history ? collectUniqueTerms(history) : []),
-    [history],
-  );
+  // recordActivity (on finish) dispatches the same "profile-updated" event
+  // that drives `tick`, so history gets re-fetched right as the finish
+  // screen appears. getHistory() always returns a fresh array, so without
+  // this content check every finish would immediately rebuild `pool` (new
+  // reference) → rebuild `round` → the reset effect below would wipe the
+  // finish screen the instant it showed. Keep the same pool reference when
+  // the terms haven't actually changed so a truly new round only starts
+  // from new data or "Ещё раз".
+  const poolRef = useRef<KeyTerm[]>([]);
+  const pool = useMemo(() => {
+    const next = history ? collectUniqueTerms(history) : [];
+    const prev = poolRef.current;
+    const unchanged =
+      prev.length === next.length &&
+      prev.every(
+        (p, i) => p.term === next[i].term && p.explanation === next[i].explanation,
+      );
+    if (unchanged) return prev;
+    poolRef.current = next;
+    return next;
+  }, [history]);
 
   // Round is (re)built once we know the pool has enough terms; "roundKey"
   // lets "Ещё раз" force a fresh shuffled round without remounting the page.
@@ -227,7 +183,7 @@ export default function QuizGame() {
         aria-label="Результат квиза"
         className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
-        {stars >= 2 && <ConfettiBurst />}
+        <Celebration active={stars >= 2} />
         <div className="rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-5 shadow-clay-sunny">
           <Trophy className="h-10 w-10 text-ink-fixed" aria-hidden="true" />
         </div>

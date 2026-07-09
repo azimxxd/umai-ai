@@ -13,7 +13,8 @@ import {
   type Stats,
   type UserProfile,
 } from "@/lib/profile";
-import { getStreak } from "@/lib/activity";
+import { getActivity, getStreak, type ActivityData } from "@/lib/activity";
+import { getNextActivitySuggestion } from "@/lib/suggest";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
 import { isNative } from "@/lib/platform";
@@ -23,8 +24,8 @@ import InstallHint from "@/components/mobile/InstallHint";
 import A11yOnboarding from "@/components/shared/A11yOnboarding";
 import TutorialOverlay from "@/components/shared/TutorialOverlay";
 import Avatar from "@/components/shared/Avatar";
-
-const WEEK_GOAL = 5;
+import ProgressPath from "@/components/shared/ProgressPath";
+import NextActivityCard from "@/components/shared/NextActivityCard";
 
 /** Milliseconds in a day, for the deterministic daily-card pick. */
 const DAY_MS = 86_400_000;
@@ -34,18 +35,11 @@ function allFlashcards(history: HistoryEntry[]): Flashcard[] {
   return history.flatMap((h) => h.result.flashcards ?? []);
 }
 
-/** Monday 00:00 of the current local week. */
-function startOfWeek(now: Date): Date {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const weekday = (d.getDay() + 6) % 7; // Mon = 0 … Sun = 6
-  d.setDate(d.getDate() - weekday);
-  return d;
-}
-
 export default function MobileHome() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
+  const [activity, setActivity] = useState<ActivityData | null>(null);
   const tick = useProfileTick();
   const { t } = useLang();
 
@@ -54,6 +48,7 @@ export default function MobileHome() {
     setProfile(getProfile());
     setStats(getStats());
     setHistory(getHistory());
+    setActivity(getActivity());
   }, [tick]);
 
   const cards = useMemo(
@@ -68,15 +63,6 @@ export default function MobileHome() {
     return cards[dayIndex % cards.length];
   }, [cards]);
 
-  const weekPages = useMemo(() => {
-    if (!history) return 0;
-    const from = startOfWeek(new Date()).getTime();
-    return history.filter((h) => {
-      const t = new Date(h.date).getTime();
-      return !Number.isNaN(t) && t >= from;
-    }).length;
-  }, [history]);
-
   // History dates seed the streak on a fresh device after server sync
   // (documented compromise — see lib/activity.ts).
   const streak = useMemo(
@@ -85,7 +71,7 @@ export default function MobileHome() {
   );
 
   // Loading skeleton until localStorage is read (matches MobileProfile).
-  if (!profile || !stats || history === null) {
+  if (!profile || !stats || history === null || activity === null) {
     return (
       <>
         <main className="bg-confetti mx-auto max-w-2xl p-6" aria-busy="true">
@@ -98,7 +84,7 @@ export default function MobileHome() {
   }
 
   const { level } = getLevel(stats);
-  const weekPct = Math.min(100, Math.round((weekPages / WEEK_GOAL) * 100));
+  const suggestion = getNextActivitySuggestion(history, activity);
 
   const captureHref = isNative() ? "/dashboard?action=capture" : "/dashboard?action=pick";
 
@@ -150,6 +136,9 @@ export default function MobileHome() {
         <InstallHint />
         <A11yOnboarding />
         <TutorialOverlay />
+
+        {/* ---------- What's next (single suggested action) ---------- */}
+        <NextActivityCard kind={suggestion} captureHref={captureHref} />
 
         {/* ---------- Primary path ---------- */}
         <section aria-label={t("home.actions.aria")}>
@@ -223,40 +212,9 @@ export default function MobileHome() {
           </section>
         )}
 
-        {/* ---------- Week progress ---------- */}
-        <section
-          aria-label={t("home.week.aria")}
-          className="rounded-blob bg-white p-6 shadow-clay-soft"
-        >
-          <div className="mb-3 flex items-center justify-between">
-            <p className="font-extrabold text-ink">{t("home.week.title")}</p>
-            <p className="font-black text-brand-600">
-              {weekPages}{" "}
-              <span className="text-sm font-bold text-ink/60">
-                / {WEEK_GOAL} {t("home.week.unit")}
-              </span>
-            </p>
-          </div>
-          <div
-            role="progressbar"
-            aria-valuenow={weekPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={t("home.week.aria")}
-            className="h-4 overflow-hidden rounded-full bg-brand-50"
-          >
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-mint-400 to-mint-500 transition-all duration-500"
-              style={{ width: `${weekPct}%` }}
-            />
-          </div>
-          <p className="mt-2 text-xs font-bold text-ink/60">
-            {weekPages === 0
-              ? t("home.week.empty")
-              : weekPages >= WEEK_GOAL
-                ? t("home.week.done")
-                : t("home.week.remaining", { n: WEEK_GOAL - weekPages })}
-          </p>
+        {/* ---------- Growth path (single level-progress metaphor) ---------- */}
+        <section className="rounded-blob bg-white p-6 shadow-clay-soft">
+          <ProgressPath stats={stats} />
         </section>
       </main>
       <BottomNav />

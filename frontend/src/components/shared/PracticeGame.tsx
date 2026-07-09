@@ -7,6 +7,7 @@ import { API_URL, ApiError, type Flashcard } from "@/lib/api";
 import { getHistory, recordFlip, type HistoryEntry } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
 import { postTTS } from "@/lib/reading";
+import Celebration from "@/components/shared/Celebration";
 
 interface QueueCard {
   /** Stable key: index into the deduped source list, not the queue position. */
@@ -46,60 +47,6 @@ function collectFlashcards(history: HistoryEntry[]): QueueCard[] {
     }
   }
   return out;
-}
-
-const CONFETTI_EMOJI = ["🎉", "✨", "🎊", "⭐", "🥳", "🌟"];
-
-function ConfettiBurst() {
-  const pieces = useMemo(
-    () =>
-      Array.from({ length: 24 }, (_, i) => ({
-        emoji: CONFETTI_EMOJI[i % CONFETTI_EMOJI.length],
-        left: Math.random() * 100,
-        delay: Math.random() * 0.4,
-        duration: 1.6 + Math.random() * 1.2,
-        size: 1.1 + Math.random() * 1.2,
-        rotate: Math.random() * 360,
-      })),
-    [],
-  );
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 overflow-hidden rounded-blob"
-      aria-hidden="true"
-    >
-      {pieces.map((p, i) => (
-        <span
-          key={i}
-          className="absolute top-0 animate-[confetti-fall_var(--dur)_ease-in_var(--delay)_forwards]"
-          style={
-            {
-              left: `${p.left}%`,
-              fontSize: `${p.size}rem`,
-              "--dur": `${p.duration}s`,
-              "--delay": `${p.delay}s`,
-              transform: `rotate(${p.rotate}deg)`,
-              opacity: 0,
-            } as React.CSSProperties
-          }
-        >
-          {p.emoji}
-        </span>
-      ))}
-      <style jsx>{`
-        @keyframes confetti-fall {
-          0% {
-            transform: translateY(-10%) rotate(0deg);
-            opacity: 1;
-          }
-          100% {
-            transform: translateY(420%) rotate(360deg);
-            opacity: 0;
-          }
-        }
-      `}</style>
-    </div>
-  );
 }
 
 type VoiceState = "idle" | "loading" | "ready" | "error" | "guest";
@@ -261,7 +208,7 @@ export default function PracticeGame() {
     return (
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
         <div className="relative w-full overflow-hidden rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-8 shadow-clay">
-          <ConfettiBurst />
+          <Celebration />
           <p className="text-5xl">🏆</p>
           <p className="mt-3 text-2xl font-black text-white">Готово!</p>
           <p className="mt-2 text-lg font-extrabold text-white/90">

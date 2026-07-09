@@ -294,6 +294,10 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "home.streak.days": "дней",
     "home.streak.daysInARow": "подряд",
 
+    // Home — progress path (single growth-metaphor meter, mascot + steps)
+    "progress.aria": "Твой путь: уровень {level}, осталось {n} шаг.",
+    "progress.stepsLeft": "Ещё {n} шаг. — и новый уровень!",
+
     // Home — task of the day
     "home.task.aria": "Задание дня",
     "home.task.label": "Задание дня",
@@ -319,6 +323,16 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "home.week.empty": "Пока пусто — адаптируй страничку и начни неделю!",
     "home.week.done": "Ты выполнил цель недели! Молодец!",
     "home.week.remaining": "Ещё {n} стр. до цели недели",
+
+    // Home — next activity suggestion ("Сегодня: ...")
+    "home.next.aria": "Задание на сегодня",
+    "home.next.label": "Сегодня",
+    "home.next.start.title": "Отсканируй первую страницу",
+    "home.next.read.title": "Прочитай 1 страницу",
+    "home.next.practice.title": "Повтори карточки",
+    "home.next.quiz.title": "Пройди квиз",
+    "home.next.done.title": "Всё готово!",
+    "home.next.done.body": "Ты молодец сегодня. Приходи завтра!",
 
     // Home (desktop) — hero
     "home.hero.badge": "Umai.AI",
@@ -384,8 +398,22 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "result.listen": "Слушать",
     "result.dictionary": "Словарь",
     "result.cards": "Карточки",
+    "result.training": "Тренировка",
     "result.backToText": "К тексту",
     "result.sections.aria": "Разделы результата",
+    "result.drill.progress": "Слово {current} из {total}",
+    "result.drill.loading": "Готовим тренировку...",
+    "result.drill.empty": "В этом тексте мало длинных слов для тренировки.",
+    "result.drill.error": "Не удалось открыть тренировку. Попробуй ещё раз.",
+    "result.drill.guest": "Войди, чтобы открыть тренировку.",
+    "result.drill.quota": "Слишком много запросов. Попробуй чуть позже.",
+    "result.drill.retry": "Повторить",
+    "result.drill.listen": "Послушать",
+    "result.drill.read": "Прочитал!",
+    "result.drill.finished": "{n} слов натренировано",
+    "result.drill.readPage": "Теперь прочитай страницу сам",
+    "result.drill.restart": "Заново",
+    "result.drill.audioUnavailable": "Озвучка недоступна. Можно читать самому.",
 
     // Profile
     "profile.title": "Профиль",
@@ -396,7 +424,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "profile.name.default": "Ученик",
     "profile.level.aria": "Уровень",
     "profile.level.title": "Твой уровень",
-    "profile.level.pagesLeft": "Ещё {n} стр. до уровня {level}",
+    "profile.level.pagesLeft": "Ещё {n} стр. — и новый уровень!",
     "profile.badges.aria": "Награды",
     "profile.badges.title": "Награды",
     "profile.badges.earned": "получена",
@@ -696,6 +724,10 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "home.streak.days": "күн",
     "home.streak.daysInARow": "қатарынан",
 
+    // Home — progress path (single growth-metaphor meter, mascot + steps)
+    "progress.aria": "Жолың: {level}-деңгей, {n} қадам қалды.",
+    "progress.stepsLeft": "Тағы {n} қадам — жаңа деңгей!",
+
     // Home — task of the day
     "home.task.aria": "Күндізгі тапсырма",
     "home.task.label": "Күндізгі тапсырма",
@@ -721,6 +753,16 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "home.week.empty": "Әзірге бос — бетті бейімдеп, аптаны баста!",
     "home.week.done": "Апта мақсатын орындадың! Жарайсың!",
     "home.week.remaining": "Апта мақсатына дейін тағы {n} бет",
+
+    // Home — next activity suggestion ("Бүгін: ...")
+    "home.next.aria": "Бүгінгі тапсырма",
+    "home.next.label": "Бүгін",
+    "home.next.start.title": "Алғашқы бетті түсір",
+    "home.next.read.title": "1 бет оқы",
+    "home.next.practice.title": "Карточкаларды қайтала",
+    "home.next.quiz.title": "Квиз тапсыр",
+    "home.next.done.title": "Бәрі дайын!",
+    "home.next.done.body": "Бүгін жарайсың! Ертең тағы келерсің.",
 
     // Home (desktop) — hero
     "home.hero.badge": "Umai.AI",
@@ -786,8 +828,22 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "result.listen": "Тыңдау",
     "result.dictionary": "Сөздік",
     "result.cards": "Карточкалар",
+    "result.training": "Жаттығу",
     "result.backToText": "Мәтінге",
     "result.sections.aria": "Нәтиже бөлімдері",
+    "result.drill.progress": "{current}/{total} сөз",
+    "result.drill.loading": "Жаттығуды дайындап жатырмыз...",
+    "result.drill.empty": "Бұл мәтінде жаттығуға ұзын сөздер аз.",
+    "result.drill.error": "Жаттығуды ашу мүмкін болмады. Қайта көр.",
+    "result.drill.guest": "Жаттығуды ашу үшін кір.",
+    "result.drill.quota": "Сұраныс тым көп. Сәл кейінірек көр.",
+    "result.drill.retry": "Қайталау",
+    "result.drill.listen": "Тыңдау",
+    "result.drill.read": "Оқыдым!",
+    "result.drill.finished": "{n} сөз жаттықтырылды",
+    "result.drill.readPage": "Енді бетті өзің оқы",
+    "result.drill.restart": "Қайта бастау",
+    "result.drill.audioUnavailable": "Дауыстау қолжетімсіз. Өзің оқи аласың.",
 
     // Profile
     "profile.title": "Профиль",
@@ -798,7 +854,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "profile.name.default": "Оқушы",
     "profile.level.aria": "Деңгей",
     "profile.level.title": "Сенің деңгейің",
-    "profile.level.pagesLeft": "{level}-деңгейге дейін {n} бет қалды",
+    "profile.level.pagesLeft": "Тағы {n} бет — жаңа деңгей!",
     "profile.badges.aria": "Марапаттар",
     "profile.badges.title": "Марапаттар",
     "profile.badges.earned": "алынды",

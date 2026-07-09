@@ -169,6 +169,17 @@ export interface TTSResult {
   timings: WordTiming[];
 }
 
+export interface WordDrillWord {
+  word: string;
+  syllables: string[];
+  phrase: string;
+  audio_url: string;
+}
+
+export interface WordDrillResult {
+  words: WordDrillWord[];
+}
+
 export interface ReadingSessionPayload {
   text_id: string;
   trial_number?: number;
@@ -231,6 +242,43 @@ export async function postTTS(
   }
 
   return (await response.json()) as TTSResult;
+}
+
+export async function postWordDrill(
+  text: string,
+  language: string,
+): Promise<WordDrillResult> {
+  const token = getToken();
+  if (!token) {
+    throw new ApiError("Требуется вход, чтобы открыть тренировку.", 401);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/word-drill`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ text, language }),
+    });
+  } catch {
+    throw new ApiError("Сервер недоступен.", 0);
+  }
+
+  if (!response.ok) {
+    let detail = `Ошибка сервера (${response.status})`;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body.detail) detail = body.detail;
+    } catch {
+      // non-JSON error body — keep the generic message
+    }
+    throw new ApiError(detail, response.status);
+  }
+
+  return (await response.json()) as WordDrillResult;
 }
 
 export async function postReadingSession(

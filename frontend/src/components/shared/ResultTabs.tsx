@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookOpen, Headphones, Layers, Sparkles } from "lucide-react";
+import { BookOpen, Dumbbell, Headphones, Layers, Sparkles } from "lucide-react";
 import type { AdaptationResponse } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import FlipCard from "@/components/shared/FlipCard";
 import ReadingMode from "@/components/shared/ReadingMode";
+import WordDrill from "@/components/shared/WordDrill";
 
-type ResultView = "text" | "dictionary" | "cards";
+type ResultView = "text" | "dictionary" | "cards" | "drill";
 
 // Pastel gradients cycled across dictionary cards (KidZo categories vibe)
 // text-ink-fixed (not text-ink / text-brand-700): these pastel gradients
@@ -31,12 +32,19 @@ export default function ResultTabs({
 }) {
   const [activeView, setActiveView] = useState<ResultView>("text");
   const [readingOpen, setReadingOpen] = useState(false);
+  const [readingStartInSpeak, setReadingStartInSpeak] = useState(false);
   const { t } = useLang();
 
   useEffect(() => {
     setActiveView("text");
     setReadingOpen(false);
+    setReadingStartInSpeak(false);
   }, [result.id]);
+
+  function openReading(startInSpeak = false) {
+    setReadingStartInSpeak(startInSpeak);
+    setReadingOpen(true);
+  }
 
   return (
     <div className="flex flex-1 flex-col animate-fade-in">
@@ -45,7 +53,7 @@ export default function ResultTabs({
           <div className="mx-auto max-w-prose">
             <button
               type="button"
-              onClick={() => setReadingOpen(true)}
+              onClick={() => openReading(false)}
               className="mb-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-5 py-4 text-lg font-extrabold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
               <Headphones className="h-5 w-5" aria-hidden="true" />
@@ -60,8 +68,16 @@ export default function ResultTabs({
 
             <div
               aria-label={t("result.sections.aria")}
-              className="mt-8 grid gap-3 sm:grid-cols-2"
+              className="mt-8 grid gap-3 sm:grid-cols-3"
             >
+              <button
+                type="button"
+                onClick={() => setActiveView("drill")}
+                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-5 py-4 text-lg font-extrabold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              >
+                <Dumbbell className="h-6 w-6" aria-hidden="true" />
+                {t("result.training")}
+              </button>
               <button
                 type="button"
                 onClick={() => setActiveView("dictionary")}
@@ -79,6 +95,25 @@ export default function ResultTabs({
                 {t("result.cards")}
               </button>
             </div>
+          </div>
+        )}
+
+        {activeView === "drill" && (
+          <div className="flex flex-col gap-4">
+            <button
+              type="button"
+              onClick={() => setActiveView("text")}
+              className="inline-flex w-fit items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm font-extrabold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            >
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              {t("result.backToText")}
+            </button>
+            <WordDrill
+              adaptationId={result.id}
+              text={result.simplified_text}
+              language={result.language}
+              onStartReading={() => openReading(true)}
+            />
           </div>
         )}
 
@@ -137,6 +172,7 @@ export default function ResultTabs({
         audioUrl={result.audio_url || undefined}
         timings={result.timings}
         adaptationId={result.id}
+        startInSpeak={readingStartInSpeak}
       />
     </div>
   );

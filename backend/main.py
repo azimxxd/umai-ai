@@ -43,9 +43,11 @@ from schemas import (
     TTSResponse,
     TwistersRequest,
     TwistersResponse,
+    WordDrillRequest,
+    WordDrillResponse,
     WordTiming,
 )
-from services import llm, ocr, tts
+from services import llm, ocr, tts, word_drill
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -155,6 +157,20 @@ async def tts_endpoint(
         # TTS backend failed (network/edge-tts). Surface as 502 so client can fall back.
         raise HTTPException(status_code=502, detail="Не удалось озвучить текст. Попробуйте позже.")
     return TTSResponse(audio_url=audio_url, timings=timings)
+
+
+@app.post(
+    "/api/word-drill",
+    response_model=WordDrillResponse,
+    responses={401: {"model": ErrorResponse}, 429: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+)
+async def word_drill_endpoint(
+    payload: WordDrillRequest,
+    user: User = Depends(auth.get_current_user),
+) -> WordDrillResponse:
+    auth.ensure_tts_not_limited(user.id)
+    auth.note_tts_attempt(user.id)
+    return await word_drill.build_word_drill(payload.text, payload.language)
 
 
 @app.post(

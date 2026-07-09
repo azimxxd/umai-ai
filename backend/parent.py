@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 import auth
 from db import get_db
-from models import HistoryItem, User, UserStats
+from models import HistoryItem, ReadingSession, User, UserStats
 from parent_schemas import (
     ChangeCodeIn,
     ChangePinIn,
@@ -22,8 +22,10 @@ from parent_schemas import (
     ParentLoginIn,
     ParentLoginOut,
     ParentOverviewOut,
+    ScreeningOut,
     StatsOut,
 )
+from services import screening
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +97,29 @@ def parent_overview(user: User = Depends(auth.get_parent), db: Session = Depends
         history_count=history_count,
         activity_dates=activity_dates,
     )
+
+
+@router.get("/parent/screening", response_model=ScreeningOut, responses={401: {}, 403: {}})
+async def parent_screening(
+    user: User = Depends(auth.get_parent),
+    db: Session = Depends(get_db),
+) -> ScreeningOut:
+    """Reading-fluency screening + parent recommendations for the child.
+
+    Deterministic metrics (pure Python) drive an LLM recommendation pass; on any
+    LLM failure a template fallback is used, so this endpoint never 5xxs because
+    of the model. Result is cached per child for 24h (see services.screening).
+    """
+    sessions = (
+        db.execute(
+            select(ReadingSession)
+            .where(ReadingSession.user_id == user.id)
+            .order_by(ReadingSession.created_at.asc())
+        )
+        .scalars()
+        .all()
+    )
+    return await screening.build_screening(user.id, list(sessions))
 
 
 @router.post("/parent/change-pin", response_model=OkOut, responses={401: {}, 403: {}, 422: {}})

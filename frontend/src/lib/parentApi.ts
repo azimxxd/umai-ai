@@ -21,6 +21,47 @@ export interface ParentOverview {
   activity_dates: string[];
 }
 
+export interface ScreeningWord {
+  word: string;
+  sessions: number;
+}
+
+export interface ScreeningMetrics {
+  sessions_total: number;
+  sessions_last_7d: number;
+  distinct_days: number;
+  days_since_last: number | null;
+  wcpm_trend: "up" | "flat" | "down" | null;
+  wcpm_first: number | null;
+  wcpm_latest: number | null;
+  wcpm_best: number | null;
+  wcpm_average: number | null;
+  cold_reads: number;
+  reread_texts: number;
+  reread_avg_gain: number | null;
+  reread_improved: boolean | null;
+  accuracy_avg_pct: number | null;
+  difficult_words: ScreeningWord[];
+}
+
+export interface Recommendation {
+  title: string;
+  why: string;
+  how: string;
+}
+
+export interface Screening {
+  status: "ok" | "insufficient_data";
+  sessions_total: number;
+  generated_at: string;
+  source: "ai" | "fallback" | "none";
+  metrics: ScreeningMetrics;
+  summary: string;
+  strengths: string[];
+  concerns: string[];
+  recommendations: Recommendation[];
+}
+
 async function parseErrorDetail(response: Response): Promise<string> {
   let detail = `Ошибка сервера (${response.status})`;
   try {
@@ -78,6 +119,10 @@ export function parentLogin(
 
 export function getParentOverview(): Promise<ParentOverview> {
   return request<ParentOverview>("/api/parent/overview", {}, true);
+}
+
+export function getScreening(): Promise<Screening> {
+  return request<Screening>("/api/parent/screening", {}, true);
 }
 
 export function changePin(newPin: string): Promise<{ ok: boolean }> {

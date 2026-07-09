@@ -11,7 +11,7 @@ import json
 import logging
 
 from fastapi import HTTPException
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, RootModel, ValidationError
 
 from config import get_settings
 from schemas import LLMAdaptation
@@ -148,6 +148,25 @@ def _strip_json_fences(text: str) -> str:
     return cleaned.strip()
 
 
+def _strip_json_fences_any(text: str) -> str:
+    """Fence stripper for JSON roots that may be an object or an array."""
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        first_newline = cleaned.find("\n")
+        if first_newline != -1:
+            cleaned = cleaned[first_newline + 1 :]
+        if cleaned.rstrip().endswith("```"):
+            cleaned = cleaned.rstrip()[:-3]
+
+    starts = [(idx, close) for idx, close in ((cleaned.find("{"), "}"), (cleaned.find("["), "]")) if idx != -1]
+    if starts:
+        start, close = min(starts, key=lambda item: item[0])
+        end = cleaned.rfind(close)
+        if end != -1 and (start > 0 or end < len(cleaned) - 1):
+            cleaned = cleaned[start : end + 1]
+    return cleaned.strip()
+
+
 async def _adapt_hf(raw_text: str, model: str | None = None) -> str:
     """Hugging Face Inference (router.huggingface.co, OpenAI-compatible, free tier)."""
     from openai import AsyncOpenAI
@@ -175,6 +194,123 @@ async def _adapt_hf(raw_text: str, model: str | None = None) -> str:
     if not content:
         raise ValueError("HF response was empty")
     return _strip_json_fences(content)
+
+
+class _WordDrillLLMItem(BaseModel):
+    word: str = Field(min_length=1)
+    syllables: list[str] = Field(min_length=1)
+    phrase: str = Field(min_length=1)
+
+
+class _WordDrillLLMResponse(RootModel[list[_WordDrillLLMItem]]):
+    pass
+
+
+_WORD_DRILL_PROMPT = """\
+You are a child reading specialist for Russian and Kazakh Cyrillic texts.
+
+Pick the 5 most useful words for a child to train from the provided candidate
+list. Prefer long, curriculum-like words that help syllabic decoding. Do not
+invent words outside the candidate list.
+
+For each selected word return:
+- word: exactly one candidate word;
+- syllables: the word split into readable Cyrillic syllables; joining the
+  syllables must recreate the word exactly, ignoring case and ё/е;
+- phrase: a short, simple example phrase in the same language that uses the word.
+
+OUTPUT FORMAT. Respond with ONLY a valid JSON array, no markdown fences, no
+commentary. Shape:
+[{{"word":"...","syllables":["...","..."],"phrase":"..."}}]
+"""
+
+
+async def generate_word_drill_words(
+    candidates: list[str], language: str
+) -> list[dict[str, object]]:
+    """Select drill words and syllables with the HF router.
+
+    This is best-effort: callers must validate every item and provide a
+    deterministic fallback, so LLM/provider failures return [] instead of
+    surfacing to the endpoint.
+    """
+    from openai import AsyncOpenAI
+
+    settings = get_settings()
+    if not settings.hf_token or not candidates:
+        return []
+
+    client = AsyncOpenAI(
+        base_url="https://router.huggingface.co/v1",
+        api_key=settings.hf_token,
+        timeout=60.0,
+    )
+
+    user = json.dumps(
+        {
+            "language": language,
+            "candidates": candidates,
+        },
+        ensure_ascii=False,
+    )
+
+    last_error: Exception | None = None
+    for model in settings.hf_model_chain:
+        validation_attempts = 0
+        transient_attempts = 0
+        while True:
+            try:
+                response = await client.chat.completions.create(
+                    model=model,
+                    max_tokens=900,
+                    temperature=0.2,
+                    messages=[
+                        {"role": "system", "content": _WORD_DRILL_PROMPT},
+                        {"role": "user", "content": user},
+                    ],
+                )
+                content = response.choices[0].message.content
+                if not content:
+                    raise ValueError("HF response was empty")
+                parsed = _WordDrillLLMResponse.model_validate_json(
+                    _strip_json_fences_any(content)
+                )
+                return [item.model_dump() for item in parsed.root]
+            except (ValidationError, ValueError, json.JSONDecodeError) as exc:
+                last_error = exc
+                validation_attempts += 1
+                logger.warning(
+                    "Word-drill LLM output invalid (model=%s, attempt %d): %s",
+                    model,
+                    validation_attempts,
+                    exc,
+                )
+                if validation_attempts >= 2:
+                    break
+            except Exception as exc:
+                last_error = exc
+                transient_attempts += 1
+                if transient_attempts > _TRANSIENT_RETRIES:
+                    logger.warning(
+                        "Word-drill model %s failed %d times (%s) — next model",
+                        model,
+                        transient_attempts,
+                        exc,
+                    )
+                    break
+                delay = _TRANSIENT_BACKOFF_BASE**transient_attempts
+                logger.warning(
+                    "Word-drill model %s transient error (retry %d/%d in %.1fs): %s",
+                    model,
+                    transient_attempts,
+                    _TRANSIENT_RETRIES,
+                    delay,
+                    exc,
+                )
+                await asyncio.sleep(delay)
+
+    logger.warning("Word-drill LLM unavailable; using heuristic fallback: %s", last_error)
+    return []
 
 
 # Per-model retries for transient transport errors (connection blips), with

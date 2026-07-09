@@ -15,6 +15,9 @@ export interface ActivityData {
   readingSessions: number;
   speechSessions: number;
   speechBestStars: number;
+  /** Last local day ("YYYY-MM-DD") each activity kind was done — lets the
+   * home screen suggest "what's next" without any new backend tracking. */
+  lastKindDay: Partial<Record<ActivityKind, string>>;
 }
 
 const KEY = "umai.activity";
@@ -27,6 +30,7 @@ const DEFAULT: ActivityData = {
   readingSessions: 0,
   speechSessions: 0,
   speechBestStars: 0,
+  lastKindDay: {},
 };
 
 /** Local-timezone calendar day, "YYYY-MM-DD". Accepts Date or ISO string. */
@@ -52,6 +56,10 @@ export function getActivity(): ActivityData {
       readingSessions: parsed.readingSessions ?? 0,
       speechSessions: parsed.speechSessions ?? 0,
       speechBestStars: parsed.speechBestStars ?? 0,
+      lastKindDay:
+        parsed.lastKindDay && typeof parsed.lastKindDay === "object"
+          ? parsed.lastKindDay
+          : {},
     };
   } catch {
     return { ...DEFAULT, dates: [] };
@@ -78,6 +86,7 @@ export function recordActivity(
   if (!data.dates.includes(today)) {
     data.dates = [...data.dates, today].slice(-MAX_DAYS);
   }
+  data.lastKindDay = { ...data.lastKindDay, [kind]: today };
   if (kind === "practice") data.practiceSessions += 1;
   if (kind === "reading") data.readingSessions += 1;
   if (kind === "speech") {

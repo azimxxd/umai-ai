@@ -43,6 +43,7 @@ export interface ReadingModeProps {
   audioUrl?: string; // result.audio_url — if present, use directly
   timings?: WordTiming[]; // result.timings — inline, preferred
   adaptationId: string; // result.id — used to fetch fresh TTS if no audioUrl
+  startInSpeak?: boolean;
 }
 
 const FONT_SCALE: Record<1 | 2 | 3, string> = {
@@ -73,6 +74,8 @@ interface SpeechResult {
   previousWcpm?: number | null;
   saveStatus: "saving" | "saved" | "error";
   saveMessage?: string;
+  /** True when the child self-reported reading (no speech recognition). */
+  selfReported?: boolean;
 }
 
 function byTrialThenCreated(a: ReadingSession, b: ReadingSession): number {
@@ -121,6 +124,7 @@ export default function ReadingMode({
   audioUrl,
   timings,
   adaptationId,
+  startInSpeak = false,
 }: ReadingModeProps) {
   const [mounted, setMounted] = useState(false);
   const [settings, setSettings] = useState<ReadingSettings>(DEFAULT_READING);
@@ -140,6 +144,8 @@ export default function ReadingMode({
   const [readWordFlags, setReadWordFlags] = useState<boolean[]>([]);
   const [speechMessage, setSpeechMessage] = useState("");
   const [speechResult, setSpeechResult] = useState<SpeechResult | null>(null);
+  // True while running the no-mic "read aloud + self-report" speak flow.
+  const [speechSelfMode, setSpeechSelfMode] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -151,6 +157,7 @@ export default function ReadingMode({
   const resolveTokenRef = useRef(0);
   const speechTokenRef = useRef(0);
   const speechSaveTokenRef = useRef(0);
+  const autoSpeakKeyRef = useRef("");
   const speechStartedAtRef = useRef(0);
   const speechTrialRef = useRef(1);
   const speechFinishedRef = useRef(false);
@@ -227,6 +234,7 @@ export default function ReadingMode({
   useEffect(() => {
     if (!open) {
       speechSaveTokenRef.current += 1;
+      autoSpeakKeyRef.current = "";
       stopRecognition();
       const audio = audioRef.current;
       if (audio) audio.muted = false;
@@ -234,6 +242,7 @@ export default function ReadingMode({
       setSpeechPhase("idle");
       setSpeechMessage("");
       setSpeechResult(null);
+      setSpeechSelfMode(false);
       setReadWordFlags([]);
       readWordFlagsRef.current = [];
       speechStartedAtRef.current = 0;
@@ -530,7 +539,7 @@ export default function ReadingMode({
   );
 
   const finishSpeechSession = useCallback(
-    (matchedCount: number, stopCurrentRecognition: boolean) => {
+    (matchedCount: number, stopCurrentRecognition: boolean, selfReported = false) => {
       if (speechFinishedRef.current) return;
       const targets = speechTargetsRef.current.targetWords;
       const total = targets.length;
@@ -563,13 +572,24 @@ export default function ReadingMode({
         trialNumber,
         previousWcpm: null,
         saveStatus: "saving",
+        selfReported,
       };
+      if (selfReported) {
+        try {
+          window.localStorage.setItem(
+            `umai:selfReported:${adaptationId}:${trialNumber}`,
+            "1",
+          );
+        } catch {
+          // Private-mode / storage-disabled is non-fatal — flag stays in state.
+        }
+      }
       setSpeechPhase("finished");
       setSpeechResult(result);
       recordActivity("speech", { stars });
       void persistSpeechResult(result, saveToken);
     },
-    [persistSpeechResult, stopRecognition],
+    [adaptationId, persistSpeechResult, stopRecognition],
   );
 
   const endSpeechSessionGracefully = useCallback(
@@ -616,6 +636,7 @@ export default function ReadingMode({
     setReadWordFlags(emptyFlags);
     setSpeechResult(null);
     setSpeechMessage("");
+    setSpeechSelfMode(false);
     setOverlayMode("speak");
     setSpeechPhase("listening");
 
@@ -681,6 +702,55 @@ export default function ReadingMode({
     setSpeechMessage("Можно начать ещё раз, когда будешь готов.");
   }, [finishSpeechSession, stopRecognition]);
 
+  // No-mic fallback: child reads aloud, the timer measures duration, then
+  // taps "Я прочитал!" to self-report. WCPM is still computed from duration
+  // with every target word counted as read.
+  const startSelfReportSession = useCallback(() => {
+    speechTargetsRef.current = speechTargets;
+    const targets = speechTargets.targetWords;
+    if (targets.length === 0) return;
+
+    speechSaveTokenRef.current += 1;
+    stopRecognition();
+
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.muted = true;
+    }
+    setIsPlaying(false);
+    resetAudioHighlight();
+
+    const emptyFlags = Array.from({ length: targets.length }, () => false);
+    readWordFlagsRef.current = emptyFlags;
+    speechFinishedRef.current = false;
+    speechStartedAtRef.current = performance.now();
+    // Bump the token so any stray recognition callback is ignored.
+    speechTokenRef.current += 1;
+    setReadWordFlags(emptyFlags);
+    setSpeechResult(null);
+    setSpeechMessage("Читай вслух, а когда закончишь — нажми «Я прочитал!».");
+    setSpeechSelfMode(true);
+    setOverlayMode("speak");
+    setSpeechPhase("listening");
+  }, [resetAudioHighlight, speechTargets, stopRecognition]);
+
+  const handleSelfReportDone = useCallback(() => {
+    const targets = speechTargetsRef.current.targetWords;
+    const total = targets.length;
+    if (total === 0) return;
+    const allRead = targets.map(() => true);
+    readWordFlagsRef.current = allRead;
+    setReadWordFlags(allRead);
+    finishSpeechSession(total, false, true);
+  }, [finishSpeechSession]);
+
+  // Route the "Теперь ты!" / "Ещё раз" buttons to the right flow.
+  const beginSpeech = useCallback(() => {
+    if (speechSupported()) startSpeechSession();
+    else startSelfReportSession();
+  }, [startSelfReportSession, startSpeechSession]);
+
   const returnToListenMode = useCallback(() => {
     speechSaveTokenRef.current += 1;
     stopRecognition();
@@ -693,12 +763,14 @@ export default function ReadingMode({
     setReadWordFlags([]);
     setSpeechResult(null);
     setSpeechMessage("");
+    setSpeechSelfMode(false);
     setSpeechPhase("idle");
     setOverlayMode("listen");
   }, [resetAudioHighlight, stopRecognition]);
 
   useEffect(() => {
     if (overlayMode !== "speak" || speechPhase !== "listening") return;
+    if (speechSelfMode) return;
     if (totalSpeechWords > 0 && readCount >= totalSpeechWords) {
       finishSpeechSession(readCount, true);
     }
@@ -706,9 +778,19 @@ export default function ReadingMode({
     finishSpeechSession,
     overlayMode,
     readCount,
+    speechSelfMode,
     speechPhase,
     totalSpeechWords,
   ]);
+
+  useEffect(() => {
+    if (!open || !startInSpeak) return;
+    const key = `${adaptationId}:${text}`;
+    if (autoSpeakKeyRef.current === key) return;
+    autoSpeakKeyRef.current = key;
+    const timer = window.setTimeout(() => beginSpeech(), 0);
+    return () => window.clearTimeout(timer);
+  }, [adaptationId, beginSpeech, open, startInSpeak, text]);
 
   const handlePlayPause = useCallback(() => {
     const audio = audioRef.current;
@@ -740,7 +822,8 @@ export default function ReadingMode({
 
   const hasAudio = audioState === "ready" && !!resolvedAudioUrl;
   const fontSize = FONT_SCALE[settings.fontSize];
-  const canSpeak = speechSupported() && totalSpeechWords > 0;
+  const hasSpeechTargets = totalSpeechWords > 0;
+  const micSupported = speechSupported();
 
   const overlay = (
     <div
@@ -1047,6 +1130,11 @@ export default function ReadingMode({
                     </span>
                   </div>
                 </div>
+                {speechResult.selfReported && (
+                  <p className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-center text-xs font-bold text-sky-700">
+                    📖 Записано с твоих слов (без микрофона).
+                  </p>
+                )}
                 <p className="mt-3 rounded-xl bg-sunny-100 px-3 py-2 text-center text-sm font-extrabold text-ink">
                   {speechResult.saveStatus === "saving"
                     ? "Сравниваем с прошлой попыткой..."
@@ -1080,7 +1168,7 @@ export default function ReadingMode({
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <button
                     type="button"
-                    onClick={startSpeechSession}
+                    onClick={beginSpeech}
                     className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-4 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -1096,18 +1184,28 @@ export default function ReadingMode({
                 </div>
               </div>
             ) : speechPhase === "listening" ? (
-              <button
-                type="button"
-                onClick={handleStopSpeech}
-                className="h-12 rounded-xl bg-white px-6 text-sm font-extrabold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-              >
-                Стоп
-              </button>
+              speechSelfMode ? (
+                <button
+                  type="button"
+                  onClick={handleSelfReportDone}
+                  className="h-12 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-6 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  Я прочитал! ✅
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleStopSpeech}
+                  className="h-12 rounded-xl bg-white px-6 text-sm font-extrabold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  Стоп
+                </button>
+              )
             ) : (
               <div className="flex w-full flex-col gap-2 sm:flex-row">
                 <button
                   type="button"
-                  onClick={startSpeechSession}
+                  onClick={beginSpeech}
                   className="h-12 flex-1 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-4 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   Ещё раз
@@ -1166,15 +1264,22 @@ export default function ReadingMode({
                 Читай в своём темпе — настройки шрифта работают и без звука.
               </p>
             )}
-            {canSpeak && (
-              <div className="mx-auto mt-3 flex max-w-3xl justify-center">
+            {hasSpeechTargets && (
+              <div className="mx-auto mt-3 flex max-w-3xl flex-col items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={startSpeechSession}
+                  onClick={beginSpeech}
                   className="h-12 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-5 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
-                  Теперь ты! 🎤
+                  {micSupported ? "Теперь ты! 🎤" : "Теперь ты! 📖"}
                 </button>
+                {!micSupported && (
+                  <p className="max-w-md text-center text-utility font-semibold text-ink/60">
+                    Проверка голосом работает в Chrome или Edge. Здесь можно
+                    прочитать вслух и отметить, что получилось — скорость чтения
+                    всё равно посчитаем.
+                  </p>
+                )}
               </div>
             )}
             {usingSentenceFallback && hasAudio && (

@@ -21,11 +21,16 @@ import {
   type HistoryEntry,
   type Stats,
 } from "@/lib/profile";
+import { getActivity, type ActivityData } from "@/lib/activity";
+import { getNextActivitySuggestion } from "@/lib/suggest";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
+import { isNative } from "@/lib/platform";
 import DesktopShell from "@/components/desktop/DesktopShell";
 import FlipCard from "@/components/shared/FlipCard";
 import TutorialOverlay from "@/components/shared/TutorialOverlay";
+import ProgressPath from "@/components/shared/ProgressPath";
+import NextActivityCard from "@/components/shared/NextActivityCard";
 
 const langChip = (language: string) =>
   language === "kk"
@@ -44,6 +49,15 @@ export default function DesktopHome() {
     adapted: 0,
     flipped: 0,
     listened: 0,
+  });
+  const [activity, setActivity] = useState<ActivityData>({
+    dates: [],
+    practiceSessions: 0,
+    quizBestStars: 0,
+    readingSessions: 0,
+    speechSessions: 0,
+    speechBestStars: 0,
+    lastKindDay: {},
   });
   const tick = useProfileTick();
   const { t } = useLang();
@@ -72,7 +86,11 @@ export default function DesktopHome() {
   useEffect(() => {
     setHistory(getHistory());
     setStats(getStats());
+    setActivity(getActivity());
   }, [tick]);
+
+  const suggestion = getNextActivitySuggestion(history, activity);
+  const captureHref = isNative() ? "/dashboard?action=capture" : "/dashboard?action=pick";
 
   // Deterministic "flashcard of the day" across the whole history.
   const dailyCard = useMemo<Flashcard | null>(() => {
@@ -200,6 +218,14 @@ export default function DesktopHome() {
 
         {/* ================= Right column ================= */}
         <div className="flex flex-col gap-6">
+          {/* What's next (single suggested action) */}
+          <NextActivityCard kind={suggestion} captureHref={captureHref} />
+
+          {/* Growth path (single level-progress metaphor) */}
+          <section className="rounded-blob bg-white p-6 shadow-clay-soft">
+            <ProgressPath stats={stats} />
+          </section>
+
           {/* Task of the day */}
           <section
             aria-label={t("home.task.aria")}

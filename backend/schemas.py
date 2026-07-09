@@ -1,5 +1,6 @@
 """Pydantic models for API responses and LLM structured output."""
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -67,6 +68,22 @@ class TTSRequest(BaseModel):
 class TTSResponse(BaseModel):
     audio_url: str
     timings: list[WordTiming] = Field(default_factory=list)
+
+
+class WordDrillRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
+    language: Literal["ru", "kk"] = "ru"
+
+
+class WordDrillWord(BaseModel):
+    word: str
+    syllables: list[str] = Field(min_length=1)
+    phrase: str
+    audio_url: str
+
+
+class WordDrillResponse(BaseModel):
+    words: list[WordDrillWord]
 
 
 class ReadingSessionCreate(BaseModel):

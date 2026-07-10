@@ -53,6 +53,7 @@ from schemas import (
     WordTiming,
 )
 from services import llm, ocr, reading_profile, tts, word_drill
+from services.validation import format_crit_hint, validate_adaptation
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -163,6 +164,33 @@ async def adapt(
                 questions=[],
             )
         language, corrected_source = correction.language, correction.corrected_source
+
+        issues = validate_adaptation(corrected_source, pedagogy, language)
+        crit_hint = format_crit_hint(issues)
+        if crit_hint:
+            try:
+                pedagogy = await llm.adapt_pedagogy(
+                    corrected_source,
+                    language,
+                    profile_hint=profile_hint,
+                    validation_hint=crit_hint,
+                )
+            except HTTPException as exc:
+                logger.warning(
+                    "Pedagogy validation retry degraded to first draft: %s", exc.detail
+                )
+            else:
+                issues = validate_adaptation(corrected_source, pedagogy, language)
+        retried = crit_hint is not None
+        crit_count = sum(1 for issue in issues if issue.severity == "crit")
+        logger.info(
+            "adapt validation: %d issues (%d crit) retried=%s codes=%s",
+            len(issues),
+            crit_count,
+            retried,
+            [issue.code for issue in issues],
+        )
+
         easy, very_easy = pedagogy.easy, pedagogy.very_easy
         key_terms, questions = pedagogy.key_terms, pedagogy.questions
         flashcards = derive_flashcards(questions)

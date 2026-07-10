@@ -1,0 +1,253 @@
+"""Deterministic, offline quality checks for LLM-adapted text (no network/LLM
+calls).
+
+Run after adapt_pedagogy() to catch common failure modes (dropped numbers,
+dropped proper names, overly long sentences, language drift, hallucinated
+evidence/terms, broken multiple-choice options) before the result reaches the
+user. Critical ("crit") issues can trigger exactly one retry, guided by a hint
+built with format_crit_hint(); warnings ("warn") are logged only and never
+change the response.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from schemas import LLMPedagogy
+
+_NUMBER_RE = re.compile(r"\d[\d.,:%-]*")
+_WORD_RE = re.compile(r"\b[^\W\d_]+\b", re.UNICODE)
+_LETTER_RE = re.compile(r"[^\W\d_]", re.UNICODE)
+_PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
+
+_KK_ONLY_LETTERS = set("әғқңөұүһі")
+_RU_ONLY_LETTERS = set("ыэёщ")
+
+_STEM_LEN = 6
+_MAX_SENTENCE_WORDS = 14
+_MAX_NAMES_REPORTED = 5
+
+
+@dataclass
+class Issue:
+    code: str
+    severity: str  # "crit" | "warn"
+    detail: str
+
+
+def _normalize_number_token(token: str) -> str:
+    """Strip trailing punctuation (. , : -) that isn't part of the number itself."""
+    return token.rstrip(".,:-")
+
+
+def _normalize_search_text(text: str) -> str:
+    """lower + strip punctuation + collapse whitespace, for substring checks."""
+    text = text.lower()
+    text = _PUNCT_RE.sub(" ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _stem(word: str) -> str:
+    word = word.lower().strip()
+    return word[:_STEM_LEN] if len(word) > _STEM_LEN else word
+
+
+def _check_numbers_lost(corrected_source: str, easy: str, very_easy: str) -> Issue | None:
+    tokens = {_normalize_number_token(t) for t in _NUMBER_RE.findall(corrected_source)}
+    tokens.discard("")
+    missing = sorted(t for t in tokens if t not in easy and t not in very_easy)
+    if not missing:
+        return None
+    return Issue(code="numbers_lost", severity="crit", detail=", ".join(missing))
+
+
+def _find_capitalized_tokens(text: str) -> list[str]:
+    """Heuristic proper-noun finder: capitalized word not preceded (skipping
+    spaces/tabs) by '.', '!', '?' or a newline, and not at the very start of
+    the text."""
+    tokens = []
+    for m in _WORD_RE.finditer(text):
+        word = m.group()
+        if not word[0].isupper():
+            continue
+        i = m.start() - 1
+        while i >= 0 and text[i] in " \t":
+            i -= 1
+        if i < 0:
+            continue  # start of text
+        prev = text[i]
+        if prev in ".!?\n":
+            continue  # start of a sentence/paragraph
+        tokens.append(word)
+    return tokens
+
+
+def _check_names_lost(corrected_source: str, easy: str, very_easy: str) -> Issue | None:
+    names = _find_capitalized_tokens(corrected_source)
+    easy_lower = easy.lower()
+    very_easy_lower = very_easy.lower()
+    missing: list[str] = []
+    seen_stems: set[str] = set()
+    for name in names:
+        stem = _stem(name)
+        if not stem or stem in seen_stems:
+            continue
+        seen_stems.add(stem)
+        if stem not in easy_lower and stem not in very_easy_lower:
+            missing.append(name)
+            if len(missing) >= _MAX_NAMES_REPORTED:
+                break
+    if not missing:
+        return None
+    return Issue(code="names_lost", severity="warn", detail=", ".join(missing))
+
+
+def _check_sentence_length(easy: str) -> Issue | None:
+    sentences = [s.strip() for s in re.split(r"[.!?]+", easy or "") if s.strip()]
+    offenders = [s for s in sentences if len(s.split()) > _MAX_SENTENCE_WORDS]
+    if not offenders:
+        return None
+    first = offenders[0]
+    if len(first) > 120:
+        first = first[:120] + "..."
+    return Issue(
+        code="sentence_length",
+        severity="warn",
+        detail=f"{len(offenders)} sentence(s) longer than {_MAX_SENTENCE_WORDS} words, e.g.: {first}",
+    )
+
+
+def _check_language_mix(easy: str, language: str) -> Issue | None:
+    letters = _LETTER_RE.findall((easy or "").lower())
+    if not letters:
+        return None
+    total = len(letters)
+    if language == "ru":
+        foreign = sum(1 for ch in letters if ch in _KK_ONLY_LETTERS)
+        threshold = 0.01
+    elif language == "kk":
+        foreign = sum(1 for ch in letters if ch in _RU_ONLY_LETTERS)
+        threshold = 0.03
+    else:
+        return None
+    ratio = foreign / total
+    if ratio <= threshold:
+        return None
+    return Issue(
+        code="language_mix",
+        severity="warn",
+        detail=f"{ratio:.1%} of letters in 'easy' look like the wrong language for '{language}'",
+    )
+
+
+def _check_evidence_not_found(corrected_source: str, questions: list) -> Issue | None:
+    source_norm = _normalize_search_text(corrected_source)
+    bad = []
+    for q in questions:
+        evidence = getattr(q, "evidence", None)
+        if not evidence:
+            continue
+        evidence_norm = _normalize_search_text(evidence)
+        if evidence_norm and evidence_norm not in source_norm:
+            question_text = getattr(q, "question", "") or ""
+            bad.append(f'"{evidence}" (question: "{question_text}")')
+    if not bad:
+        return None
+    return Issue(code="evidence_not_found", severity="warn", detail="; ".join(bad))
+
+
+def _check_term_not_in_source(corrected_source: str, questions: list) -> Issue | None:
+    # NOTE: the current Question schema (schemas.py) has no "term" field — only
+    # KeyTerm does. Kept defensive via getattr per spec; in practice this never
+    # fires against the real schema unless a "term" attribute is added later.
+    source_lower = (corrected_source or "").lower()
+    bad = []
+    for q in questions:
+        term = getattr(q, "term", None)
+        if not term:
+            continue
+        if _stem(term) not in source_lower:
+            bad.append(term)
+    if not bad:
+        return None
+    return Issue(code="term_not_in_source", severity="warn", detail=", ".join(bad))
+
+
+def _check_options_missing_answer(questions: list) -> Issue | None:
+    bad = []
+    for q in questions:
+        options = getattr(q, "options", None)
+        answer = getattr(q, "answer", None)
+        if not options or answer is None:
+            continue
+        answer_norm = answer.strip().lower()
+        options_norm = [o.strip().lower() for o in options if isinstance(o, str)]
+        if answer_norm not in options_norm:
+            question_text = getattr(q, "question", "") or ""
+            bad.append(f'question "{question_text}" answer="{answer}" options={options}')
+    if not bad:
+        return None
+    return Issue(code="options_missing_answer", severity="crit", detail="; ".join(bad))
+
+
+def validate_adaptation(corrected_source: str, ped: LLMPedagogy, language: str) -> list[Issue]:
+    """Run all deterministic quality checks; return the Issues found (may be empty).
+
+    Pure Python, no network/LLM calls. Defensive against missing/optional
+    fields on LLMPedagogy/Question — LLM output may not populate everything.
+    """
+    corrected_source = corrected_source or ""
+    easy = getattr(ped, "easy", "") or ""
+    very_easy = getattr(ped, "very_easy", "") or ""
+    questions = getattr(ped, "questions", None) or []
+
+    checks = (
+        _check_numbers_lost(corrected_source, easy, very_easy),
+        _check_names_lost(corrected_source, easy, very_easy),
+        _check_sentence_length(easy),
+        _check_language_mix(easy, language),
+        _check_evidence_not_found(corrected_source, questions),
+        _check_term_not_in_source(corrected_source, questions),
+        _check_options_missing_answer(questions),
+    )
+    return [issue for issue in checks if issue is not None]
+
+
+def format_crit_hint(issues: list[Issue]) -> str | None:
+    """Build an English retry hint from crit-severity issues only.
+
+    Returns None if there are no crit issues.
+    """
+    crits = [i for i in issues if i.severity == "crit"]
+    if not crits:
+        return None
+
+    parts: list[str] = []
+
+    numbers_issue = next((i for i in crits if i.code == "numbers_lost"), None)
+    if numbers_issue:
+        parts.append(
+            "Your previous draft lost these numbers from the source: "
+            f"{numbers_issue.detail}. Include every number, date and name "
+            "from the source."
+        )
+
+    options_issues = [i for i in crits if i.code == "options_missing_answer"]
+    if options_issues:
+        if len(options_issues) == 1:
+            parts.append(
+                "Also: one question's options do not contain its answer - "
+                "fix the options."
+            )
+        else:
+            parts.append(
+                f"Also: {len(options_issues)} questions' options do not "
+                "contain their answer - fix the options."
+            )
+
+    handled_codes = {"numbers_lost", "options_missing_answer"}
+    for issue in crits:
+        if issue.code not in handled_codes:
+            parts.append(f"Also fix: {issue.detail}")
+
+    return " ".join(parts)

@@ -639,7 +639,10 @@ _PEDAGOGY_LANG_LABEL = {"kk": "Kazakh (kk)", "ru": "Russian (ru)"}
 
 
 async def adapt_pedagogy(
-    corrected_source: str, language: str, profile_hint: str | None = None
+    corrected_source: str,
+    language: str,
+    profile_hint: str | None = None,
+    validation_hint: str | None = None,
 ) -> LLMPedagogy:
     """Pedagogy step: reading levels + key terms + questions (HF path only).
 
@@ -649,6 +652,12 @@ async def adapt_pedagogy(
     profile_hint: optional short English hint (see services.reading_profile)
     describing the child's reading-fluency history, appended to the user
     content when present.
+
+    validation_hint: optional short English hint (see services.validation)
+    describing critical issues found in a previous draft by the deterministic
+    quality checks, appended to the user content when present — used for a
+    single focused retry. Independent of profile_hint: both may be set at
+    once and are appended as separate blocks.
     """
     settings = get_settings()
 
@@ -660,6 +669,8 @@ async def adapt_pedagogy(
     user_content = _wrap_page(corrected_source) + f"\n\nSource language: {lang_label}."
     if profile_hint:
         user_content += f"\n\n{profile_hint}"
+    if validation_hint:
+        user_content += f"\n\n{validation_hint}"
 
     return await _run_hf(
         system_prompt=PEDAGOGY_SYSTEM_PROMPT,

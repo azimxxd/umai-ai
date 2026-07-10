@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { adaptImage, type AdaptationResponse } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 import {
   getHistory,
   recordAdaptation,
@@ -53,7 +54,8 @@ export function useAdaptation() {
     setStatus("loading");
     setError("");
     try {
-      const data = await adaptImage(file);
+      const token = getToken();
+      const data = token ? await adaptImage(file, token) : await adaptImage(file);
       setResult(data);
       setStatus("success");
       recordAdaptation(data);

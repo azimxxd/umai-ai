@@ -78,15 +78,34 @@ export class ApiError extends Error {
   }
 }
 
-export async function adaptImage(file: File): Promise<AdaptationResponse> {
+/** Aggregated reading-fluency profile shown in the parent cabinet card.
+ * All fields beyond `sessions_count` are null until enough sessions exist. */
+export interface ReadingProfile {
+  sessions_count: number;
+  avg_wcpm: number | null;
+  wcpm_trend: "up" | "down" | "flat" | null;
+  accuracy: number | null;
+  top_missed_words: string[];
+  problem_letters: string[];
+  level: "beginner" | "growing" | "confident" | null;
+}
+
+export async function adaptImage(
+  file: File,
+  token?: string,
+): Promise<AdaptationResponse> {
   const formData = new FormData();
   formData.append("file", file);
+
+  const headers = new Headers();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
 
   let response: Response;
   try {
     response = await fetch(`${API_URL}/api/adapt`, {
       method: "POST",
       body: formData,
+      headers,
     });
   } catch {
     throw new ApiError(
@@ -107,4 +126,35 @@ export async function adaptImage(file: File): Promise<AdaptationResponse> {
   }
 
   return (await response.json()) as AdaptationResponse;
+}
+
+/** GET /api/reading-profile — Bearer-authed. Caller supplies the token
+ * (child or parent) so this stays usable from either session's storage
+ * module without api.ts depending on lib/auth or lib/parentAuth. */
+export async function getReadingProfile(token: string): Promise<ReadingProfile> {
+  const headers = new Headers();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api/reading-profile`, { headers });
+  } catch {
+    throw new ApiError(
+      "Сервер недоступен. Проверьте, что backend запущен на " + API_URL,
+      0,
+    );
+  }
+
+  if (!response.ok) {
+    let detail = `Ошибка сервера (${response.status})`;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body.detail) detail = body.detail;
+    } catch {
+      // non-JSON error body — keep the generic message
+    }
+    throw new ApiError(detail, response.status);
+  }
+
+  return (await response.json()) as ReadingProfile;
 }

@@ -503,6 +503,17 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "tutorial.s2.body": "Слова подсвечиваются — читай вместе с голосом.",
     "tutorial.s3.title": "Играй и собирай звёзды",
     "tutorial.s3.body": "Карточки, викторина и весёлые игры со звуками.",
+
+    // Parent cabinet — reading profile card
+    "parent.profile.title": "Профиль чтения",
+    "parent.profile.level.beginner": "Начинает",
+    "parent.profile.level.growing": "Растёт",
+    "parent.profile.level.confident": "Уверенно",
+    "parent.profile.wcpm": "слов/мин",
+    "parent.profile.accuracy": "Точность",
+    "parent.profile.missedWords": "Трудные слова",
+    "parent.profile.letters": "Трудные буквы",
+    "parent.profile.empty": "Пока мало данных — пусть ребёнок почитает вслух",
   },
   kk: {
     // Language switcher
@@ -959,6 +970,17 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "tutorial.s2.body": "Сөздер жанып тұрады — дауыспен бірге оқы.",
     "tutorial.s3.title": "Ойна да, жұлдыз жина",
     "tutorial.s3.body": "Карточкалар, викторина және дыбысты қызық ойындар.",
+
+    // Parent cabinet — reading profile card
+    "parent.profile.title": "Оқу профилі",
+    "parent.profile.level.beginner": "Бастауыш",
+    "parent.profile.level.growing": "Дамып келеді",
+    "parent.profile.level.confident": "Сенімді",
+    "parent.profile.wcpm": "сөз/мин",
+    "parent.profile.accuracy": "Дәлдік",
+    "parent.profile.missedWords": "Қиын сөздер",
+    "parent.profile.letters": "Қиын әріптер",
+    "parent.profile.empty": "Әзірге деректер аз — балаңыз дауыстап оқысын",
   },
 };
 

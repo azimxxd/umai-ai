@@ -170,6 +170,20 @@ class ReadingSessionOut(BaseModel):
     created_at: datetime
 
 
+class ReadingProfile(BaseModel):
+    """Summary of a child's reading-fluency history, derived from their
+    ReadingSession rows. Used both as an API response and to build a short
+    LLM prompt hint / word-drill scoring boost."""
+
+    sessions_count: int
+    avg_wcpm: float | None
+    wcpm_trend: Literal["up", "down", "flat"] | None
+    accuracy: float | None  # percentage (0-100), rounded to 1 decimal
+    top_missed_words: list[str]
+    problem_letters: list[str]
+    level: Literal["beginner", "growing", "confident"] | None
+
+
 class TwistersRequest(BaseModel):
     """POST /api/speech/twisters — generate tongue twisters for a target sound."""
 

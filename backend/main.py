@@ -41,6 +41,7 @@ from schemas import (
     LevelLadder,
     LLMPedagogy,
     Question,
+    ReadingProfile,
     ReadingSessionCreate,
     ReadingSessionOut,
     TTSRequest,
@@ -51,7 +52,7 @@ from schemas import (
     WordDrillResponse,
     WordTiming,
 )
-from services import llm, ocr, tts, word_drill
+from services import llm, ocr, reading_profile, tts, word_drill
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -109,7 +110,12 @@ def derive_flashcards(questions: list[Question], limit: int = 4) -> list[Flashca
     response_model=AdaptationResponse,
     responses={422: {"model": ErrorResponse}, 500: {"model": ErrorResponse}, 502: {"model": ErrorResponse}},
 )
-async def adapt(request: Request, file: UploadFile = File(...)) -> AdaptationResponse:
+async def adapt(
+    request: Request,
+    file: UploadFile = File(...),
+    user: User | None = Depends(auth.get_optional_user),
+    db: Session = Depends(get_db),
+) -> AdaptationResponse:
     # Abuse guard: the free LLM tier sits behind this endpoint; quota is per-IP.
     auth.ensure_adapt_not_limited(request)
     auth.note_adapt_attempt(request)
@@ -134,8 +140,20 @@ async def adapt(request: Request, file: UploadFile = File(...)) -> AdaptationRes
     if settings.llm_provider == "hf":
         raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
         correction = await llm.correct_ocr(raw_text, suspicious_words)
+        profile_hint = None
+        if user is not None:
+            profile_hint = reading_profile.compact_profile_hint(
+                reading_profile.build_profile(user.id, db)
+            )
+        logger.info(
+            "adapt: profile_hint present=%s for user=%s",
+            profile_hint is not None,
+            user.id if user else None,
+        )
         try:
-            pedagogy = await llm.adapt_pedagogy(correction.corrected_source, correction.language)
+            pedagogy = await llm.adapt_pedagogy(
+                correction.corrected_source, correction.language, profile_hint=profile_hint
+            )
         except HTTPException as exc:
             logger.warning("Pedagogy adaptation degraded to corrected source: %s", exc.detail)
             pedagogy = LLMPedagogy(
@@ -212,13 +230,16 @@ async def tts_endpoint(
 async def word_drill_endpoint(
     payload: WordDrillRequest,
     user: User = Depends(auth.get_current_user),
+    db: Session = Depends(get_db),
 ) -> WordDrillResponse:
     auth.ensure_tts_not_limited(user.id)
     auth.note_tts_attempt(user.id)
+    profile = reading_profile.build_profile(user.id, db)
     return await word_drill.build_word_drill(
         payload.text,
         payload.language,
         payload.key_terms,
+        missed_words=profile.top_missed_words,
     )
 
 
@@ -308,6 +329,17 @@ def get_reading_sessions(
         .all()
     )
     return [_reading_session_out(row) for row in rows]
+
+
+@app.get(
+    "/api/reading-profile",
+    response_model=ReadingProfile,
+    responses={401: {"model": ErrorResponse}},
+)
+def get_reading_profile(
+    user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)
+) -> ReadingProfile:
+    return reading_profile.build_profile(user.id, db)
 
 
 # ---------------------------------------------------------------------------

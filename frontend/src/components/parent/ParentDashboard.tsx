@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   Clock,
   Lightbulb,
@@ -13,7 +14,8 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
-import { ApiError } from "@/lib/api";
+import { ApiError, getReadingProfile, type ReadingProfile } from "@/lib/api";
+import { useLang } from "@/lib/i18n";
 import { localDay } from "@/lib/activity";
 import {
   changeCode,
@@ -27,6 +29,7 @@ import {
   clearParentNick,
   clearParentToken,
   getParentNick,
+  getParentToken,
 } from "@/lib/parentAuth";
 import Avatar from "@/components/shared/Avatar";
 
@@ -83,6 +86,21 @@ const TREND_UI = {
   down: { Icon: TrendingDown, label: "снижается", color: "text-coral-600" },
 } as const;
 
+const LEVEL_UI = {
+  beginner: {
+    key: "parent.profile.level.beginner",
+    className: "bg-brand-50 text-brand-600",
+  },
+  growing: {
+    key: "parent.profile.level.growing",
+    className: "bg-sky-50 text-sky-600",
+  },
+  confident: {
+    key: "parent.profile.level.confident",
+    className: "bg-mint-50 text-mint-600",
+  },
+} as const;
+
 /** Small metric tile used inside the screening grid. */
 function MetricCard({
   title,
@@ -101,6 +119,154 @@ function MetricCard({
       </div>
       {children}
     </div>
+  );
+}
+
+/** Reading-fluency profile card (WCPM, accuracy, missed words/letters).
+ * Loads independently of the overview via the parent token. */
+function ReadingProfileSection() {
+  const { t } = useLang();
+  const [data, setData] = useState<ReadingProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await getReadingProfile(getParentToken() ?? "");
+        if (!cancelled) setData(res);
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof ApiError
+              ? err.message
+              : "Не удалось загрузить профиль чтения.",
+          );
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const trend = data?.wcpm_trend ? TREND_UI[data.wcpm_trend] : null;
+  const levelUi = data?.level ? LEVEL_UI[data.level] : null;
+
+  return (
+    <section className="flex flex-col gap-4 rounded-blob bg-white p-5 shadow-clay-soft">
+      <div className="flex items-center gap-2">
+        <BookOpen className="h-5 w-5 text-brand-600" aria-hidden="true" />
+        <h2 className="text-label font-extrabold text-ink/80">
+          {t("parent.profile.title")}
+        </h2>
+      </div>
+
+      {loading && (
+        <p className="text-sm font-semibold text-ink/60" aria-live="polite">
+          Загружаем профиль чтения…
+        </p>
+      )}
+
+      {!loading && error && (
+        <p className="text-sm font-semibold text-coral-600">{error}</p>
+      )}
+
+      {!loading && !error && data && data.sessions_count === 0 && (
+        <div className="flex flex-col items-center gap-2 rounded-2xl bg-brand-50/60 px-4 py-8 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 text-2xl">
+            📖
+          </div>
+          <p className="max-w-xs text-sm font-medium text-ink/60">
+            {t("parent.profile.empty")}
+          </p>
+        </div>
+      )}
+
+      {!loading && !error && data && data.sessions_count > 0 && (
+        <div className="flex flex-col gap-4">
+          {levelUi && (
+            <span
+              className={`inline-flex w-fit items-center rounded-full px-3 py-1 text-utility font-extrabold ${levelUi.className}`}
+            >
+              {t(levelUi.key)}
+            </span>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <MetricCard
+              title="Скорость чтения"
+              icon={
+                trend ? (
+                  <trend.Icon className={`h-4 w-4 ${trend.color}`} aria-hidden="true" />
+                ) : (
+                  <Minus className="h-4 w-4 text-ink/60" aria-hidden="true" />
+                )
+              }
+            >
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl font-black text-ink">
+                  {data.avg_wcpm ?? "—"}
+                </span>
+                <span className="text-utility font-semibold text-ink/60">
+                  {t("parent.profile.wcpm")}
+                </span>
+              </div>
+            </MetricCard>
+
+            <MetricCard
+              title={t("parent.profile.accuracy")}
+              icon={<CheckCircle2 className="h-4 w-4 text-mint-600" aria-hidden="true" />}
+            >
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl font-black text-ink">
+                  {data.accuracy != null ? `${Math.round(data.accuracy)}%` : "—"}
+                </span>
+              </div>
+            </MetricCard>
+          </div>
+
+          {data.top_missed_words.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-utility font-extrabold uppercase tracking-wide text-ink/60">
+                {t("parent.profile.missedWords")}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {data.top_missed_words.slice(0, 8).map((w) => (
+                  <span
+                    key={w}
+                    className="inline-flex items-center rounded-full bg-coral-50 px-2.5 py-1 text-utility font-bold text-coral-600"
+                  >
+                    {w}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {data.problem_letters.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-utility font-extrabold uppercase tracking-wide text-ink/60">
+                {t("parent.profile.letters")}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {data.problem_letters.map((l) => (
+                  <span
+                    key={l}
+                    className="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-1 text-utility font-bold text-sky-600"
+                  >
+                    {l}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -531,6 +697,9 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
             </div>
           </div>
         </section>
+
+        {/* Профиль чтения */}
+        <ReadingProfileSection />
 
         {/* Скрининг и рекомендации */}
         <ScreeningSection />

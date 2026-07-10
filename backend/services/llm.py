@@ -638,11 +638,17 @@ async def correct_ocr(
 _PEDAGOGY_LANG_LABEL = {"kk": "Kazakh (kk)", "ru": "Russian (ru)"}
 
 
-async def adapt_pedagogy(corrected_source: str, language: str) -> LLMPedagogy:
+async def adapt_pedagogy(
+    corrected_source: str, language: str, profile_hint: str | None = None
+) -> LLMPedagogy:
     """Pedagogy step: reading levels + key terms + questions (HF path only).
 
     Raises HTTPException(502) if every model in settings.hf_model_chain fails
     (same contract as adapt_text) — callers should catch this and degrade.
+
+    profile_hint: optional short English hint (see services.reading_profile)
+    describing the child's reading-fluency history, appended to the user
+    content when present.
     """
     settings = get_settings()
 
@@ -652,6 +658,8 @@ async def adapt_pedagogy(corrected_source: str, language: str) -> LLMPedagogy:
     corrected_source = corrected_source[: settings.adapt_max_chars]
     lang_label = _PEDAGOGY_LANG_LABEL.get(language, _PEDAGOGY_LANG_LABEL["ru"])
     user_content = _wrap_page(corrected_source) + f"\n\nSource language: {lang_label}."
+    if profile_hint:
+        user_content += f"\n\n{profile_hint}"
 
     return await _run_hf(
         system_prompt=PEDAGOGY_SYSTEM_PROMPT,

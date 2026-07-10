@@ -124,6 +124,25 @@ def get_current_user(
     return user
 
 
+def get_optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """Like get_current_user but returns None instead of 401 when there's no
+    valid child token, for endpoints that work in guest mode too (e.g.
+    /api/adapt). Also returns None for parent-role tokens — child endpoints
+    only accept child identity."""
+    if credentials is None or not credentials.credentials:
+        return None
+    try:
+        user, payload = _decode_token(credentials, db)
+    except HTTPException:
+        return None
+    if payload.get("role") == "parent":
+        return None
+    return user
+
+
 def get_parent(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
     db: Session = Depends(get_db),

@@ -46,13 +46,40 @@ def _consonant_clusters(word: str, language: str) -> int:
     )
 
 
+def _missed_word_features(
+    missed_words: list[str] | None,
+) -> tuple[frozenset[str], frozenset[str]]:
+    """Normalize missed_words into a lookup set and a set of 4-grams (substrings
+    of length 4) derived from them, used to boost difficulty scoring below."""
+    missed_norms = frozenset(_normalize_word(word) for word in (missed_words or []))
+    missed_4grams: set[str] = set()
+    for normalized in missed_norms:
+        if len(normalized) >= 4:
+            for i in range(len(normalized) - 3):
+                missed_4grams.add(normalized[i : i + 4])
+    return missed_norms, frozenset(missed_4grams)
+
+
 def _difficulty_score(
     word: str,
     language: str,
     key_term_norms: set[str],
+    missed_norms: frozenset[str] = frozenset(),
+    missed_4grams: frozenset[str] = frozenset(),
 ) -> float:
-    """Score decoding difficulty and educational relevance for one word."""
+    """Score decoding difficulty and educational relevance for one word.
+
+    missed_norms/missed_4grams (from services.reading_profile.top_missed_words
+    via _missed_word_features) add a bonus for words the child has previously
+    missed, or words that merely share a 4-gram with one — empty frozensets
+    (the default) leave the score unchanged from before this feature existed.
+    """
     normalized = _normalize_word(word)
+    is_missed = normalized in missed_norms
+    shares_4gram = False
+    if not is_missed and missed_4grams and len(normalized) >= 4:
+        word_4grams = {normalized[i : i + 4] for i in range(len(normalized) - 3)}
+        shares_4gram = bool(word_4grams & missed_4grams)
     return round(
         4 * _syllable_count(word, language)
         + 0.7 * min(len(normalized), 12)
@@ -60,7 +87,9 @@ def _difficulty_score(
         + 3 * sum(ch in _SIGNS for ch in word.casefold())
         + 2 * sum(ch in _KK_LETTERS for ch in word.casefold())
         + 12 * (normalized in key_term_norms)
-        - 8 * (normalized in _STOP_WORDS),
+        - 8 * (normalized in _STOP_WORDS)
+        + 10 * is_missed
+        + 4 * shares_4gram,
         1,
     )
 
@@ -70,11 +99,13 @@ def pick_hard_words(
     language: str,
     key_terms: list[KeyTerm] | None = None,
     limit: int = 5,
+    missed_words: list[str] | None = None,
 ) -> list[str]:
     """Top unique Cyrillic words with at least two syllables by difficulty."""
     key_term_norms = {
         _normalize_word(key_term.term) for key_term in key_terms or []
     }
+    missed_norms, missed_4grams = _missed_word_features(missed_words)
     seen: dict[str, str] = {}
     for match in _WORD_RE.finditer(text):
         word = match.group(0)
@@ -87,7 +118,9 @@ def pick_hard_words(
 
     words = list(seen.values())
     words.sort(
-        key=lambda word: _difficulty_score(word, language, key_term_norms),
+        key=lambda word: _difficulty_score(
+            word, language, key_term_norms, missed_norms, missed_4grams
+        ),
         reverse=True,
     )
     return words[:limit]
@@ -161,10 +194,12 @@ def build_drill_items(
     key_terms: list[KeyTerm] | None = None,
     limit: int = 5,
     source_text: str | None = None,
+    missed_words: list[str] | None = None,
 ) -> list[WordDrillWord]:
     key_terms = key_terms or []
     key_term_by_norm = {_normalize_word(term.term): term for term in key_terms}
     key_term_norms = set(key_term_by_norm)
+    missed_norms, missed_4grams = _missed_word_features(missed_words)
 
     def enrich(word: str) -> dict[str, object]:
         term = key_term_by_norm.get(_normalize_word(word))
@@ -173,7 +208,9 @@ def build_drill_items(
             return {
                 "meaning_options": None,
                 "correct_meaning": None,
-                "difficulty_score": _difficulty_score(word, language, key_term_norms),
+                "difficulty_score": _difficulty_score(
+                    word, language, key_term_norms, missed_norms, missed_4grams
+                ),
             }
         distractors: list[str] = []
         seen_meanings = {correct_meaning}
@@ -193,7 +230,9 @@ def build_drill_items(
         return {
             "meaning_options": options if len(options) >= 2 else None,
             "correct_meaning": correct_meaning if len(options) >= 2 else None,
-            "difficulty_score": _difficulty_score(word, language, key_term_norms),
+            "difficulty_score": _difficulty_score(
+                word, language, key_term_norms, missed_norms, missed_4grams
+            ),
         }
 
     def phrase_for(raw: object, word: str) -> str:
@@ -266,8 +305,9 @@ async def build_word_drill(
     text: str,
     language: str,
     key_terms: list[KeyTerm] | None = None,
+    missed_words: list[str] | None = None,
 ) -> WordDrillResponse:
-    candidates = pick_hard_words(text, language, key_terms)
+    candidates = pick_hard_words(text, language, key_terms, missed_words=missed_words)
     if not candidates:
         return WordDrillResponse(words=[])
 
@@ -278,6 +318,7 @@ async def build_word_drill(
         language,
         key_terms,
         source_text=text,
+        missed_words=missed_words,
     )
     with_audio = await asyncio.gather(*(_with_audio(item, language) for item in items))
     return WordDrillResponse(words=list(with_audio))

@@ -414,6 +414,14 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "result.drill.readPage": "Теперь прочитай страницу сам",
     "result.drill.restart": "Заново",
     "result.drill.audioUnavailable": "Озвучка недоступна. Можно читать самому.",
+    "result.drill.stepListen": "Послушай слово целиком",
+    "result.drill.stepSyllables": "Посмотри на слоги",
+    "result.drill.stepBuild": "Собери слово",
+    "result.drill.stepPhrase": "Прочитай слово в предложении",
+    "result.drill.stepMeaning": "Что означает это слово?",
+    "result.drill.celebration": "Отлично! Слово собрано!",
+    "result.drill.wordProgress": "{current} из {total}",
+    "result.drill.continue": "Дальше",
 
     // Result v2 — source text toggle, comprehension questions, term extras
     "result.source.title": "Исходный текст (после распознавания)",
@@ -862,6 +870,14 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "result.drill.readPage": "Енді бетті өзің оқы",
     "result.drill.restart": "Қайта бастау",
     "result.drill.audioUnavailable": "Дауыстау қолжетімсіз. Өзің оқи аласың.",
+    "result.drill.stepListen": "Сөзді толық тыңда",
+    "result.drill.stepSyllables": "Буындарға қара",
+    "result.drill.stepBuild": "Сөзді құрастыр",
+    "result.drill.stepPhrase": "Сөзді сөйлем ішінде оқы",
+    "result.drill.stepMeaning": "Бұл сөз нені білдіреді?",
+    "result.drill.celebration": "Жарайсың! Сөз құрастырылды!",
+    "result.drill.wordProgress": "{current}/{total}",
+    "result.drill.continue": "Әрі қарай",
 
     // Result v2 — source text toggle, comprehension questions, term extras
     "result.source.title": "Бастапқы мәтін (танудан кейін)",

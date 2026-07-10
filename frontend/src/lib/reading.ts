@@ -5,7 +5,13 @@
  * Deliberately independent of profile.ts (which must stay untouched/sync,
  * 9 importers) — settings live under their own localStorage key.
  */
-import { API_URL, ApiError, type WordTiming, timingsUrlFromAudio } from "./api";
+import {
+  API_URL,
+  ApiError,
+  type KeyTerm,
+  type WordTiming,
+  timingsUrlFromAudio,
+} from "./api";
 import { getToken } from "./auth";
 
 export type { WordTiming };
@@ -234,6 +240,9 @@ export interface WordDrillWord {
   syllables: string[];
   phrase: string;
   audio_url: string;
+  meaning_options?: string[] | null;
+  correct_meaning?: string | null;
+  difficulty_score?: number | null;
 }
 
 export interface WordDrillResult {
@@ -307,6 +316,7 @@ export async function postTTS(
 export async function postWordDrill(
   text: string,
   language: string,
+  keyTerms?: KeyTerm[],
 ): Promise<WordDrillResult> {
   const token = getToken();
   if (!token) {
@@ -321,7 +331,7 @@ export async function postWordDrill(
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ text, language }),
+      body: JSON.stringify({ text, language, key_terms: keyTerms }),
     });
   } catch {
     throw new ApiError("Сервер недоступен.", 0);

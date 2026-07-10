@@ -1,16 +1,25 @@
 """Personal syllable drills built from an adapted textbook passage."""
 import asyncio
+import logging
 import re
 from uuid import uuid4
 
-from schemas import WordDrillResponse, WordDrillWord
+from schemas import KeyTerm, WordDrillResponse, WordDrillWord
 from services import llm, tts
 
+logger = logging.getLogger(__name__)
+
 _WORD_RE = re.compile(r"[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]+")
+_SENTENCE_RE = re.compile(r"[^.!?…]+(?:[.!?…]+|$)")
 
 _RU_VOWELS = set("аеёиоуыэюя")
 _KK_VOWELS = set("аәеёиіоөұүуыэюя")
 _SIGNS = set("ьъЬЪ")
+_KK_LETTERS = set("әғқңөұүһі")
+_STOP_WORDS = {
+    "был", "была", "были", "быть", "для", "его", "как", "она", "они", "это",
+    "бар", "бұл", "және", "мен", "сол", "үшін",
+}
 
 
 def _vowels_for(language: str) -> set[str]:
@@ -26,21 +35,59 @@ def _syllable_count(word: str, language: str) -> int:
     return sum(1 for ch in word.casefold() if ch in vowels)
 
 
-def pick_hard_words(text: str, language: str, limit: int = 12) -> list[str]:
-    """Longest unique Cyrillic words with 3+ vowel-count syllables."""
+def _consonant_clusters(word: str, language: str) -> int:
+    """Count adjacent consonant pairs in a normalized word."""
+    vowels = _vowels_for(language)
+    letters = [ch for ch in word.casefold() if ch.isalpha()]
+    return sum(
+        1
+        for left, right in zip(letters, letters[1:])
+        if left not in vowels | _SIGNS and right not in vowels | _SIGNS
+    )
+
+
+def _difficulty_score(
+    word: str,
+    language: str,
+    key_term_norms: set[str],
+) -> float:
+    """Score decoding difficulty and educational relevance for one word."""
+    normalized = _normalize_word(word)
+    return round(
+        4 * _syllable_count(word, language)
+        + 0.7 * min(len(normalized), 12)
+        + 2 * _consonant_clusters(word, language)
+        + 3 * sum(ch in _SIGNS for ch in word.casefold())
+        + 2 * sum(ch in _KK_LETTERS for ch in word.casefold())
+        + 12 * (normalized in key_term_norms)
+        - 8 * (normalized in _STOP_WORDS),
+        1,
+    )
+
+
+def pick_hard_words(
+    text: str,
+    language: str,
+    key_terms: list[KeyTerm] | None = None,
+    limit: int = 5,
+) -> list[str]:
+    """Top unique Cyrillic words with at least two syllables by difficulty."""
+    key_term_norms = {
+        _normalize_word(key_term.term) for key_term in key_terms or []
+    }
     seen: dict[str, str] = {}
     for match in _WORD_RE.finditer(text):
         word = match.group(0)
         normalized = _normalize_word(word)
         if not normalized or normalized in seen:
             continue
-        if _syllable_count(word, language) < 3:
+        if _syllable_count(word, language) < 2:
             continue
         seen[normalized] = word
 
     words = list(seen.values())
     words.sort(
-        key=lambda w: (len(_normalize_word(w)), _syllable_count(w, language)),
+        key=lambda word: _difficulty_score(word, language, key_term_norms),
         reverse=True,
     )
     return words[:limit]
@@ -94,12 +141,66 @@ def _phrase_from(raw: object, word: str, language: str) -> str:
     return phrase or _fallback_phrase(word, language)
 
 
+def _source_phrase(text: str, word: str, language: str) -> str:
+    """Return the source sentence containing the selected drill word."""
+    normalized_word = _normalize_word(word)
+    for match in _SENTENCE_RE.finditer(text):
+        sentence = " ".join(match.group(0).split())
+        sentence_words = {
+            _normalize_word(candidate) for candidate in _WORD_RE.findall(sentence)
+        }
+        if normalized_word in sentence_words:
+            return sentence
+    return _fallback_phrase(word, language)
+
+
 def build_drill_items(
     candidates: list[str],
     llm_items: list[dict[str, object]],
     language: str,
+    key_terms: list[KeyTerm] | None = None,
     limit: int = 5,
+    source_text: str | None = None,
 ) -> list[WordDrillWord]:
+    key_terms = key_terms or []
+    key_term_by_norm = {_normalize_word(term.term): term for term in key_terms}
+    key_term_norms = set(key_term_by_norm)
+
+    def enrich(word: str) -> dict[str, object]:
+        term = key_term_by_norm.get(_normalize_word(word))
+        correct_meaning = term.explanation.strip() if term is not None else ""
+        if not correct_meaning or len(key_terms) < 2:
+            return {
+                "meaning_options": None,
+                "correct_meaning": None,
+                "difficulty_score": _difficulty_score(word, language, key_term_norms),
+            }
+        distractors: list[str] = []
+        seen_meanings = {correct_meaning}
+        for other in key_terms:
+            explanation = other.explanation.strip()
+            if (
+                _normalize_word(other.term) == _normalize_word(word)
+                or not explanation
+                or explanation in seen_meanings
+            ):
+                continue
+            distractors.append(explanation)
+            seen_meanings.add(explanation)
+            if len(distractors) >= 2:
+                break
+        options = [correct_meaning, *distractors]
+        return {
+            "meaning_options": options if len(options) >= 2 else None,
+            "correct_meaning": correct_meaning if len(options) >= 2 else None,
+            "difficulty_score": _difficulty_score(word, language, key_term_norms),
+        }
+
+    def phrase_for(raw: object, word: str) -> str:
+        if source_text:
+            return _source_phrase(source_text, word, language)
+        return _phrase_from(raw, word, language)
+
     candidate_by_norm = {_normalize_word(word): word for word in candidates}
     used: set[str] = set()
     items: list[WordDrillWord] = []
@@ -121,13 +222,14 @@ def build_drill_items(
             WordDrillWord(
                 word=word,
                 syllables=syllables,
-                phrase=_phrase_from(raw.get("phrase"), word, language),
+                phrase=phrase_for(raw.get("phrase"), word),
                 audio_url="",
+                **enrich(word),
             )
         )
         used.add(normalized)
         if len(items) >= limit:
-            return items
+            break
 
     for word in candidates:
         normalized = _normalize_word(word)
@@ -137,28 +239,45 @@ def build_drill_items(
             WordDrillWord(
                 word=word,
                 syllables=split_word_heuristic(word, language),
-                phrase=_fallback_phrase(word, language),
+                phrase=phrase_for(None, word),
                 audio_url="",
+                **enrich(word),
             )
         )
         used.add(normalized)
         if len(items) >= limit:
             break
 
+    order = {_normalize_word(word): index for index, word in enumerate(candidates)}
+    items.sort(key=lambda item: order[_normalize_word(item.word)])
     return items
 
 
 async def _with_audio(item: WordDrillWord, language: str) -> WordDrillWord:
-    audio_url = await tts.synthesize(item.word, language, uuid4())
+    try:
+        audio_url = await tts.synthesize(item.word, language, uuid4())
+    except Exception as exc:
+        logger.warning("Word drill TTS failed; continuing without audio: %s", exc)
+        audio_url = ""
     return item.model_copy(update={"audio_url": audio_url})
 
 
-async def build_word_drill(text: str, language: str) -> WordDrillResponse:
-    candidates = pick_hard_words(text, language)
+async def build_word_drill(
+    text: str,
+    language: str,
+    key_terms: list[KeyTerm] | None = None,
+) -> WordDrillResponse:
+    candidates = pick_hard_words(text, language, key_terms)
     if not candidates:
         return WordDrillResponse(words=[])
 
     llm_items = await llm.generate_word_drill_words(candidates, language)
-    items = build_drill_items(candidates, llm_items, language)
+    items = build_drill_items(
+        candidates,
+        llm_items,
+        language,
+        key_terms,
+        source_text=text,
+    )
     with_audio = await asyncio.gather(*(_with_audio(item, language) for item in items))
     return WordDrillResponse(words=list(with_audio))

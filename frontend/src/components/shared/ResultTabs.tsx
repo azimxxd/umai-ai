@@ -303,6 +303,7 @@ export default function ResultTabs({
               adaptationId={result.id}
               text={result.simplified_text}
               language={result.language}
+              keyTerms={result.key_terms}
               onStartReading={() => openReading(true)}
             />
           </div>

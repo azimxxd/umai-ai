@@ -123,6 +123,7 @@ class TTSResponse(BaseModel):
 class WordDrillRequest(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
     language: Literal["ru", "kk"] = "ru"
+    key_terms: list[KeyTerm] | None = None
 
 
 class WordDrillWord(BaseModel):
@@ -130,6 +131,9 @@ class WordDrillWord(BaseModel):
     syllables: list[str] = Field(min_length=1)
     phrase: str
     audio_url: str
+    meaning_options: list[str] | None = None
+    correct_meaning: str | None = None
+    difficulty_score: float | None = None
 
 
 class WordDrillResponse(BaseModel):

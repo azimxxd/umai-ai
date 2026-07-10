@@ -215,7 +215,11 @@ async def word_drill_endpoint(
 ) -> WordDrillResponse:
     auth.ensure_tts_not_limited(user.id)
     auth.note_tts_attempt(user.id)
-    return await word_drill.build_word_drill(payload.text, payload.language)
+    return await word_drill.build_word_drill(
+        payload.text,
+        payload.language,
+        payload.key_terms,
+    )
 
 
 @app.post(

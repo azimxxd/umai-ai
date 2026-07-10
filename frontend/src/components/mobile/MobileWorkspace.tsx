@@ -16,7 +16,8 @@ import {
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
-import { useAdaptation } from "@/lib/useAdaptation";
+import { useAdaptation, getAdaptMode, setAdaptMode } from "@/lib/useAdaptation";
+import type { AdaptMode } from "@/lib/api";
 import { isNative, takePhoto } from "@/lib/platform";
 import { useLang } from "@/lib/i18n";
 import type { HistoryEntry } from "@/lib/profile";
@@ -25,6 +26,7 @@ import UploadZone from "@/components/shared/UploadZone";
 import ResultSkeleton from "@/components/shared/ResultSkeleton";
 import ResultTabs from "@/components/shared/ResultTabs";
 import AudioBar from "@/components/shared/AudioBar";
+import AdaptModeSwitch from "@/components/shared/AdaptModeSwitch";
 
 // useSearchParams needs a Suspense boundary under static export.
 export default function MobileWorkspace() {
@@ -155,8 +157,14 @@ function MobileWorkspaceInner() {
   const searchParams = useSearchParams();
   const action = searchParams.get("action");
   const [autoPick, setAutoPick] = useState(false);
+  const [mode, setMode] = useState<AdaptMode>(getAdaptMode);
   const handledRef = useRef(false);
   const { lang, t } = useLang();
+
+  const handleModeChange = (m: AdaptMode) => {
+    setAdaptMode(m);
+    setMode(m);
+  };
 
   const captureHref = isNative() ? "/dashboard?action=capture" : "/dashboard?action=pick";
   const currentStep = result ? 3 : file || status === "loading" ? 2 : 1;
@@ -228,6 +236,8 @@ function MobileWorkspaceInner() {
               disabled={status === "loading"}
               autoOpenPick={autoPick && !file}
             />
+
+            <AdaptModeSwitch mode={mode} onChange={handleModeChange} t={t} />
 
             <div className="flex gap-3">
               <button

@@ -392,6 +392,10 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "workspace.history.lang.ru": "РУС",
     "workspace.empty.title": "Здесь появится адаптированный материал",
     "workspace.empty.body": "Загрузи скан страницы слева и нажми «Адаптировать».",
+    "workspace.mode.understand": "Понять урок",
+    "workspace.mode.learn": "Научиться читать",
+    "workspace.mode.understandHint": "Максимально простой текст",
+    "workspace.mode.learnHint": "Настоящий текст учебника с поддержкой",
 
     // Result
     "result.textListen": "Текст + Слушать",
@@ -859,6 +863,10 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "workspace.history.lang.ru": "РУС",
     "workspace.empty.title": "Бейімделген материал осы жерде пайда болады",
     "workspace.empty.body": "Сол жақтан бет сканын жүктеп, «Бейімдеу» батырмасын бас.",
+    "workspace.mode.understand": "Сабақты түсіну",
+    "workspace.mode.learn": "Оқуды үйрену",
+    "workspace.mode.understandHint": "Ең қарапайым мәтін",
+    "workspace.mode.learnHint": "Қолдауы бар нағыз оқулық мәтіні",
 
     // Result
     "result.textListen": "Мәтін + тыңдау",

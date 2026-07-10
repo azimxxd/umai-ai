@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { adaptImage, type AdaptationResponse } from "@/lib/api";
+import { adaptImage, type AdaptationResponse, type AdaptMode } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import {
   getHistory,
@@ -11,6 +11,34 @@ import {
 import { useProfileTick } from "@/lib/useProfileSync";
 
 export type Status = "idle" | "loading" | "success" | "error";
+
+const ADAPT_MODE_KEY = "umai.adaptMode";
+const DEFAULT_ADAPT_MODE: AdaptMode = "understand";
+
+function isAdaptMode(v: unknown): v is AdaptMode {
+  return v === "understand" || v === "learn_to_read";
+}
+
+/** SSR-safe read of the persisted adaptation mode. Falls back to
+ * "understand" on the server, when unset, or on any storage error. */
+export function getAdaptMode(): AdaptMode {
+  if (typeof window === "undefined") return DEFAULT_ADAPT_MODE;
+  try {
+    const raw = window.localStorage.getItem(ADAPT_MODE_KEY);
+    return isAdaptMode(raw) ? raw : DEFAULT_ADAPT_MODE;
+  } catch {
+    return DEFAULT_ADAPT_MODE;
+  }
+}
+
+export function setAdaptMode(mode: AdaptMode): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(ADAPT_MODE_KEY, mode);
+  } catch {
+    // storage full/blocked — mode choice is best-effort, never throw
+  }
+}
 
 export function useAdaptation() {
   const [file, setFile] = useState<File | null>(null);
@@ -55,7 +83,10 @@ export function useAdaptation() {
     setError("");
     try {
       const token = getToken();
-      const data = token ? await adaptImage(file, token) : await adaptImage(file);
+      const mode = getAdaptMode();
+      const data = token
+        ? await adaptImage(file, token, mode)
+        : await adaptImage(file, undefined, mode);
       setResult(data);
       setStatus("success");
       recordAdaptation(data);

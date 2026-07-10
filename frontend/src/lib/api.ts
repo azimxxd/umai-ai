@@ -90,12 +90,18 @@ export interface ReadingProfile {
   level: "beginner" | "growing" | "confident" | null;
 }
 
+/** Adaptation mode: "understand" (default, max-simplified) vs
+ * "learn_to_read" (closer to the real textbook text, with support). */
+export type AdaptMode = "understand" | "learn_to_read";
+
 export async function adaptImage(
   file: File,
   token?: string,
+  mode?: AdaptMode,
 ): Promise<AdaptationResponse> {
   const formData = new FormData();
   formData.append("file", file);
+  if (mode && mode !== "understand") formData.append("mode", mode);
 
   const headers = new Headers();
   if (token) headers.set("Authorization", `Bearer ${token}`);

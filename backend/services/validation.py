@@ -25,6 +25,7 @@ _RU_ONLY_LETTERS = set("ыэёщ")
 
 _STEM_LEN = 6
 _MAX_SENTENCE_WORDS = 14
+_MAX_SENTENCE_WORDS_LEARN_TO_READ = 25
 _MAX_NAMES_REPORTED = 5
 
 
@@ -102,9 +103,9 @@ def _check_names_lost(corrected_source: str, easy: str, very_easy: str) -> Issue
     return Issue(code="names_lost", severity="warn", detail=", ".join(missing))
 
 
-def _check_sentence_length(easy: str) -> Issue | None:
+def _check_sentence_length(easy: str, max_words: int = _MAX_SENTENCE_WORDS) -> Issue | None:
     sentences = [s.strip() for s in re.split(r"[.!?]+", easy or "") if s.strip()]
-    offenders = [s for s in sentences if len(s.split()) > _MAX_SENTENCE_WORDS]
+    offenders = [s for s in sentences if len(s.split()) > max_words]
     if not offenders:
         return None
     first = offenders[0]
@@ -113,7 +114,7 @@ def _check_sentence_length(easy: str) -> Issue | None:
     return Issue(
         code="sentence_length",
         severity="warn",
-        detail=f"{len(offenders)} sentence(s) longer than {_MAX_SENTENCE_WORDS} words, e.g.: {first}",
+        detail=f"{len(offenders)} sentence(s) longer than {max_words} words, e.g.: {first}",
     )
 
 
@@ -190,21 +191,31 @@ def _check_options_missing_answer(questions: list) -> Issue | None:
     return Issue(code="options_missing_answer", severity="crit", detail="; ".join(bad))
 
 
-def validate_adaptation(corrected_source: str, ped: LLMPedagogy, language: str) -> list[Issue]:
+def validate_adaptation(
+    corrected_source: str, ped: LLMPedagogy, language: str, mode: str = "understand"
+) -> list[Issue]:
     """Run all deterministic quality checks; return the Issues found (may be empty).
 
     Pure Python, no network/LLM calls. Defensive against missing/optional
     fields on LLMPedagogy/Question — LLM output may not populate everything.
+
+    mode: "understand" (default) checks "easy" against the normal 14-word
+    sentence-length limit. "learn_to_read" keeps close-to-original wording in
+    "easy" by design, so that check uses a looser threshold instead.
     """
     corrected_source = corrected_source or ""
     easy = getattr(ped, "easy", "") or ""
     very_easy = getattr(ped, "very_easy", "") or ""
     questions = getattr(ped, "questions", None) or []
 
+    sentence_length_max = (
+        _MAX_SENTENCE_WORDS_LEARN_TO_READ if mode == "learn_to_read" else _MAX_SENTENCE_WORDS
+    )
+
     checks = (
         _check_numbers_lost(corrected_source, easy, very_easy),
         _check_names_lost(corrected_source, easy, very_easy),
-        _check_sentence_length(easy),
+        _check_sentence_length(easy, sentence_length_max),
         _check_language_mix(easy, language),
         _check_evidence_not_found(corrected_source, questions),
         _check_term_not_in_source(corrected_source, questions),

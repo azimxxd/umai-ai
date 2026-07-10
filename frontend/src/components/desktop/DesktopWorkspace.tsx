@@ -12,13 +12,15 @@ import {
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
-import { useAdaptation } from "@/lib/useAdaptation";
+import { useAdaptation, getAdaptMode, setAdaptMode } from "@/lib/useAdaptation";
+import type { AdaptMode } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import DesktopShell from "@/components/desktop/DesktopShell";
 import UploadZone from "@/components/shared/UploadZone";
 import ResultSkeleton from "@/components/shared/ResultSkeleton";
 import ResultTabs from "@/components/shared/ResultTabs";
 import AudioBar from "@/components/shared/AudioBar";
+import AdaptModeSwitch from "@/components/shared/AdaptModeSwitch";
 
 const langChip = (language: string) =>
   language === "kk"
@@ -95,7 +97,13 @@ export default function DesktopWorkspace() {
     restore,
   } = useAdaptation();
   const [query, setQuery] = useState("");
+  const [mode, setMode] = useState<AdaptMode>(getAdaptMode);
   const { t } = useLang();
+
+  const handleModeChange = (m: AdaptMode) => {
+    setAdaptMode(m);
+    setMode(m);
+  };
 
   const filteredHistory = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -121,6 +129,8 @@ export default function DesktopWorkspace() {
             onFile={acceptFile}
             disabled={status === "loading"}
           />
+
+          <AdaptModeSwitch mode={mode} onChange={handleModeChange} t={t} />
 
           <div className="flex gap-3">
             <button

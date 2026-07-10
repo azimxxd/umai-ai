@@ -10,7 +10,7 @@ import json
 import logging
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete, select
@@ -114,12 +114,18 @@ def derive_flashcards(questions: list[Question], limit: int = 4) -> list[Flashca
 async def adapt(
     request: Request,
     file: UploadFile = File(...),
+    mode: str = Form("understand"),
     user: User | None = Depends(auth.get_optional_user),
     db: Session = Depends(get_db),
 ) -> AdaptationResponse:
     # Abuse guard: the free LLM tier sits behind this endpoint; quota is per-IP.
     auth.ensure_adapt_not_limited(request)
     auth.note_adapt_attempt(request)
+
+    # Two adaptation modes: "understand" (default, heavy simplification) or
+    # "learn_to_read" (keep original wording, split long sentences only).
+    if mode != "learn_to_read":
+        mode = "understand"
 
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(
@@ -153,7 +159,10 @@ async def adapt(
         )
         try:
             pedagogy = await llm.adapt_pedagogy(
-                correction.corrected_source, correction.language, profile_hint=profile_hint
+                correction.corrected_source,
+                correction.language,
+                profile_hint=profile_hint,
+                mode=mode,
             )
         except HTTPException as exc:
             logger.warning("Pedagogy adaptation degraded to corrected source: %s", exc.detail)
@@ -165,7 +174,7 @@ async def adapt(
             )
         language, corrected_source = correction.language, correction.corrected_source
 
-        issues = validate_adaptation(corrected_source, pedagogy, language)
+        issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
         crit_hint = format_crit_hint(issues)
         if crit_hint:
             try:
@@ -174,17 +183,19 @@ async def adapt(
                     language,
                     profile_hint=profile_hint,
                     validation_hint=crit_hint,
+                    mode=mode,
                 )
             except HTTPException as exc:
                 logger.warning(
                     "Pedagogy validation retry degraded to first draft: %s", exc.detail
                 )
             else:
-                issues = validate_adaptation(corrected_source, pedagogy, language)
+                issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
         retried = crit_hint is not None
         crit_count = sum(1 for issue in issues if issue.severity == "crit")
         logger.info(
-            "adapt validation: %d issues (%d crit) retried=%s codes=%s",
+            "adapt validation: mode=%s %d issues (%d crit) retried=%s codes=%s",
+            mode,
             len(issues),
             crit_count,
             retried,

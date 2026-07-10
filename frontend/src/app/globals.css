@@ -425,11 +425,19 @@ body {
   font-weight: 900;
 }
 
+.rm-word-dim {
+  opacity: 0.35;
+  transition: opacity 120ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rm-word {
     transition: none;
   }
   .rm-word-active {
     transform: none;
+  }
+  .rm-word-dim {
+    transition: none;
   }
 }

@@ -6,6 +6,9 @@ export const API_URL =
 export interface KeyTerm {
   term: string;
   explanation: string;
+  context_sentence?: string;
+  example?: string;
+  base_form?: string;
 }
 
 export interface Flashcard {
@@ -20,6 +23,30 @@ export interface WordTiming {
   end_ms: number;
 }
 
+/** v2 comprehension-question kinds — see result.q.type.* in lib/i18n.ts. */
+export type QuestionType =
+  | "fact"
+  | "sequence"
+  | "cause"
+  | "vocab"
+  | "inference"
+  | "find_evidence";
+
+export interface Question {
+  type: QuestionType;
+  question: string;
+  answer: string;
+  options?: string[];
+  evidence?: string;
+  hint?: string;
+}
+
+/** Simplification tiers alongside the default `simplified_text`. */
+export interface Levels {
+  easy: string;
+  very_easy: string;
+}
+
 export interface AdaptationResponse {
   id: string;
   simplified_text: string;
@@ -28,6 +55,12 @@ export interface AdaptationResponse {
   language: "kk" | "ru" | string;
   audio_url: string;
   timings?: WordTiming[];
+  /** v2, additive: OCR text before simplification. Absent on pre-v2 history. */
+  corrected_source?: string;
+  /** v2, additive: absent on pre-v2 history entries. */
+  levels?: Levels;
+  /** v2, additive: absent on pre-v2 history entries. */
+  questions?: Question[];
 }
 
 /** `/static/audio/<id>.mp3` -> `/static/audio/<id>.json` (sidecar timings, same path). */

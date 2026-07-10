@@ -13,6 +13,15 @@ class KeyTerm(BaseModel):
     explanation: str = Field(
         description="A simple explanation of the term, understandable by a child"
     )
+    context_sentence: str | None = Field(
+        default=None, description="The sentence from the source where the term appears"
+    )
+    example: str | None = Field(
+        default=None, description="A short everyday example using the word"
+    )
+    base_form: str | None = Field(
+        default=None, description="The dictionary/base form (nominative singular / infinitive)"
+    )
 
 
 class Flashcard(BaseModel):
@@ -20,6 +29,44 @@ class Flashcard(BaseModel):
 
     question: str = Field(description="A short, simple question about the text")
     answer: str = Field(description="A short, factual answer from the text")
+
+
+QuestionType = Literal["fact", "sequence", "cause", "vocab", "inference", "find_evidence"]
+
+
+class Question(BaseModel):
+    """A single comprehension question checking a specific reading skill."""
+
+    type: QuestionType
+    question: str
+    answer: str
+    options: list[str] | None = None
+    evidence: str | None = None
+    hint: str | None = None
+
+
+class LevelLadder(BaseModel):
+    """The same content at two simplified reading levels."""
+
+    easy: str
+    very_easy: str
+
+
+class LLMCorrection(BaseModel):
+    """OCR post-correction step output (HF path only)."""
+
+    language: str  # normalized in code: "kk" if Kazakh-only letters present, else "ru"
+    corrected_source: str
+
+
+class LLMPedagogy(BaseModel):
+    """Pedagogy step output: reading levels + key terms + comprehension questions
+    (HF path only)."""
+
+    easy: str
+    very_easy: str
+    key_terms: list[KeyTerm] = Field(default_factory=list)
+    questions: list[Question] = Field(default_factory=list)
 
 
 class LLMAdaptation(BaseModel):
@@ -53,7 +100,10 @@ class AdaptationResponse(BaseModel):
 
     id: UUID
     simplified_text: str
+    corrected_source: str = ""
+    levels: LevelLadder | None = None
     key_terms: list[KeyTerm]
+    questions: list[Question] = Field(default_factory=list)
     flashcards: list[Flashcard]
     language: str
     audio_url: str

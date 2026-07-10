@@ -17,6 +17,10 @@ export interface ReadingSettings {
   lineHeight: number;
   rate: 0.75 | 1 | 1.25; // audio.playbackRate
   theme: "white" | "warm" | "dark";
+  wordSpacing: number;
+  readingWindow: boolean;
+  syllables: boolean;
+  level: "easy" | "very_easy";
 }
 
 const KEY = "umai.reading";
@@ -27,6 +31,10 @@ export const DEFAULT_READING: ReadingSettings = {
   lineHeight: 1.9,
   rate: 1,
   theme: "warm",
+  wordSpacing: 0,
+  readingWindow: false,
+  syllables: false,
+  level: "easy",
 };
 
 export function getReadingSettings(): ReadingSettings {
@@ -160,6 +168,58 @@ export function findActive<T extends { start_ms: number }>(
     }
   }
   return ans;
+}
+
+// ---------- syllable heuristic ----------
+
+const RU_VOWELS = new Set("аеёиоуыэюя");
+const KK_VOWELS = new Set("аәеёиіоөұүуыэюя");
+const SIGNS = new Set("ьъЬЪ");
+
+function vowelsFor(language: string): Set<string> {
+  return language === "kk" ? KK_VOWELS : RU_VOWELS;
+}
+
+/**
+ * Vowel-based syllable split. Direct port of
+ * backend/services/word_drill.py::split_word_heuristic — keep in sync.
+ * Pure, synchronous, no network/deps.
+ *
+ * Invariant: syllables.join("") === word. Words with 0-1 vowels (or too
+ * short to split) come back as a single-element array [word].
+ */
+export function splitSyllables(
+  word: string,
+  language: "ru" | "kk" | string,
+): string[] {
+  const vowels = vowelsFor(language);
+  const vowelPositions: number[] = [];
+  for (let i = 0; i < word.length; i++) {
+    if (vowels.has(word[i].toLowerCase())) vowelPositions.push(i);
+  }
+  if (vowelPositions.length <= 1) return [word];
+
+  const syllables: string[] = [];
+  let start = 0;
+  for (let i = 0; i < vowelPositions.length - 1; i++) {
+    const currentVowel = vowelPositions[i];
+    const nextVowel = vowelPositions[i + 1];
+    const consonantsBetween = nextVowel - currentVowel - 1;
+    let cut: number;
+    if (consonantsBetween <= 1) {
+      cut = currentVowel + 1;
+    } else {
+      cut = currentVowel + 2;
+      while (cut < nextVowel && SIGNS.has(word[cut])) {
+        cut += 1;
+      }
+    }
+    cut = Math.max(start + 1, Math.min(cut, nextVowel));
+    syllables.push(word.slice(start, cut));
+    start = cut;
+  }
+  syllables.push(word.slice(start));
+  return syllables.filter((part) => part.length > 0);
 }
 
 // ---------- TTS client ----------

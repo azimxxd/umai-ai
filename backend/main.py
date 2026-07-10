@@ -37,6 +37,10 @@ from parent import router as parent_router
 from schemas import (
     AdaptationResponse,
     ErrorResponse,
+    Flashcard,
+    LevelLadder,
+    LLMPedagogy,
+    Question,
     ReadingSessionCreate,
     ReadingSessionOut,
     TTSRequest,
@@ -84,6 +88,22 @@ async def health() -> dict:
     return {"status": "ok", "llm_provider": settings.llm_provider}
 
 
+def derive_flashcards(questions: list[Question], limit: int = 4) -> list[Flashcard]:
+    """First few comprehension questions, reshaped as question/answer flashcards.
+
+    Skips "find_evidence" questions — their answer is a source sentence, not a
+    natural flashcard answer.
+    """
+    flashcards: list[Flashcard] = []
+    for question in questions:
+        if question.type == "find_evidence":
+            continue
+        flashcards.append(Flashcard(question=question.question, answer=question.answer))
+        if len(flashcards) >= limit:
+            break
+    return flashcards
+
+
 @app.post(
     "/api/adapt",
     response_model=AdaptationResponse,
@@ -112,26 +132,51 @@ async def adapt(request: Request, file: UploadFile = File(...)) -> AdaptationRes
     result_id = uuid4()
 
     raw_text = await ocr.extract_text(image_bytes)
-    adaptation = await llm.adapt_text(raw_text)
-    audio_url, timings = await tts.synthesize_with_timings(
-        adaptation.simplified_text, adaptation.language, result_id
-    )
+
+    if settings.llm_provider == "hf":
+        correction = await llm.correct_ocr(raw_text)
+        try:
+            pedagogy = await llm.adapt_pedagogy(correction.corrected_source, correction.language)
+        except HTTPException as exc:
+            logger.warning("Pedagogy adaptation degraded to corrected source: %s", exc.detail)
+            pedagogy = LLMPedagogy(
+                easy=correction.corrected_source,
+                very_easy=correction.corrected_source,
+                key_terms=[],
+                questions=[],
+            )
+        language, corrected_source = correction.language, correction.corrected_source
+        easy, very_easy = pedagogy.easy, pedagogy.very_easy
+        key_terms, questions = pedagogy.key_terms, pedagogy.questions
+        flashcards = derive_flashcards(questions)
+    else:
+        legacy = await llm.adapt_text(raw_text)
+        language, corrected_source = legacy.language, raw_text
+        easy = very_easy = legacy.simplified_text
+        key_terms, questions, flashcards = legacy.key_terms, [], legacy.flashcards
+
+    # TTS only ever narrates the "easy" level.
+    audio_url, timings = await tts.synthesize_with_timings(easy, language, result_id)
 
     logger.info(
-        "Adapted page %s: lang=%s, %d terms, %d flashcards, audio=%s",
+        "Adapted page %s: lang=%s, %d terms, %d questions, %d flashcards, audio=%s",
         result_id,
-        adaptation.language,
-        len(adaptation.key_terms),
-        len(adaptation.flashcards),
+        language,
+        len(key_terms),
+        len(questions),
+        len(flashcards),
         bool(audio_url),
     )
 
     return AdaptationResponse(
         id=result_id,
-        simplified_text=adaptation.simplified_text,
-        key_terms=adaptation.key_terms,
-        flashcards=adaptation.flashcards,
-        language=adaptation.language,
+        simplified_text=easy,
+        corrected_source=corrected_source,
+        levels=LevelLadder(easy=easy, very_easy=very_easy),
+        key_terms=key_terms,
+        questions=questions,
+        flashcards=flashcards,
+        language=language,
         audio_url=audio_url,
         timings=timings,
     )

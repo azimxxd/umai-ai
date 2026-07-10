@@ -30,6 +30,7 @@ import {
   postReadingSession,
   postTTS,
   saveReadingSettings,
+  splitSyllables,
   type ReadingSession,
   type ReadingSettings,
   type SentenceTiming,
@@ -38,12 +39,20 @@ import {
 export interface ReadingModeProps {
   open: boolean;
   onClose: () => void;
-  text: string; // result.simplified_text — source of truth for words
+  text: string; // result.simplified_text — source of truth/fallback for words
   language: string; // "kk" | "ru"
-  audioUrl?: string; // result.audio_url — if present, use directly
-  timings?: WordTiming[]; // result.timings — inline, preferred
+  audioUrl?: string; // result.audio_url — if present, use directly (easy level only)
+  timings?: WordTiming[]; // result.timings — inline, preferred (easy level only)
   adaptationId: string; // result.id — used to fetch fresh TTS if no audioUrl
   startInSpeak?: boolean;
+  /**
+   * v2, additive: easy/very_easy simplification tiers (mirrors
+   * AdaptationResponse.levels in lib/api.ts, declared locally here so this
+   * component stays independent of the api.ts contract). The precomputed
+   * `audioUrl`/`timings` above apply ONLY to the `easy` tier — `very_easy`
+   * has no precomputed audio and is always synthesized on the fly.
+   */
+  levels?: { easy?: string; very_easy?: string };
 }
 
 const FONT_SCALE: Record<1 | 2 | 3, string> = {
@@ -103,6 +112,30 @@ function fluencyDeltaMessage(result: SpeechResult): string {
   return `Сейчас на ${Math.abs(delta)} слов/мин спокойнее. Можно разогнаться ещё раз.`;
 }
 
+function ttsFailureNotice(err: unknown): string {
+  const status = err instanceof ApiError ? err.status : 0;
+  if (status === 429) {
+    return "Слишком много запросов озвучки. Попробуй чуть позже.";
+  }
+  return "Озвучка недоступна — можно читать самому.";
+}
+
+// U+2011 NON-BREAKING HYPHEN — visually joins syllables without becoming a
+// line-wrap point (built via fromCharCode to keep the source file plain-ASCII).
+const SYLLABLE_JOINER = String.fromCharCode(0x2011);
+
+// Leading/trailing punctuation kept as-is; only the letter core is split
+// into syllables. Words with no letter run (or a mid-word non-letter split,
+// e.g. a hyphen) are returned unchanged — a safe, conservative fallback.
+const WORD_CORE_RE = /^(\P{L}*)(\p{L}+)(\P{L}*)$/u;
+
+function renderSyllableText(wordText: string, language: string): string {
+  const match = wordText.match(WORD_CORE_RE);
+  if (!match) return wordText;
+  const [, prefix, core, suffix] = match;
+  return `${prefix}${splitSyllables(core, language).join(SYLLABLE_JOINER)}${suffix}`;
+}
+
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
@@ -125,10 +158,20 @@ export default function ReadingMode({
   timings,
   adaptationId,
   startInSpeak = false,
+  levels,
 }: ReadingModeProps) {
   const [mounted, setMounted] = useState(false);
   const [settings, setSettings] = useState<ReadingSettings>(DEFAULT_READING);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [activeLevel, setActiveLevelState] = useState<"easy" | "very_easy">(
+    DEFAULT_READING.level,
+  );
+
+  // very_easy is only selectable when the backend actually sent it — older
+  // history entries (pre-v2) have no `levels` at all.
+  const hasVeryEasy = Boolean(levels?.very_easy);
+  const activeText =
+    (activeLevel === "very_easy" ? levels?.very_easy : levels?.easy) ?? text;
 
   const [resolvedAudioUrl, setResolvedAudioUrl] = useState<string>("");
   const [resolvedTimings, setResolvedTimings] = useState<WordTiming[]>([]);
@@ -200,10 +243,14 @@ export default function ReadingMode({
   // Portal target must wait for client mount (SSR-safe, static export).
   useEffect(() => setMounted(true), []);
 
-  // Load persisted settings once on open.
+  // Load persisted settings once on open; clamp the level to "easy" when
+  // this text has no very_easy tier (older history entries, pre-v2).
   useEffect(() => {
-    if (open) setSettings(getReadingSettings());
-  }, [open]);
+    if (!open) return;
+    const loaded = getReadingSettings();
+    setSettings(loaded);
+    setActiveLevelState(hasVeryEasy ? loaded.level : "easy");
+  }, [open, hasVeryEasy]);
 
   useEffect(() => {
     speechSaveTokenRef.current += 1;
@@ -256,8 +303,8 @@ export default function ReadingMode({
   }, [open, stopRecognition]);
 
   const words = useMemo(
-    () => buildWords(text, resolvedTimings),
-    [text, resolvedTimings],
+    () => buildWords(activeText, resolvedTimings),
+    [activeText, resolvedTimings],
   );
 
   const searchableWords = useMemo(() => {
@@ -334,6 +381,23 @@ export default function ReadingMode({
     lastIndexRef.current = -1;
 
     async function resolve() {
+      // very_easy has no precomputed audio (spec: audioUrl/timings apply to
+      // `easy` only) — always synthesize it on the fly.
+      if (activeLevel === "very_easy") {
+        try {
+          const res = await postTTS(activeText, language);
+          if (token !== resolveTokenRef.current) return;
+          setResolvedAudioUrl(res.audio_url);
+          setResolvedTimings(res.timings);
+          setAudioState("ready");
+        } catch (err) {
+          if (token !== resolveTokenRef.current) return;
+          setNotice(ttsFailureNotice(err));
+          setAudioState("unavailable");
+        }
+        return;
+      }
+
       // Case 1: audioUrl + non-empty timings.
       if (audioUrl && timings && timings.length > 0) {
         setResolvedAudioUrl(audioUrl);
@@ -354,27 +418,20 @@ export default function ReadingMode({
 
       // Case 3: no audioUrl — request fresh TTS (authed).
       try {
-        const res = await postTTS(text, language);
+        const res = await postTTS(activeText, language);
         if (token !== resolveTokenRef.current) return;
         setResolvedAudioUrl(res.audio_url);
         setResolvedTimings(res.timings);
         setAudioState("ready");
       } catch (err) {
         if (token !== resolveTokenRef.current) return;
-        const status = err instanceof ApiError ? err.status : 0;
-        if (status === 401) {
-          setNotice("Озвучка недоступна — можно читать самому.");
-        } else if (status === 429) {
-          setNotice("Слишком много запросов озвучки. Попробуй чуть позже.");
-        } else {
-          setNotice("Озвучка недоступна — можно читать самому.");
-        }
+        setNotice(ttsFailureNotice(err));
         setAudioState("unavailable");
       }
     }
 
     void resolve();
-  }, [open, audioUrl, timings, text, language, adaptationId]);
+  }, [open, audioUrl, timings, activeText, activeLevel, language, adaptationId]);
 
   // ---------- rAF sync loop ----------
   useEffect(() => {
@@ -441,6 +498,39 @@ export default function ReadingMode({
     });
   }, [activeWordIndices, reducedMotion]);
 
+  // ---------- reading window (dim everything off the active line) ----------
+  // Imperative classList toggling (not React state per word) — word spans
+  // are keyed by index and re-render on every audio tick, so tracking dim
+  // state in React would mean one state slot per word.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    if (!settings.readingWindow || activeWordIndices.size === 0) {
+      container.querySelectorAll(".rm-word-dim").forEach((el) => {
+        el.classList.remove("rm-word-dim");
+      });
+      return;
+    }
+
+    let firstIndex = Infinity;
+    activeWordIndices.forEach((idx) => {
+      if (idx < firstIndex) firstIndex = idx;
+    });
+    const activeEl = container.querySelector<HTMLElement>(
+      `[data-wi="${firstIndex}"]`,
+    );
+    if (!activeEl) return;
+
+    const activeTop = activeEl.offsetTop;
+    const halfLine = Math.max(1, activeEl.offsetHeight) / 2;
+
+    container.querySelectorAll<HTMLElement>("[data-wi]").forEach((el) => {
+      const dim = Math.abs(el.offsetTop - activeTop) > halfLine;
+      el.classList.toggle("rm-word-dim", dim);
+    });
+  }, [activeWordIndices, settings.readingWindow]);
+
   // ---------- apply settings: playbackRate ----------
   useEffect(() => {
     const audio = audioRef.current;
@@ -452,6 +542,23 @@ export default function ReadingMode({
     setSettings(next);
     saveReadingSettings(next);
   }, []);
+
+  const selectLevel = useCallback(
+    (level: "easy" | "very_easy") => {
+      const audio = audioRef.current;
+      if (audio) {
+        audio.pause();
+        audio.currentTime = 0;
+      }
+      setIsPlaying(false);
+      setResolvedAudioUrl("");
+      setResolvedTimings([]);
+      setAudioState("resolving");
+      setActiveLevelState(level);
+      updateSettings({ ...settings, level });
+    },
+    [settings, updateSettings],
+  );
 
   const persistSpeechResult = useCallback(
     async (result: SpeechResult, saveToken: number) => {
@@ -785,12 +892,12 @@ export default function ReadingMode({
 
   useEffect(() => {
     if (!open || !startInSpeak) return;
-    const key = `${adaptationId}:${text}`;
+    const key = `${adaptationId}:${activeText}`;
     if (autoSpeakKeyRef.current === key) return;
     autoSpeakKeyRef.current = key;
     const timer = window.setTimeout(() => beginSpeech(), 0);
     return () => window.clearTimeout(timer);
-  }, [adaptationId, beginSpeech, open, startInSpeak, text]);
+  }, [adaptationId, activeText, beginSpeech, open, startInSpeak]);
 
   const handlePlayPause = useCallback(() => {
     const audio = audioRef.current;
@@ -1011,6 +1118,129 @@ export default function ReadingMode({
                 ))}
               </div>
             </div>
+
+            {hasVeryEasy && (
+              <div className="sm:col-span-2">
+                <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+                  {language === "kk" ? "Мәтін деңгейі" : "Уровень текста"}
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => selectLevel("easy")}
+                    aria-pressed={activeLevel === "easy"}
+                    className={`h-11 flex-1 rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                      activeLevel === "easy"
+                        ? "bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay"
+                        : "bg-slate-100 text-ink/60 hover:bg-slate-200"
+                    }`}
+                  >
+                    {language === "kk" ? "Қарапайым" : "Обычный"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => selectLevel("very_easy")}
+                    aria-pressed={activeLevel === "very_easy"}
+                    className={`h-11 flex-1 rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                      activeLevel === "very_easy"
+                        ? "bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay"
+                        : "bg-slate-100 text-ink/60 hover:bg-slate-200"
+                    }`}
+                  >
+                    {language === "kk" ? "Өте оңай" : "Совсем просто"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div>
+              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+                {language === "kk" ? "Буындар" : "Слоги"}
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  updateSettings({ ...settings, syllables: !settings.syllables })
+                }
+                aria-pressed={settings.syllables}
+                className={`h-11 w-full rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                  settings.syllables
+                    ? "bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay"
+                    : "bg-slate-100 text-ink/60 hover:bg-slate-200"
+                }`}
+              >
+                {settings.syllables
+                  ? language === "kk"
+                    ? "Қосулы"
+                    : "Включено"
+                  : language === "kk"
+                    ? "Өшірулі"
+                    : "Выключено"}
+              </button>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+                {language === "kk" ? "Оқу терезесі" : "Окно чтения"}
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  updateSettings({
+                    ...settings,
+                    readingWindow: !settings.readingWindow,
+                  })
+                }
+                aria-pressed={settings.readingWindow}
+                className={`h-11 w-full rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                  settings.readingWindow
+                    ? "bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay"
+                    : "bg-slate-100 text-ink/60 hover:bg-slate-200"
+                }`}
+              >
+                {settings.readingWindow
+                  ? language === "kk"
+                    ? "Қосулы"
+                    : "Включено"
+                  : language === "kk"
+                    ? "Өшірулі"
+                    : "Выключено"}
+              </button>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+                {language === "kk" ? "Сөз аралығы" : "Интервал между словами"}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSettings({
+                      ...settings,
+                      wordSpacing: Math.max(0, +(settings.wordSpacing - 0.05).toFixed(2)),
+                    })
+                  }
+                  aria-label={language === "kk" ? "Аралықты азайту" : "Уменьшить интервал"}
+                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-extrabold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSettings({
+                      ...settings,
+                      wordSpacing: Math.min(0.5, +(settings.wordSpacing + 0.05).toFixed(2)),
+                    })
+                  }
+                  aria-label={language === "kk" ? "Аралықты арттыру" : "Увеличить интервал"}
+                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-extrabold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  +
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1029,11 +1259,13 @@ export default function ReadingMode({
         style={{ scrollPaddingBlock: "40vh" }}
       >
         <div
-          className="mx-auto max-w-3xl py-[40vh] font-bold"
+          className="mx-auto py-[40vh] font-bold"
           style={{
+            maxWidth: "60ch",
             fontSize,
             letterSpacing: `${settings.letterSpacing}em`,
             lineHeight: settings.lineHeight,
+            wordSpacing: `${settings.wordSpacing}em`,
           }}
         >
           {words.map((w, i) =>
@@ -1055,7 +1287,7 @@ export default function ReadingMode({
                   .filter(Boolean)
                   .join(" ")}
               >
-                {w.text}
+                {settings.syllables ? renderSyllableText(w.text, language) : w.text}
               </span>
             ),
           )}

@@ -415,6 +415,24 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "result.drill.restart": "Заново",
     "result.drill.audioUnavailable": "Озвучка недоступна. Можно читать самому.",
 
+    // Result v2 — source text toggle, comprehension questions, term extras
+    "result.source.title": "Исходный текст (после распознавания)",
+    "result.source.hint": "Так страница выглядит до упрощения",
+    "result.q.title": "Вопросы",
+    "result.q.type.fact": "Факт",
+    "result.q.type.sequence": "Порядок",
+    "result.q.type.cause": "Причина",
+    "result.q.type.vocab": "Слово",
+    "result.q.type.inference": "Вывод",
+    "result.q.type.find_evidence": "Найди в тексте",
+    "result.q.showHint": "Подсказка",
+    "result.q.showAnswer": "Показать ответ",
+    "result.q.evidence": "Где это в тексте",
+    "result.q.correct": "Верно!",
+    "result.q.tryAgain": "Попробуй ещё",
+    "result.term.example": "Например",
+    "result.term.base": "Словарная форма",
+
     // Profile
     "profile.title": "Профиль",
     "profile.avatar.aria": "Аватар и имя",
@@ -844,6 +862,24 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "result.drill.readPage": "Енді бетті өзің оқы",
     "result.drill.restart": "Қайта бастау",
     "result.drill.audioUnavailable": "Дауыстау қолжетімсіз. Өзің оқи аласың.",
+
+    // Result v2 — source text toggle, comprehension questions, term extras
+    "result.source.title": "Бастапқы мәтін (танудан кейін)",
+    "result.source.hint": "Жеңілдетуден бұрын бет осылай көрінеді",
+    "result.q.title": "Сұрақтар",
+    "result.q.type.fact": "Факт",
+    "result.q.type.sequence": "Реттілік",
+    "result.q.type.cause": "Себеп",
+    "result.q.type.vocab": "Сөз",
+    "result.q.type.inference": "Қорытынды",
+    "result.q.type.find_evidence": "Мәтіннен тап",
+    "result.q.showHint": "Кеңес",
+    "result.q.showAnswer": "Жауабын көрсету",
+    "result.q.evidence": "Мәтіннің қай жерінде",
+    "result.q.correct": "Дұрыс!",
+    "result.q.tryAgain": "Тағы байқап көр",
+    "result.term.example": "Мысалы",
+    "result.term.base": "Сөздік түрі",
 
     // Profile
     "profile.title": "Профиль",

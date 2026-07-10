@@ -131,10 +131,9 @@ async def adapt(request: Request, file: UploadFile = File(...)) -> AdaptationRes
 
     result_id = uuid4()
 
-    raw_text = await ocr.extract_text(image_bytes)
-
     if settings.llm_provider == "hf":
-        correction = await llm.correct_ocr(raw_text)
+        raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
+        correction = await llm.correct_ocr(raw_text, suspicious_words)
         try:
             pedagogy = await llm.adapt_pedagogy(correction.corrected_source, correction.language)
         except HTTPException as exc:
@@ -150,6 +149,7 @@ async def adapt(request: Request, file: UploadFile = File(...)) -> AdaptationRes
         key_terms, questions = pedagogy.key_terms, pedagogy.questions
         flashcards = derive_flashcards(questions)
     else:
+        raw_text = await ocr.extract_text(image_bytes)
         legacy = await llm.adapt_text(raw_text)
         language, corrected_source = legacy.language, raw_text
         easy = very_easy = legacy.simplified_text

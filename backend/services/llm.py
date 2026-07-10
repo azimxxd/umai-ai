@@ -580,11 +580,35 @@ def _normalize_language(value: str, corrected_source: str) -> str:
     return _detect_language_heuristic(corrected_source)
 
 
-async def correct_ocr(raw_text: str) -> LLMCorrection:
+_MAX_SUSPICIOUS_WORDS_IN_PROMPT = 20
+
+
+def _append_suspicious_words(user_content: str, suspicious_words: list[str] | None) -> str:
+    """Append a low-confidence-words hint after the <textbook_page> block.
+
+    Kept outside the tags since it's guidance for the LLM, not page data.
+    """
+    if not suspicious_words:
+        return user_content
+    words = suspicious_words[:_MAX_SUSPICIOUS_WORDS_IN_PROMPT]
+    hint = (
+        "\n\nOCR flagged these words as low-confidence (fix them with priority "
+        "if they look wrong): " + ", ".join(words)
+    )
+    return user_content + hint
+
+
+async def correct_ocr(
+    raw_text: str, suspicious_words: list[str] | None = None
+) -> LLMCorrection:
     """OCR post-correction step (HF path only).
 
     NEVER raises: on missing token or total LLM failure, falls back to the raw
     OCR text with a heuristically detected language (Kazakh-only letters -> "kk").
+
+    suspicious_words: optional low-confidence words from OCR (see
+    ocr.extract_text_with_confidence) — passed along as a priority hint to the
+    correction model, appended after the <textbook_page> block.
     """
     settings = get_settings()
     raw_text = raw_text[: settings.adapt_max_chars]
@@ -596,7 +620,7 @@ async def correct_ocr(raw_text: str) -> LLMCorrection:
     try:
         result = await _run_hf(
             system_prompt=CORRECTION_SYSTEM_PROMPT,
-            user_content=_wrap_page(raw_text),
+            user_content=_append_suspicious_words(_wrap_page(raw_text), suspicious_words),
             model_cls=LLMCorrection,
             max_tokens=3000,
             temperature=0.1,

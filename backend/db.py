@@ -55,6 +55,7 @@ def migrate_launch_columns(target_engine):
         "users": {
             "child_session_version": "INTEGER NOT NULL DEFAULT 0",
             "parent_session_version": "INTEGER NOT NULL DEFAULT 0",
+            "consent_at": "DATETIME",
         },
         "reading_sessions": {
             "assessment_source": "VARCHAR(16) NOT NULL DEFAULT 'legacy'",

@@ -12,6 +12,8 @@ class RegisterIn(BaseModel):
     parent_code: str | None = Field(default=None, pattern=PARENT_CODE_PATTERN)
     name: str | None = None
     avatar: str | None = None
+    # A parent or teacher confirms they agree to the data being stored.
+    consent: bool = False
 
     @field_validator("nick")
     @classmethod
@@ -38,6 +40,10 @@ class RecoverIn(BaseModel):
     @classmethod
     def _lowercase_nick(cls, v: str) -> str:
         return v.lower()
+
+
+class DeleteMeIn(BaseModel):
+    pin: str = Field(pattern=PIN_PATTERN)
 
 
 class MeUpdateIn(BaseModel):

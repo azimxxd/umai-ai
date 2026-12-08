@@ -254,6 +254,62 @@ class APITests(unittest.TestCase):
         self.assertEqual(response.json(), {"text": "У Мащи 5 яблок.", "language": "ru", "suspicious_words": ["Мащи"]})
         self.assertEqual(wrong_type.status_code, 422)
 
+    def test_register_requires_consent_and_records_it(self):
+        body = {"nick": "newkid", "pin": "1111"}
+        self.assertEqual(self.client.post("/api/auth/register", json=body).status_code, 422)
+        created = self.client.post("/api/auth/register", json={**body, "consent": True})
+        self.assertEqual(created.status_code, 201, created.text)
+        user = self.db.scalar(select(User).where(User.nick == "newkid"))
+        self.assertIsNotNone(user.consent_at)
+
+    def test_child_deletes_account_with_pin_and_audio_goes_too(self):
+        from models import HistoryItem
+        page = str(uuid4())
+        self.db.add(HistoryItem(user_id=self.user.id, adaptation_id=page, date="2026-12-08", language="ru",
+            preview="x", result_json="{}"))
+        self.db.commit()
+        self.reading(text_id=page)
+        with tempfile.TemporaryDirectory() as directory, patch.object(main.settings, "static_dir", Path(directory)):
+            main.settings.audio_dir.mkdir()
+            audio = main.settings.audio_dir / f"{page}.mp3"
+            audio.write_bytes(b"x")
+            wrong = self.client.post("/api/me/delete", headers=self.child, json={"pin": "9999"})
+            self.assertEqual(wrong.status_code, 401)
+            self.assertEqual(self.client.post("/api/me/delete", headers=self.child, json={"pin": "1234"}).status_code, 204)
+            self.assertFalse(audio.exists())
+        self.db.expire_all()
+        self.assertIsNone(self.db.scalar(select(User).where(User.nick == "testkid")))
+        self.assertEqual(list(self.db.scalars(select(ReadingSession))), [])
+        self.assertEqual(self.client.get("/api/me", headers=self.child).status_code, 401)
+
+    def test_parent_deletes_account_only_with_matching_nick(self):
+        self.assertEqual(self.client.post("/api/parent/delete-account", headers=self.parent, json={"confirm_nick": "otherkid"}).status_code, 422)
+        self.assertEqual(self.client.post("/api/parent/delete-account", headers=self.child, json={"confirm_nick": "testkid"}).status_code, 403)
+        self.assertEqual(self.client.post("/api/parent/delete-account", headers=self.parent, json={"confirm_nick": "TestKid"}).status_code, 204)
+        self.db.expire_all()
+        self.assertIsNone(self.db.scalar(select(User).where(User.nick == "testkid")))
+
+    def test_old_audio_is_pruned_unless_in_history(self):
+        import os
+        from models import HistoryItem
+        from services.retention import prune_audio
+        kept = str(uuid4())
+        self.db.add(HistoryItem(user_id=self.user.id, adaptation_id=kept, date="d", language="ru", preview="x", result_json="{}"))
+        self.db.commit()
+        with tempfile.TemporaryDirectory() as directory:
+            audio_dir = Path(directory)
+            old, fresh = str(uuid4()), str(uuid4())
+            for file_id in (kept, old, fresh):
+                (audio_dir / f"{file_id}.mp3").write_bytes(b"x")
+                (audio_dir / f"{file_id}.json").write_text("[]")
+            for file_id in (kept, old):
+                for suffix in (".mp3", ".json"):
+                    os.utime(audio_dir / f"{file_id}{suffix}", (0, 0))
+            (audio_dir / ".gitkeep").write_text("")
+            self.assertEqual(prune_audio(audio_dir, self.db, max_age_hours=48), 2)
+            self.assertEqual(sorted(p.name for p in audio_dir.iterdir()),
+                sorted([".gitkeep", f"{kept}.mp3", f"{kept}.json", f"{fresh}.mp3", f"{fresh}.json"]))
+
 
 if __name__ == "__main__":
     unittest.main()

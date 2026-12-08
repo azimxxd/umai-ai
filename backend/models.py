@@ -23,6 +23,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     child_session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     parent_session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    # When a parent confirmed consent at sign-up; None for accounts made before consent existed.
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     stats: Mapped["UserStats"] = relationship(
         back_populates="user",

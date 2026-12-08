@@ -104,3 +104,12 @@ class OkOut(BaseModel):
 
 class SessionUpdateOut(OkOut):
     token: str
+
+
+class DeleteAccountIn(BaseModel):
+    confirm_nick: str = Field(pattern=NICK_PATTERN)
+
+    @field_validator("confirm_nick")
+    @classmethod
+    def _lowercase_nick(cls, v: str) -> str:
+        return v.lower()

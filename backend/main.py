@@ -6,8 +6,10 @@ output) -> neural TTS (edge-tts) -> JSON response with audio URL.
 Also exposes user accounts, profile, stats, and adaptation history, backed by
 SQLite (see db.py / models.py / auth.py).
 """
+import asyncio
 import json
 import logging
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
@@ -20,6 +22,7 @@ from sqlalchemy.orm import Session
 import auth
 from auth_schemas import (
     AuthResponse,
+    DeleteMeIn,
     HistoryItemIn,
     HistoryItemOut,
     LoginIn,
@@ -53,7 +56,7 @@ from schemas import (
     WordDrillResponse,
     WordTiming,
 )
-from services import llm, ocr, reading_profile, tts, word_drill
+from services import llm, ocr, reading_profile, retention, tts, word_drill
 from services.validation import (
     apply_faith_fixes,
     drop_unanswerable_questions,
@@ -87,10 +90,34 @@ app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")
 app.include_router(parent_router)
 
 
+def _prune_audio_once() -> None:
+    from db import SessionLocal
+
+    with SessionLocal() as db:
+        retention.prune_audio(settings.audio_dir, db, settings.audio_orphan_hours)
+
+
+async def _audio_retention_loop() -> None:
+    while True:
+        try:
+            await asyncio.to_thread(_prune_audio_once)
+        except Exception:  # noqa: BLE001 - housekeeping must never kill the app
+            logger.exception("audio retention failed")
+        await asyncio.sleep(6 * 3600)
+
+
 @app.on_event("startup")
-def _on_startup() -> None:
+async def _on_startup() -> None:
     settings.resolve_jwt_secret()
     init_db()
+    app.state.retention_task = asyncio.create_task(_audio_retention_loop())
+
+
+@app.on_event("shutdown")
+async def _on_shutdown() -> None:
+    task = getattr(app.state, "retention_task", None)
+    if task is not None:
+        task.cancel()
 
 
 @app.get("/api/health")
@@ -528,6 +555,8 @@ def get_reading_profile(
     responses={409: {"model": ErrorResponse}, 429: {"model": ErrorResponse}},
 )
 def register(payload: RegisterIn, request: Request, db: Session = Depends(get_db)) -> AuthResponse:
+    if not payload.consent:
+        raise HTTPException(status_code=422, detail="Нужно согласие родителя или учителя.")
     auth.ensure_register_not_limited(request)
     auth.note_register_attempt(request)
 
@@ -541,6 +570,7 @@ def register(payload: RegisterIn, request: Request, db: Session = Depends(get_db
         parent_code_hash=auth.hash_secret(payload.parent_code) if payload.parent_code else None,
         avatar=payload.avatar or "\U0001f98a",
         name=payload.name or "Ученик",
+        consent_at=datetime.now(timezone.utc),
     )
     user.stats = UserStats()
 
@@ -627,6 +657,21 @@ def update_me(
     db.commit()
     db.refresh(user)
     return UserOut(name=user.name, avatar=user.avatar, nick=user.nick)
+
+
+@app.post("/api/me/delete", status_code=204, responses={401: {"model": ErrorResponse}, 429: {"model": ErrorResponse}})
+def delete_me(
+    payload: DeleteMeIn,
+    request: Request,
+    user: User = Depends(auth.get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Delete the signed-in child's account and everything stored for it."""
+    auth.ensure_login_not_limited(user.nick, request)
+    if not auth.verify_secret(payload.pin, user.pin_hash):
+        auth.note_login_failure(user.nick, request)
+        raise HTTPException(status_code=401, detail="Неверный PIN.")
+    retention.delete_account(db, user, settings.audio_dir)
 
 
 # ---------------------------------------------------------------------------

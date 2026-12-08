@@ -18,6 +18,7 @@ from models import HistoryItem, ReadingSession, User, UserStats
 from parent_schemas import (
     ChangeCodeIn,
     ChangePinIn,
+    DeleteAccountIn,
     OkOut,
     ParentLoginIn,
     ParentLoginOut,
@@ -26,7 +27,8 @@ from parent_schemas import (
     SessionUpdateOut,
     StatsOut,
 )
-from services import screening
+from config import get_settings
+from services import retention, screening
 
 logger = logging.getLogger(__name__)
 
@@ -148,3 +150,15 @@ def change_code(
     user.parent_session_version += 1
     db.commit()
     return SessionUpdateOut(ok=True, token=auth.create_parent_token(user))
+
+
+@router.post("/parent/delete-account", status_code=204, responses={401: {}, 403: {}, 422: {}})
+def delete_account(
+    payload: DeleteAccountIn,
+    user: User = Depends(auth.get_parent),
+    db: Session = Depends(get_db),
+) -> None:
+    """Parent removes the child's account and all its data. The nick must be typed again."""
+    if payload.confirm_nick != user.nick:
+        raise HTTPException(status_code=422, detail="Никнейм не совпадает.")
+    retention.delete_account(db, user, get_settings().audio_dir)

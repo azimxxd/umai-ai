@@ -9,6 +9,7 @@ SQLite (see db.py / models.py / auth.py).
 import asyncio
 import json
 import logging
+from pathlib import Path
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -85,6 +86,10 @@ app.add_middleware(
 )
 
 settings.audio_dir.mkdir(parents=True, exist_ok=True)
+# Demo lesson audio ships with the code (backend/demo) and is never pruned.
+DEMO_DIR = Path(__file__).resolve().parent / "demo"
+DEMO_DIR.mkdir(exist_ok=True)
+app.mount("/static/demo", StaticFiles(directory=DEMO_DIR), name="demo")
 app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")
 
 app.include_router(parent_router)

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Mic, RefreshCcw, RotateCcw, Sparkles, Wind } from "lucide-react";
+import { Mic, RefreshCcw, RotateCcw, Sparkles, Wind } from "@/components/icons";
 import { recordActivity } from "@/lib/activity";
 import { useLang } from "@/lib/i18n";
 
@@ -596,11 +596,11 @@ export default function BreathGame() {
         className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
         <ConfettiBurst />
-        <div className="rounded-blob bg-gradient-to-br from-coral-400 to-coral-500 p-5 shadow-clay-coral">
+        <div className="rounded-blob bg-coral-400 p-5 shadow-clay-coral">
           <Sparkles className="h-10 w-10 text-white" aria-hidden="true" />
         </div>
         <div>
-          <p className="text-title font-black text-ink">{t("breath.result.title")}</p>
+          <p className="text-title font-bold text-ink">{t("breath.result.title")}</p>
           <p className="mt-2 max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
             {t("breath.result.body")}
           </p>
@@ -609,14 +609,14 @@ export default function BreathGame() {
           <button
             type="button"
             onClick={restart}
-            className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+            className="flex-1 rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             <RotateCcw className="mr-1.5 inline h-5 w-5" aria-hidden="true" />
             {t("speech.common.again")}
           </button>
           <Link
             href="/cards"
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+            className="flex-1 rounded-2xl bg-slate-100 px-6 py-4 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             {t("speech.common.back")}
           </Link>
@@ -631,7 +631,7 @@ export default function BreathGame() {
       className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
     >
       <div>
-        <div className="mb-1.5 flex items-center justify-between text-utility font-extrabold text-ink/60">
+        <div className="mb-1.5 flex items-center justify-between text-utility font-bold text-ink/60">
           <span>
             {t("breath.counter", { current: candleNumber, total: TOTAL_CANDLES })}
           </span>
@@ -639,14 +639,14 @@ export default function BreathGame() {
         </div>
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-coral-400 to-coral-500 transition-all duration-300"
+            className="h-full rounded-full bg-coral-400 transition-all duration-300"
             style={{ width: `${sessionPct}%` }}
           />
         </div>
       </div>
 
-      <div className="flex flex-col items-center gap-4 rounded-blob bg-gradient-to-br from-coral-50 via-white to-coral-50 px-6 py-7 text-center shadow-clay-soft">
-        <div className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2 text-sm font-extrabold text-ink/70 shadow-clay-soft">
+      <div className="flex flex-col items-center gap-4 rounded-blob bg-coral-50 px-6 py-7 text-center shadow-clay-soft">
+        <div className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2 text-sm font-bold text-ink/70 shadow-clay-soft">
           <Wind className="h-5 w-5 text-coral-500" aria-hidden="true" />
           {isBlowing ? t("breath.status.active") : t("breath.status.idle")}
         </div>
@@ -661,13 +661,13 @@ export default function BreathGame() {
         />
 
         <div className="w-full max-w-sm">
-          <div className="mb-2 flex items-center justify-between text-utility font-extrabold text-ink/60">
+          <div className="mb-2 flex items-center justify-between text-utility font-bold text-ink/60">
             <span>{t("breath.hold")}</span>
             <span>{progressPct}%</span>
           </div>
           <div className="h-4 w-full overflow-hidden rounded-full bg-white shadow-inner">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-coral-400 to-coral-500 transition-all duration-150"
+              className="h-full rounded-full bg-coral-400 transition-all duration-150"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -676,17 +676,17 @@ export default function BreathGame() {
 
       <div className="rounded-blob bg-slate-50 p-4 text-center shadow-clay-soft">
         {micState === "loading" && (
-          <p className="text-sm font-extrabold text-ink/60" aria-live="polite">
+          <p className="text-sm font-bold text-ink/60" aria-live="polite">
             {t("breath.mic.loading")}
           </p>
         )}
         {micState === "ready" && (
-          <p className="text-sm font-extrabold text-mint-700" aria-live="polite">
+          <p className="text-sm font-bold text-mint-700" aria-live="polite">
             {t("breath.mic.ready")}
           </p>
         )}
         {micState === "idle" && (
-          <p className="text-sm font-extrabold text-ink/60" aria-live="polite">
+          <p className="text-sm font-bold text-ink/60" aria-live="polite">
             {t("breath.mic.idle")}
           </p>
         )}
@@ -698,7 +698,7 @@ export default function BreathGame() {
             <button
               type="button"
               onClick={() => void startMic()}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-5 py-3 text-sm font-extrabold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-coral-400 px-5 py-3 text-sm font-bold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <Mic className="h-5 w-5" aria-hidden="true" />
               {t("breath.mic.retry")}
@@ -710,7 +710,7 @@ export default function BreathGame() {
       <button
         type="button"
         onClick={restart}
-        className="rounded-2xl bg-slate-100 px-6 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+        className="rounded-2xl bg-slate-100 px-6 py-4 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
       >
         <RefreshCcw className="mr-1.5 inline h-5 w-5" aria-hidden="true" />
         {t("speech.common.restart")}

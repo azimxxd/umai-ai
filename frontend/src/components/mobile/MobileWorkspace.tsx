@@ -14,8 +14,8 @@ import {
   Loader2,
   RotateCcw,
   Sparkles,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 import { useAdaptation, getAdaptMode, setAdaptMode } from "@/lib/useAdaptation";
 import type { AdaptMode } from "@/lib/api";
 import { isNative, takePhoto } from "@/lib/platform";
@@ -44,7 +44,7 @@ function WorkspaceStepper({
   currentStep: number;
   t: (key: string, vars?: Record<string, string | number>) => string;
 }) {
-  const steps: { number: number; label: string; icon: LucideIcon }[] = [
+  const steps: { number: number; label: string; icon: AppIcon }[] = [
     { number: 1, label: t("workspace.step.photo"), icon: Camera },
     { number: 2, label: t("workspace.step.adapt"), icon: Sparkles },
     { number: 3, label: t("workspace.step.read"), icon: Headphones },
@@ -64,14 +64,14 @@ function WorkspaceStepper({
               <div
                 className={`flex min-h-[4.75rem] flex-col items-center justify-center gap-1 rounded-2xl px-2 py-3 text-center transition ${
                   active
-                    ? "bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-clay"
+                    ? "bg-brand-400 text-white shadow-clay"
                     : done
                       ? "bg-mint-100 text-mint-500"
                       : "bg-slate-50 text-ink/60"
                 }`}
                 aria-current={active ? "step" : undefined}
               >
-                <span className="flex items-center gap-1 text-sm font-black">
+                <span className="flex items-center gap-1 text-sm font-bold">
                   {done ? (
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   ) : (
@@ -79,7 +79,7 @@ function WorkspaceStepper({
                   )}
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="text-xs font-extrabold leading-tight">{label}</span>
+                <span className="text-xs font-bold leading-tight">{label}</span>
               </div>
             </li>
           );
@@ -107,7 +107,7 @@ function RecentList({
       aria-label={t("workspace.history.title")}
       className="rounded-blob bg-white p-5 shadow-clay-soft"
     >
-      <p className="mb-3 flex items-center gap-2 font-extrabold text-ink">
+      <p className="mb-3 flex items-center gap-2 font-bold text-ink">
         <History className="h-5 w-5 text-brand-500" aria-hidden="true" />
         {t("workspace.history.title")}
       </p>
@@ -124,7 +124,7 @@ function RecentList({
                   day: "numeric",
                   month: "long",
                 })}
-                <span className="rounded-full bg-white px-2 py-0.5 text-xs font-extrabold text-brand-600">
+                <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-brand-600">
                   {t(h.language === "kk" ? "workspace.history.lang.kk" : "workspace.history.lang.ru")}
                 </span>
               </span>
@@ -204,14 +204,14 @@ function MobileWorkspaceInner() {
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </Link>
             <div>
-              <h1 className="text-lg font-extrabold text-ink">{t("workspace.title")}</h1>
+              <h1 className="text-lg font-bold text-ink">{t("workspace.title")}</h1>
               <p className="text-xs font-semibold text-ink/60">
                 {t("workspace.subtitle")}
               </p>
             </div>
           </div>
           {result && (
-            <span className="rounded-full bg-gradient-to-r from-sunny-400 to-sunny-400 px-4 py-1.5 text-sm font-extrabold text-ink-fixed shadow-clay-sunny">
+            <span className="rounded-full bg-sunny-400 px-4 py-1.5 text-sm font-bold text-ink-fixed shadow-clay-sunny">
               {t(result.language === "kk" ? "workspace.language.kk" : "workspace.language.ru")}
             </span>
           )}
@@ -223,7 +223,7 @@ function MobileWorkspaceInner() {
           <section aria-label={t("workspace.upload.aria")} className="flex flex-col gap-4">
             <Link
               href={captureHref}
-              className="flex items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-5 py-4 text-base font-extrabold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="flex items-center justify-center gap-3 rounded-2xl bg-brand-400 px-5 py-4 text-base font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
               <Camera className="h-5 w-5" aria-hidden="true" />
               {t("workspace.captureCta")}
@@ -244,7 +244,7 @@ function MobileWorkspaceInner() {
                 type="button"
                 onClick={adapt}
                 disabled={!file || status === "loading"}
-                className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-5 py-4 text-lg font-extrabold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none"
+                className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-400 px-5 py-4 text-lg font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
               >
                 {status === "loading" ? (
                   <>
@@ -262,7 +262,7 @@ function MobileWorkspaceInner() {
                 <button
                   type="button"
                   onClick={reset}
-                  className="flex items-center gap-2 rounded-2xl bg-white px-5 py-4 font-extrabold text-ink/60 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="flex items-center gap-2 rounded-2xl bg-white px-5 py-4 font-bold text-ink/60 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   {t("workspace.action.reset")}
@@ -280,7 +280,7 @@ function MobileWorkspaceInner() {
 
               {status === "error" && (
                 <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                  <div className="rounded-blob bg-gradient-to-br from-red-100 to-red-200 p-5">
+                  <div className="rounded-blob bg-red-100 p-5">
                     <AlertCircle className="h-9 w-9 text-red-500" aria-hidden="true" />
                   </div>
                   <p className="max-w-md font-semibold text-ink/70">{error}</p>
@@ -288,7 +288,7 @@ function MobileWorkspaceInner() {
                     type="button"
                     onClick={adapt}
                     disabled={!file}
-                    className="rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-6 py-3 font-extrabold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none"
+                    className="rounded-2xl bg-brand-400 px-6 py-3 font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:bg-slate-300 disabled:shadow-none"
                   >
                     {t("workspace.error.retry")}
                   </button>
@@ -304,10 +304,10 @@ function MobileWorkspaceInner() {
 
               {status === "idle" && (
                 <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                  <div className="animate-float rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-5 shadow-clay-sunny">
+                  <div className="animate-float rounded-blob bg-sunny-400 p-5 shadow-clay-sunny">
                     <BookOpen className="h-9 w-9 text-ink" aria-hidden="true" />
                   </div>
-                  <p className="text-lg font-extrabold text-ink/80">
+                  <p className="text-lg font-bold text-ink/80">
                     {t("workspace.empty.title")}
                   </p>
                   <p className="max-w-sm text-sm font-semibold text-ink/60">

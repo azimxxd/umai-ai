@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Camera, House, LayoutGrid, UserRound } from "lucide-react";
+import { Camera, House, LayoutGrid, UserRound } from "@/components/icons";
 import { useLang } from "@/lib/i18n";
 
 export default function BottomNav() {
@@ -38,9 +38,9 @@ export default function BottomNav() {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`flex min-w-[4.25rem] flex-col items-center gap-0.5 rounded-2xl px-3 py-2 text-xs font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+              className={`flex min-w-[4.25rem] flex-col items-center gap-0.5 rounded-2xl px-3 py-2 text-xs font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                 active
-                  ? "bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-clay"
+                  ? "bg-brand-400 text-white shadow-clay"
                   : "text-ink/60 hover:bg-brand-50 hover:text-brand-600"
               }`}
             >

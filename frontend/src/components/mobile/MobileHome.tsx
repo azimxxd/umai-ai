@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Camera, Flame, Sparkles, Star } from "lucide-react";
+import { Camera, Flame, Sparkles, Star } from "@/components/icons";
 import type { Flashcard } from "@/lib/api";
 import {
   getHistory,
@@ -95,14 +95,14 @@ export default function MobileHome() {
         <header className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-sunny-400 to-sunny-500 text-3xl shadow-clay-sunny"
+              className="flex h-14 w-14 items-center justify-center rounded-full bg-sunny-400 text-3xl shadow-clay-sunny"
               role="img"
               aria-label={t("profile.avatar.display", { a: profile.avatar })}
             >
               <Avatar avatar={profile.avatar} className="h-full w-full" alt="" />
             </div>
             <div>
-              <h1 className="text-2xl font-black leading-tight text-ink">
+              <h1 className="text-2xl font-bold leading-tight text-ink">
                 {t("home.greeting", { name: profile.name })}
               </h1>
               <p className="text-sm font-semibold text-ink/60">
@@ -111,13 +111,13 @@ export default function MobileHome() {
             </div>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <span className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sunny-400 to-sunny-400 px-4 py-2 text-sm font-black text-ink-fixed shadow-clay-sunny">
+            <span className="flex items-center gap-1.5 rounded-full bg-sunny-400 px-4 py-2 text-sm font-bold text-ink-fixed shadow-clay-sunny">
               <Star className="h-4 w-4 fill-ink/80" aria-hidden="true" />
               {t("home.level", { level })}
             </span>
             {streak > 0 && (
               <span
-                className="flex items-center gap-1 rounded-full bg-gradient-to-r from-orange-400 to-red-500 px-3 py-1 text-xs font-black text-white shadow-clay-soft"
+                className="flex items-center gap-1 rounded-full bg-orange-400 px-3 py-1 text-xs font-bold text-white shadow-clay-soft"
                 aria-label={t("home.streak.aria", {
                   n: streak,
                   unit: t(streak === 1 ? "home.streak.day" : "home.streak.days"),
@@ -144,13 +144,13 @@ export default function MobileHome() {
         <section aria-label={t("home.actions.aria")}>
           <Link
             href={captureHref}
-            className="flex min-h-[9rem] items-center gap-5 rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-6 text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex min-h-[9rem] items-center gap-5 rounded-blob bg-brand-400 p-6 text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <span className="rounded-blob bg-white/25 p-4">
               <Camera className="h-9 w-9" aria-hidden="true" />
             </span>
             <span className="flex flex-col">
-              <span className="text-2xl font-black leading-tight">
+              <span className="text-2xl font-bold leading-tight">
                 {t("home.action.capturePage")}
               </span>
               <span className="mt-1 block text-sm font-bold text-white/85">
@@ -165,16 +165,16 @@ export default function MobileHome() {
           aria-label={t("home.ai.caps.aria")}
           className="flex flex-wrap gap-2"
         >
-          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-brand-600 shadow-clay-soft">
+          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-brand-600 shadow-clay-soft">
             {t("home.ai.cap.simplify")}
           </span>
-          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-brand-600 shadow-clay-soft">
+          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-brand-600 shadow-clay-soft">
             {t("home.ai.cap.explain")}
           </span>
-          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-brand-600 shadow-clay-soft">
+          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-brand-600 shadow-clay-soft">
             {t("home.ai.cap.read")}
           </span>
-          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-brand-600 shadow-clay-soft">
+          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-brand-600 shadow-clay-soft">
             {t("home.ai.cap.listen")}
           </span>
         </div>
@@ -185,11 +185,11 @@ export default function MobileHome() {
             aria-label={t("home.task.aria")}
             className="rounded-blob bg-white p-6 shadow-clay-soft"
           >
-            <p className="mb-3 flex items-center gap-2 text-sm font-extrabold text-brand-600">
+            <p className="mb-3 flex items-center gap-2 text-sm font-bold text-brand-600">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               {t("home.task.label")}
             </p>
-            <p className="mb-4 text-lg font-extrabold leading-snug text-ink">
+            <p className="mb-4 text-lg font-bold leading-snug text-ink">
               {t("home.task.prompt")}
             </p>
             {/* FlipCard records the flip itself and matches the app's flip mechanic. */}
@@ -203,7 +203,7 @@ export default function MobileHome() {
             <div className="animate-float mx-auto mb-4 inline-flex rounded-blob bg-brand-50 p-4">
               <Sparkles className="h-9 w-9 text-brand-600" aria-hidden="true" />
             </div>
-            <p className="mb-2 text-xl font-black text-ink">
+            <p className="mb-2 text-xl font-bold text-ink">
               {t("home.task.first.title")}
             </p>
             <p className="mx-auto mb-5 max-w-xs text-sm font-semibold leading-relaxed text-ink/60">

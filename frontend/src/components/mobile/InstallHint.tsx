@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Share, X } from "lucide-react";
+import { Download, Share, X } from "@/components/icons";
 import { isNative } from "@/lib/platform";
 
 const DISMISSED_KEY = "umai.installHintDismissed";
@@ -99,7 +99,7 @@ export default function InstallHint() {
         <Download className="h-5 w-5" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-extrabold leading-snug text-ink">
+        <p className="text-sm font-bold leading-snug text-ink">
           Установи Umai.AI на телефон
         </p>
         {iosHint ? (
@@ -111,7 +111,7 @@ export default function InstallHint() {
           <button
             type="button"
             onClick={handleInstall}
-            className="mt-1 text-xs font-extrabold text-brand-600 underline underline-offset-2"
+            className="mt-1 text-xs font-bold text-brand-600 underline underline-offset-2"
           >
             Установить
           </button>

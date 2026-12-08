@@ -161,12 +161,12 @@ export default function TutorialOverlay() {
           />
           <span
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-white/90 via-white/10 to-transparent"
+            className="absolute inset-0 bg-white/90"
           />
         </div>
 
         <div className="flex flex-col gap-3 p-6">
-          <h2 className="text-title font-black text-ink">{t(slide.titleKey)}</h2>
+          <h2 className="text-title font-bold text-ink">{t(slide.titleKey)}</h2>
           <p className="text-sm font-semibold leading-relaxed text-ink/70">
             {t(slide.bodyKey)}
           </p>
@@ -192,7 +192,7 @@ export default function TutorialOverlay() {
                 <button
                   type="button"
                   onClick={back}
-                  className="min-h-11 rounded-2xl px-4 py-2 text-sm font-extrabold text-ink/60 transition hover:bg-ink/5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="min-h-11 rounded-2xl px-4 py-2 text-sm font-bold text-ink/60 transition hover:bg-ink/5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   {t("tutorial.back")}
                 </button>
@@ -203,7 +203,7 @@ export default function TutorialOverlay() {
                 <button
                   type="button"
                   onClick={skip}
-                  className="min-h-11 rounded-2xl px-4 py-2 text-sm font-extrabold text-ink/60 transition hover:bg-ink/5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="min-h-11 rounded-2xl px-4 py-2 text-sm font-bold text-ink/60 transition hover:bg-ink/5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   {t("tutorial.skip")}
                 </button>
@@ -212,7 +212,7 @@ export default function TutorialOverlay() {
                 ref={primaryRef}
                 type="button"
                 onClick={isLast ? finish : next}
-                className="min-h-11 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-5 py-2 text-sm font-extrabold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="min-h-11 rounded-2xl bg-brand-400 px-5 py-2 text-sm font-bold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 {isLast ? t("tutorial.start") : t("tutorial.next")}
               </button>

@@ -7,7 +7,7 @@
  * fill). Tiles are child-sized touch targets (>= 56px).
  */
 
-import { Check, Volume2 } from "lucide-react";
+import { Check, Volume2 } from "@/components/icons";
 import PictureCard from "./PictureCard";
 
 export interface TileItem {

@@ -13,7 +13,7 @@ import {
   Sparkles,
   Volume2,
   Wand2,
-} from "lucide-react";
+} from "@/components/icons";
 import type { Flashcard } from "@/lib/api";
 import {
   getHistory,
@@ -67,19 +67,19 @@ export default function DesktopHome() {
       key: "adapted" as keyof Stats,
       label: t("home.stats.adapted"),
       icon: BookOpen,
-      className: "from-mint-400 to-mint-500",
+      className: "bg-mint-400",
     },
     {
       key: "flipped" as keyof Stats,
       label: t("home.stats.flipped"),
       icon: Layers,
-      className: "from-sky-400 to-sky-500",
+      className: "bg-sky-400",
     },
     {
       key: "listened" as keyof Stats,
       label: t("home.stats.listened"),
       icon: Headphones,
-      className: "from-brand-400 to-brand-600",
+      className: "bg-brand-400",
     },
   ];
 
@@ -118,7 +118,7 @@ export default function DesktopHome() {
             />
             <div className="hero-scrim absolute inset-0" aria-hidden="true" />
             <div className="relative flex min-h-[22rem] max-w-xl flex-col justify-center p-10 xl:p-12">
-              <h1 className="text-4xl font-black leading-tight text-ink">
+              <h1 className="text-4xl font-bold leading-tight text-ink">
                 {t("home.hero.title1")}{" "}
                 <span className="text-brand-600">{t("home.hero.title2")}</span>
               </h1>
@@ -127,7 +127,7 @@ export default function DesktopHome() {
               </p>
               <Link
                 href="/dashboard"
-                className="mt-7 inline-flex w-fit items-center gap-2 rounded-2xl bg-ink px-7 py-4 text-lg font-extrabold text-white shadow-clay-soft transition hover:scale-105 hover:bg-black focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="mt-7 inline-flex w-fit items-center gap-2 rounded-2xl bg-ink px-7 py-4 text-lg font-bold text-white shadow-clay-soft transition hover:scale-105 hover:bg-black focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 {t("home.hero.cta")}
                 <ArrowRight className="h-5 w-5" aria-hidden="true" />
@@ -137,7 +137,7 @@ export default function DesktopHome() {
 
           {/* AI powers */}
           <section className="rounded-blob bg-white p-5 shadow-clay-soft">
-            <h2 className="mb-3 flex items-center gap-2 text-lg font-black text-ink">
+            <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-ink">
               <Sparkles className="h-5 w-5 text-brand-500" aria-hidden="true" />
               {t("home.ai.caps.title")}
             </h2>
@@ -169,17 +169,17 @@ export default function DesktopHome() {
             aria-label={t("home.recent.aria")}
             className="rounded-blob bg-white p-6 shadow-clay-soft"
           >
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-black text-ink">
+            <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-ink">
               <Clock className="h-5 w-5 text-brand-500" aria-hidden="true" />
               {t("home.recent.title")}
             </h2>
 
             {recent.length === 0 ? (
               <div className="flex flex-col items-center gap-3 rounded-blob bg-brand-50/60 p-8 text-center">
-                <div className="animate-float rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-4 shadow-clay">
+                <div className="animate-float rounded-blob bg-brand-400 p-4 shadow-clay">
                   <BookOpen className="h-7 w-7 text-white" aria-hidden="true" />
                 </div>
-                <p className="font-extrabold text-ink">{t("home.recent.empty.title")}</p>
+                <p className="font-bold text-ink">{t("home.recent.empty.title")}</p>
                 <p className="max-w-xs text-sm font-semibold text-ink/60">
                   {t("home.recent.empty.body")}
                 </p>
@@ -199,7 +199,7 @@ export default function DesktopHome() {
                             {formatDate(h.date)}
                           </span>
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-utility font-black tracking-wide ${chip.className}`}
+                            className={`rounded-full px-2.5 py-0.5 text-utility font-bold tracking-wide ${chip.className}`}
                           >
                             {chip.label}
                           </span>
@@ -229,9 +229,9 @@ export default function DesktopHome() {
           {/* Task of the day */}
           <section
             aria-label={t("home.task.aria")}
-            className="rounded-blob bg-gradient-to-br from-brand-500 to-brand-700 p-6 shadow-clay"
+            className="rounded-blob bg-brand-500 p-6 shadow-clay"
           >
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-black text-white">
+            <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-white">
               <CalendarHeart className="h-5 w-5 text-sunny-300" aria-hidden="true" />
               {t("home.task.label")}
             </h2>
@@ -240,7 +240,7 @@ export default function DesktopHome() {
               <FlipCard card={dailyCard} index={0} />
             ) : (
               <div className="flex flex-col items-center gap-3 rounded-blob bg-white/10 p-6 text-center">
-                <p className="font-extrabold text-white">
+                <p className="font-bold text-white">
                   {t("home.task.empty.title")}
                 </p>
                 <p className="max-w-xs text-sm font-semibold text-white/90">
@@ -255,7 +255,7 @@ export default function DesktopHome() {
             aria-label={t("home.stats.aria")}
             className="rounded-blob bg-white p-6 shadow-clay-soft"
           >
-            <h2 className="mb-5 flex items-center gap-2 text-lg font-black text-ink">
+            <h2 className="mb-5 flex items-center gap-2 text-lg font-bold text-ink">
               <Sparkles className="h-5 w-5 text-brand-500" aria-hidden="true" />
               {t("home.stats.title")}
             </h2>
@@ -266,14 +266,14 @@ export default function DesktopHome() {
                 return (
                   <div key={key}>
                     <div className="mb-1.5 flex items-center justify-between">
-                      <p className="flex items-center gap-2 text-sm font-extrabold text-ink/70">
+                      <p className="flex items-center gap-2 text-sm font-bold text-ink/70">
                         <Icon
                           className="h-4 w-4 text-ink/60"
                           aria-hidden="true"
                         />
                         {label}
                       </p>
-                      <p className="text-sm font-black text-ink">{value}</p>
+                      <p className="text-sm font-bold text-ink">{value}</p>
                     </div>
                     <div
                       role="progressbar"
@@ -284,7 +284,7 @@ export default function DesktopHome() {
                       className="h-3 overflow-hidden rounded-full bg-slate-100"
                     >
                       <div
-                        className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${className}`}
+                        className={`h-full rounded-full transition-all duration-500 ${className}`}
                         style={{ width: `${value === 0 ? 0 : Math.max(pct, 8)}%` }}
                       />
                     </div>

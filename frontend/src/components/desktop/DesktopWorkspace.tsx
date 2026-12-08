@@ -10,8 +10,8 @@ import {
   RotateCcw,
   Search,
   Sparkles,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 import { useAdaptation, getAdaptMode, setAdaptMode } from "@/lib/useAdaptation";
 import type { AdaptMode } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
@@ -43,7 +43,7 @@ function WorkspaceStepStrip({
   currentStep: number;
   t: (key: string, vars?: Record<string, string | number>) => string;
 }) {
-  const steps: { number: number; label: string; icon: LucideIcon }[] = [
+  const steps: { number: number; label: string; icon: AppIcon }[] = [
     { number: 1, label: t("workspace.step.photo"), icon: Sparkles },
     { number: 2, label: t("workspace.step.adapt"), icon: Sparkles },
     { number: 3, label: t("workspace.step.read"), icon: Headphones },
@@ -58,9 +58,9 @@ function WorkspaceStepStrip({
           <li key={number} className="flex items-center gap-3">
             <div
               aria-current={active ? "step" : undefined}
-              className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-extrabold transition ${
+              className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition ${
                 active
-                  ? "bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-clay"
+                  ? "bg-brand-400 text-white shadow-clay"
                   : done
                     ? "bg-mint-100 text-mint-500"
                     : "bg-slate-50 text-ink/60"
@@ -137,7 +137,7 @@ export default function DesktopWorkspace() {
               type="button"
               onClick={adapt}
               disabled={!file || status === "loading"}
-              className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-5 py-4 text-lg font-extrabold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none"
+              className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-400 px-5 py-4 text-lg font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
             >
               {status === "loading" ? (
                 <>
@@ -156,7 +156,7 @@ export default function DesktopWorkspace() {
                 type="button"
                 onClick={reset}
                 aria-label="Сбросить загруженный файл"
-                className="flex items-center gap-2 rounded-2xl bg-white px-5 py-4 font-extrabold text-ink/60 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="flex items-center gap-2 rounded-2xl bg-white px-5 py-4 font-bold text-ink/60 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 Сбросить
@@ -166,7 +166,7 @@ export default function DesktopWorkspace() {
 
           {/* Recent history */}
           <div className="flex min-h-0 flex-1 flex-col rounded-blob bg-white p-5 shadow-clay-soft">
-            <h2 className="mb-3 flex items-center gap-2 text-sm font-black text-ink">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-ink">
               <History className="h-4 w-4 text-brand-500" aria-hidden="true" />
               Недавние
             </h2>
@@ -216,7 +216,7 @@ export default function DesktopWorkspace() {
                           {formatDate(h.date)}
                         </span>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-utility font-black tracking-wide ${chip.className}`}
+                          className={`rounded-full px-2 py-0.5 text-utility font-bold tracking-wide ${chip.className}`}
                         >
                           {chip.label}
                         </span>
@@ -239,10 +239,10 @@ export default function DesktopWorkspace() {
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-6 py-4">
-            <h1 className="text-xl font-black text-ink">Учёба</h1>
+            <h1 className="text-xl font-bold text-ink">Учёба</h1>
             {result && (
               <span
-                className={`rounded-full px-3 py-1 text-xs font-black tracking-wide ${
+                className={`rounded-full px-3 py-1 text-xs font-bold tracking-wide ${
                   langChip(result.language).className
                 }`}
               >
@@ -256,7 +256,7 @@ export default function DesktopWorkspace() {
 
             {status === "error" && (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                <div className="rounded-blob bg-gradient-to-br from-red-100 to-red-200 p-5">
+                <div className="rounded-blob bg-red-100 p-5">
                   <AlertCircle
                     className="h-9 w-9 text-red-500"
                     aria-hidden="true"
@@ -267,7 +267,7 @@ export default function DesktopWorkspace() {
                   type="button"
                   onClick={adapt}
                   disabled={!file}
-                  className="rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-6 py-3 font-extrabold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-400 disabled:shadow-none"
+                  className="rounded-2xl bg-brand-400 px-6 py-3 font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
                 >
                   Попробовать снова
                 </button>
@@ -287,10 +287,10 @@ export default function DesktopWorkspace() {
 
             {status === "idle" && (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                <div className="animate-float rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-5 shadow-clay">
+                <div className="animate-float rounded-blob bg-brand-400 p-5 shadow-clay">
                   <Sparkles className="h-9 w-9 text-white" aria-hidden="true" />
                 </div>
-                <p className="text-lg font-extrabold text-ink/80">
+                <p className="text-lg font-bold text-ink/80">
                   Здесь появится адаптированный материал
                 </p>
                 <p className="max-w-sm text-sm font-semibold text-ink/60">

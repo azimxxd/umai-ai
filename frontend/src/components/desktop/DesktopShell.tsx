@@ -10,7 +10,7 @@ import {
   House,
   LayoutGrid,
   UserRound,
-} from "lucide-react";
+} from "@/components/icons";
 import { getProfile, getStats, type Stats, type UserProfile } from "@/lib/profile";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
@@ -49,7 +49,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
         <div>
           <Link
             href="/"
-            className="mb-10 inline-block rounded-2xl text-2xl font-black tracking-tight focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="mb-10 inline-block rounded-2xl text-2xl font-bold tracking-tight focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             aria-label={t("nav.logoHome")}
           >
             <span className="text-white">Umai</span>
@@ -64,9 +64,9 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                  className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                     active
-                      ? "bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-clay"
+                      ? "bg-brand-400 text-white shadow-clay"
                       : "text-white/90 hover:bg-white/10 hover:text-white"
                   }`}
                 >
@@ -81,7 +81,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
         <div className="flex flex-col gap-3">
           {/* Mini growth path — same visual metaphor as Home, just compact. */}
           <div className="rounded-blob bg-white/10 p-5">
-            <p className="mb-3 text-xs font-extrabold uppercase tracking-wide text-white/90">
+            <p className="mb-3 text-xs font-bold uppercase tracking-wide text-white/90">
               {t("nav.level")}
             </p>
             <ProgressPath stats={sidebarStats} variant="compact" tone="dark" />
@@ -96,7 +96,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
               startTutorial();
               router.push("/");
             }}
-            className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-extrabold text-white/90 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-white/90 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <HelpCircle className="h-5 w-5" aria-hidden="true" />
             {t("tutorial.replay")}
@@ -107,16 +107,16 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
       {/* ---------- Main area ---------- */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-4 bg-white px-8 py-4 shadow-clay-soft">
-          <p className="truncate text-lg font-extrabold text-ink">
+          <p className="truncate text-lg font-bold text-ink">
             {t("nav.hello", { name: profile?.name ?? "друг" })}{" "}
             <span aria-hidden="true">{profile?.avatar ?? "🦊"}</span>
           </p>
           <Link
             href="/profile"
-            className="flex flex-shrink-0 items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2 text-sm font-extrabold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex flex-shrink-0 items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2 text-sm font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sunny-400 to-sunny-500 text-lg shadow-clay-sunny"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-sunny-400 text-lg shadow-clay-sunny"
               aria-hidden="true"
             >
               <Avatar avatar={profile?.avatar ?? "🦊"} className="h-full w-full" alt="" />

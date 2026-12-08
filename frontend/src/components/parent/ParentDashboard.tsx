@@ -13,7 +13,7 @@ import {
   Sparkles,
   TrendingDown,
   TrendingUp,
-} from "lucide-react";
+} from "@/components/icons";
 import { ApiError, getReadingProfile, type ReadingProfile } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import { localDay } from "@/lib/activity";
@@ -113,7 +113,7 @@ function MetricCard({
 }) {
   return (
     <div className="flex flex-col gap-1.5 rounded-2xl bg-brand-50/60 p-4">
-      <div className="flex items-center gap-1.5 text-utility font-extrabold uppercase tracking-wide text-ink/60">
+      <div className="flex items-center gap-1.5 text-utility font-bold uppercase tracking-wide text-ink/60">
         {icon}
         {title}
       </div>
@@ -160,7 +160,7 @@ function ReadingProfileSection() {
     <section className="flex flex-col gap-4 rounded-blob bg-white p-5 shadow-clay-soft">
       <div className="flex items-center gap-2">
         <BookOpen className="h-5 w-5 text-brand-600" aria-hidden="true" />
-        <h2 className="text-label font-extrabold text-ink/80">
+        <h2 className="text-label font-bold text-ink/80">
           {t("parent.profile.title")}
         </h2>
       </div>
@@ -193,7 +193,7 @@ function ReadingProfileSection() {
           </p>
           {levelUi && (
             <span
-              className={`inline-flex w-fit items-center rounded-full px-3 py-1 text-utility font-extrabold ${levelUi.className}`}
+              className={`inline-flex w-fit items-center rounded-full px-3 py-1 text-utility font-bold ${levelUi.className}`}
             >
               {t(levelUi.key)}
             </span>
@@ -211,7 +211,7 @@ function ReadingProfileSection() {
               }
             >
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-black text-ink">
+                <span className="text-2xl font-bold text-ink">
                   {data.avg_wcpm ?? "—"}
                 </span>
                 <span className="text-utility font-semibold text-ink/60">
@@ -225,7 +225,7 @@ function ReadingProfileSection() {
               icon={<CheckCircle2 className="h-4 w-4 text-mint-600" aria-hidden="true" />}
             >
               <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-black text-ink">
+                <span className="text-2xl font-bold text-ink">
                   {data.accuracy != null ? `${Math.round(data.accuracy)}%` : "—"}
                 </span>
               </div>
@@ -234,7 +234,7 @@ function ReadingProfileSection() {
 
           {data.top_missed_words.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <span className="text-utility font-extrabold uppercase tracking-wide text-ink/60">
+              <span className="text-utility font-bold uppercase tracking-wide text-ink/60">
                 {t("parent.profile.missedWords")}
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -252,7 +252,7 @@ function ReadingProfileSection() {
 
           {data.problem_letters.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <span className="text-utility font-extrabold uppercase tracking-wide text-ink/60">
+              <span className="text-utility font-bold uppercase tracking-wide text-ink/60">
                 {t("parent.profile.letters")}
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -307,7 +307,7 @@ function ScreeningSection() {
     <section className="flex flex-col gap-4 rounded-blob bg-white p-5 shadow-clay-soft">
       <div className="flex items-center gap-2">
         <Sparkles className="h-5 w-5 text-brand-600" aria-hidden="true" />
-        <h2 className="text-label font-extrabold text-ink/80">
+        <h2 className="text-label font-bold text-ink/80">
           Скрининг и рекомендации
         </h2>
       </div>
@@ -327,7 +327,7 @@ function ScreeningSection() {
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 text-2xl">
             📖
           </div>
-          <p className="text-base font-black text-ink">Пока мало данных</p>
+          <p className="text-base font-bold text-ink">Пока мало данных</p>
           <p className="max-w-xs text-sm font-medium text-ink/60">
             Нужны хотя бы две попытки с распознаванием речи на одном языке и
             уровне текста. Самоотчёты сохраняются как занятия, без оценки точности.
@@ -361,7 +361,7 @@ function ScreeningBody({ data }: { data: Screening }) {
           }
         >
           <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-ink">
+            <span className="text-2xl font-bold text-ink">
               {m.wcpm_latest ?? "—"}
             </span>
             <span className="text-utility font-semibold text-ink/60">слов/мин</span>
@@ -382,7 +382,7 @@ function ScreeningBody({ data }: { data: Screening }) {
             <>
               <div className="flex items-baseline gap-1.5">
                 <span
-                  className={`text-2xl font-black ${
+                  className={`text-2xl font-bold ${
                     m.reread_improved ? "text-mint-600" : "text-ink"
                   }`}
                 >
@@ -432,7 +432,7 @@ function ScreeningBody({ data }: { data: Screening }) {
           icon={<Clock className="h-4 w-4 text-sky-600" aria-hidden="true" />}
         >
           <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-ink">{m.sessions_total}</span>
+            <span className="text-2xl font-bold text-ink">{m.sessions_total}</span>
             <span className="text-utility font-semibold text-ink/60">
               сессий · {m.distinct_days} дн.
             </span>
@@ -477,17 +477,17 @@ function ScreeningBody({ data }: { data: Screening }) {
       {/* Recommendation cards */}
       {data.recommendations.length > 0 && (
         <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-1.5 text-label font-extrabold text-ink/80">
+          <div className="flex items-center gap-1.5 text-label font-bold text-ink/80">
             <Lightbulb className="h-4 w-4 text-brand-600" aria-hidden="true" />
             Что делать дома
           </div>
           {data.recommendations.map((r, i) => (
             <div key={i} className="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-clay-soft">
               <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-utility font-black text-brand-600">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-utility font-bold text-brand-600">
                   {i + 1}
                 </span>
-                <p className="text-base font-black text-ink">{r.title}</p>
+                <p className="text-base font-bold text-ink">{r.title}</p>
               </div>
               <p className="text-sm font-medium text-ink/70">{r.why}</p>
               <p className="rounded-xl bg-brand-50/60 p-3 text-sm font-semibold text-ink/80">
@@ -634,11 +634,11 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
               <Avatar avatar={overview.avatar} className="h-full w-full" alt="" />
             </div>
             <div>
-              <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-utility font-extrabold text-brand-600">
+              <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-utility font-bold text-brand-600">
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 Взрослая зона
               </div>
-              <p className="text-heading font-black text-ink">{overview.name}</p>
+              <p className="text-heading font-bold text-ink">{overview.name}</p>
               <p className="text-sm font-semibold text-ink/60">@{overview.nick}</p>
               <p className="text-utility font-medium text-ink/60">
                 Профиль создан: {formatCreatedAt(overview.created_at)}
@@ -657,7 +657,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
         {/* Активность */}
         <section className="flex flex-col gap-3 rounded-blob bg-white p-5 shadow-clay-soft">
           <div className="flex items-center justify-between">
-            <h2 className="text-label font-extrabold text-ink/80">Активность</h2>
+            <h2 className="text-label font-bold text-ink/80">Активность</h2>
             <span className="text-utility font-semibold text-ink/60">
               Серия дней подряд: {streak}
             </span>
@@ -684,18 +684,18 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
 
         {/* Статистика */}
         <section className="flex flex-col gap-3 rounded-blob bg-white p-5 shadow-clay-soft">
-          <h2 className="text-label font-extrabold text-ink/80">Статистика</h2>
+          <h2 className="text-label font-bold text-ink/80">Статистика</h2>
           <div className="grid grid-cols-3 gap-3">
             <div className="flex flex-col items-center gap-1 rounded-2xl bg-brand-50/60 py-3">
-              <span className="text-2xl font-black text-ink">{overview.stats.adapted}</span>
+              <span className="text-2xl font-bold text-ink">{overview.stats.adapted}</span>
               <span className="text-utility font-semibold text-ink/60">Адаптировано</span>
             </div>
             <div className="flex flex-col items-center gap-1 rounded-2xl bg-brand-50/60 py-3">
-              <span className="text-2xl font-black text-ink">{overview.stats.flipped}</span>
+              <span className="text-2xl font-bold text-ink">{overview.stats.flipped}</span>
               <span className="text-utility font-semibold text-ink/60">Карточек</span>
             </div>
             <div className="flex flex-col items-center gap-1 rounded-2xl bg-brand-50/60 py-3">
-              <span className="text-2xl font-black text-ink">{overview.stats.listened}</span>
+              <span className="text-2xl font-bold text-ink">{overview.stats.listened}</span>
               <span className="text-utility font-semibold text-ink/60">Прослушано</span>
             </div>
           </div>
@@ -709,7 +709,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
 
         {/* Управление */}
         <section className="flex flex-col gap-4 rounded-blob bg-white p-5 shadow-clay-soft">
-          <h2 className="text-label font-extrabold text-ink/80">Управление</h2>
+          <h2 className="text-label font-bold text-ink/80">Управление</h2>
 
           <form onSubmit={handleChangePin} className="flex flex-col gap-2">
             <span className="text-sm font-semibold text-ink/60">Сменить PIN ребёнка</span>
@@ -722,12 +722,12 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
                 placeholder="0000"
                 aria-label="Новый PIN"
                 disabled={pinBusy}
-                className="w-28 rounded-2xl border-2 border-brand-100 bg-brand-50/30 px-3 py-2 text-center text-lg font-black tracking-widest text-ink focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
+                className="w-28 rounded-2xl border-2 border-brand-100 bg-brand-50/30 px-3 py-2 text-center text-lg font-bold tracking-widest text-ink focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
               />
               <button
                 type="submit"
                 disabled={pinBusy || pin.length !== 4}
-                className="rounded-2xl bg-brand-500 px-4 py-2 text-sm font-extrabold text-white transition hover:bg-brand-600 disabled:opacity-50"
+                className="rounded-2xl bg-brand-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-brand-600 disabled:opacity-50"
               >
                 {pinBusy ? "Сохраняем…" : "Сохранить"}
               </button>
@@ -751,7 +751,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
               <button
                 type="submit"
                 disabled={codeBusy || code.trim().length < 6}
-                className="rounded-2xl bg-brand-500 px-4 py-2 text-sm font-extrabold text-white transition hover:bg-brand-600 disabled:opacity-50"
+                className="rounded-2xl bg-brand-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-brand-600 disabled:opacity-50"
               >
                 {codeBusy ? "Сохраняем…" : "Сохранить"}
               </button>

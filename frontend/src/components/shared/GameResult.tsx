@@ -9,7 +9,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { RotateCcw, Sparkles, Star } from "lucide-react";
+import { RotateCcw, Sparkles, Star } from "@/components/icons";
 import { useLang } from "@/lib/i18n";
 
 export interface GameResultLabels {
@@ -100,7 +100,7 @@ export default function GameResult({ stars, onRepeat, exitHref, labels }: GameRe
       className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
     >
       {stars >= 2 && <ConfettiBurst />}
-      <div className="rounded-blob bg-gradient-to-br from-coral-400 to-coral-500 p-5 shadow-clay-coral">
+      <div className="rounded-blob bg-coral-400 p-5 shadow-clay-coral">
         <Sparkles className="h-10 w-10 text-white" aria-hidden="true" />
       </div>
       <div className="flex items-center gap-2" role="img" aria-label={starsAria}>
@@ -114,19 +114,19 @@ export default function GameResult({ stars, onRepeat, exitHref, labels }: GameRe
           />
         ))}
       </div>
-      <p className="text-lg font-extrabold text-ink/80">{title}</p>
+      <p className="text-lg font-bold text-ink/80">{title}</p>
       <div className="flex w-full flex-col gap-3 sm:flex-row">
         <button
           type="button"
           onClick={onRepeat}
-          className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-3 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+          className="flex-1 rounded-2xl bg-coral-400 px-6 py-3 text-base font-bold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
         >
           <RotateCcw className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
           {againLabel}
         </button>
         <Link
           href={exitHref}
-          className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+          className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
         >
           {toGamesLabel}
         </Link>

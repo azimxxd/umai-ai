@@ -16,8 +16,8 @@ import {
   Trophy,
   UserRound,
   Wind,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 import { useLang } from "@/lib/i18n";
 import { isNative } from "@/lib/platform";
 import BottomNav from "@/components/mobile/BottomNav";
@@ -34,7 +34,7 @@ type HubSectionId = "speech" | "scan" | "cards" | "reward";
 interface HubAction {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   art?: ActivityArt;
 }
 
@@ -42,7 +42,7 @@ interface HubSection {
   id: HubSectionId;
   title: string;
   description: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   art: ActivityArt;
   tone: ActivityTone;
   actions: HubAction[];
@@ -134,7 +134,7 @@ function HubSectionCard({
               <Icon className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="min-w-0">
-              <span className="block text-heading font-black text-ink">
+              <span className="block text-heading font-bold text-ink">
                 {section.title}
               </span>
               <span className="mt-1 block max-w-[13rem] text-sm font-semibold leading-snug text-ink/70">
@@ -276,7 +276,7 @@ export default function MobileCards({ hideNav = false }: { hideNav?: boolean }) 
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </Link>
           <div>
-            <h1 className="text-lg font-extrabold text-ink">{t("cards.title")}</h1>
+            <h1 className="text-lg font-bold text-ink">{t("cards.title")}</h1>
           </div>
         </header>
 

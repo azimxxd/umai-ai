@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons";
 import TwisterGame from "@/components/speech/TwisterGame";
 
 export default function Page() {
@@ -16,7 +16,7 @@ export default function Page() {
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </Link>
         <div>
-          <h1 className="text-lg font-extrabold text-ink">Скороговорки</h1>
+          <h1 className="text-lg font-bold text-ink">Скороговорки</h1>
           <p className="text-xs font-semibold text-ink/50">
             Повторяй чётко и не спеша
           </p>

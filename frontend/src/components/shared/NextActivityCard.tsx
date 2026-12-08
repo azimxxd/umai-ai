@@ -4,13 +4,13 @@
  * (see lib/suggest.ts) so a child always has one clear goal instead of a
  * menu of activities to choose from. */
 import Link from "next/link";
-import { ArrowRight, BookOpen, Camera, HelpCircle, Layers } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ArrowRight, BookOpen, Camera, HelpCircle, Layers } from "@/components/icons";
+import type { AppIcon } from "@/components/icons";
 import { useLang } from "@/lib/i18n";
 import type { SuggestionKind } from "@/lib/suggest";
 
 const CONFIG: Partial<
-  Record<SuggestionKind, { icon: LucideIcon; titleKey: string; href?: string }>
+  Record<SuggestionKind, { icon: AppIcon; titleKey: string; href?: string }>
 > = {
   start: { icon: Camera, titleKey: "home.next.start.title" },
   read: { icon: BookOpen, titleKey: "home.next.read.title" },
@@ -34,12 +34,12 @@ export default function NextActivityCard({
     return (
       <section
         aria-label={t("home.next.aria")}
-        className={`rounded-blob bg-gradient-to-br from-mint-400 to-mint-500 p-6 text-center shadow-clay-soft ${className}`}
+        className={`rounded-blob bg-mint-400 p-6 text-center shadow-clay-soft ${className}`}
       >
         <p className="text-3xl" aria-hidden="true">
           🎉
         </p>
-        <p className="mt-2 text-lg font-black text-ink-fixed">
+        <p className="mt-2 text-lg font-bold text-ink-fixed">
           {t("home.next.done.title")}
         </p>
         <p className="mt-1 text-sm font-bold text-ink-fixed/80">
@@ -64,10 +64,10 @@ export default function NextActivityCard({
           <Icon className="h-6 w-6" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-utility font-extrabold uppercase tracking-wide text-brand-600">
+          <span className="block text-utility font-bold uppercase tracking-wide text-brand-600">
             {t("home.next.label")}
           </span>
-          <span className="block text-base font-black leading-snug text-ink">
+          <span className="block text-base font-bold leading-snug text-ink">
             {t(cfg.titleKey)}
           </span>
         </span>

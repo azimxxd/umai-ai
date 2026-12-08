@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "@/components/icons";
 import { ApiError } from "@/lib/api";
 import { parentLogin } from "@/lib/parentApi";
 import { setParentNick, setParentToken } from "@/lib/parentAuth";
@@ -40,11 +40,11 @@ export default function ParentLogin({ onSuccess }: { onSuccess: () => void }) {
     <main className="flex min-h-screen items-center justify-center bg-brand-50/40 p-6">
       <div className="flex w-full max-w-sm flex-col items-center gap-6">
         <div className="flex flex-col items-center gap-1 text-center">
-          <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-extrabold text-brand-600 shadow-clay-soft">
+          <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-brand-600 shadow-clay-soft">
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             Взрослая зона
           </div>
-          <h1 className="text-title font-black text-ink">Родительский кабинет</h1>
+          <h1 className="text-title font-bold text-ink">Родительский кабинет</h1>
           <p className="text-sm font-semibold text-ink/60">
             Вход по никнейму ребёнка и родительскому коду
           </p>
@@ -96,7 +96,7 @@ export default function ParentLogin({ onSuccess }: { onSuccess: () => void }) {
           <button
             type="submit"
             disabled={!canSubmit}
-            className="mt-1 rounded-2xl bg-brand-500 px-4 py-3 text-sm font-extrabold text-white shadow-clay-soft transition hover:bg-brand-600 disabled:opacity-50"
+            className="mt-1 rounded-2xl bg-brand-500 px-4 py-3 text-sm font-bold text-white shadow-clay-soft transition hover:bg-brand-600 disabled:opacity-50"
           >
             {busy ? "Входим…" : "Войти"}
           </button>

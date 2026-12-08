@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Volume2 } from "lucide-react";
+import { Mic, Volume2 } from "@/components/icons";
 import { SOUNDS } from "@/data/speech/ru";
 import { useLang } from "@/lib/i18n";
 import { API_URL } from "@/lib/api";
@@ -68,11 +68,11 @@ export default function SoundPicker({
       aria-label={t(ariaLabelKey)}
       className="flex flex-1 flex-col items-center justify-center gap-6 rounded-blob bg-white p-8 text-center shadow-clay-soft"
     >
-      <div className="animate-float rounded-blob bg-gradient-to-br from-coral-400 to-coral-500 p-5 shadow-clay-coral">
+      <div className="animate-float rounded-blob bg-coral-400 p-5 shadow-clay-coral">
         <Mic className="h-9 w-9 text-white" aria-hidden="true" />
       </div>
       <div>
-        <h2 className="text-xl font-extrabold text-ink">{t(titleKey)}</h2>
+        <h2 className="text-xl font-bold text-ink">{t(titleKey)}</h2>
         <p className="mt-1 text-sm font-semibold text-ink/60">
           {t(descriptionKey)}
         </p>
@@ -91,9 +91,9 @@ export default function SoundPicker({
                 type="button"
                 onClick={() => toggle(sound)}
                 aria-pressed={active}
-                className={`flex h-12 flex-1 items-center justify-center rounded-xl text-xl font-black transition focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 ${
+                className={`flex h-12 flex-1 items-center justify-center rounded-xl text-xl font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 ${
                   active
-                    ? "bg-gradient-to-br from-coral-400 to-coral-500 text-white"
+                    ? "bg-coral-400 text-white"
                     : "bg-white text-ink/70 hover:bg-coral-50"
                 }`}
               >
@@ -114,7 +114,7 @@ export default function SoundPicker({
       </div>
       <div className="flex w-full max-w-xs flex-col gap-3">
         {playingSound && (
-          <p className="text-sm font-extrabold text-coral-600" aria-live="polite">
+          <p className="text-sm font-bold text-coral-600" aria-live="polite">
             {t("soundPicker.playing")}
           </p>
         )}
@@ -126,7 +126,7 @@ export default function SoundPicker({
         <button
           type="button"
           onClick={pickOneToday}
-          className="rounded-2xl bg-coral-50 px-6 py-3 text-base font-extrabold text-coral-600 transition hover:bg-coral-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+          className="rounded-2xl bg-coral-50 px-6 py-3 text-base font-bold text-coral-600 transition hover:bg-coral-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
         >
           {t("soundPicker.oneToday")}
         </button>
@@ -134,7 +134,7 @@ export default function SoundPicker({
           type="button"
           disabled={selected.length === 0}
           onClick={() => onDone(selected)}
-          className="rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
+          className="rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
         >
           {t(doneKey)}
         </button>

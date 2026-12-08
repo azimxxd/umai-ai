@@ -5,7 +5,7 @@
  * "level %" bars + "week goal" bars scattered across Home/sidebar — a kid
  * only needs to read dots, not percentages. Reuses profile.ts's existing
  * level math (no new backend, no new stat). */
-import { Star } from "lucide-react";
+import { Star } from "@/components/icons";
 import { getLevel, PAGES_PER_LEVEL, type Stats } from "@/lib/profile";
 import { useLang } from "@/lib/i18n";
 
@@ -53,7 +53,7 @@ export default function ProgressPath({
           }}
         />
         {showLevel && !compact && (
-          <span className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-sunny-400 to-sunny-500 px-3 py-1 text-xs font-black text-ink-fixed shadow-clay-sunny">
+          <span className="flex items-center gap-1.5 rounded-full bg-sunny-400 px-3 py-1 text-xs font-bold text-ink-fixed shadow-clay-sunny">
             <Star className="h-3.5 w-3.5 fill-ink/80" aria-hidden="true" />
             {t("home.level", { level })}
           </span>
@@ -71,7 +71,7 @@ export default function ProgressPath({
                 aria-hidden="true"
                 className={`rounded-full transition-all ${compact ? "h-2.5 w-2.5" : "h-4 w-4"} ${
                   filled
-                    ? "bg-gradient-to-br from-mint-400 to-mint-500"
+                    ? "bg-mint-400"
                     : isNext
                       ? "umai-progress-next bg-white ring-2 ring-sunny-400"
                       : futureDotClass

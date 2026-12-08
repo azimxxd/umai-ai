@@ -3,16 +3,12 @@
 @tailwind utilities;
 
 :root {
-  --font-nunito: "Nunito Variable";
-}
-
-:root {
   color-scheme: light;
 }
 
 body {
-  @apply bg-[#f4f2fb] text-ink antialiased;
-  font-family: var(--font-nunito), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  @apply bg-paper font-sans text-ink antialiased;
+  font-feature-settings: "ss01" 0;
 }
 
 /* ---------- Dark theme (umai.settings.darkTheme) ----------
@@ -24,20 +20,16 @@ body {
 }
 
 .theme-dark body {
-  background-color: #17132a;
+  background-color: #181818;
   color: #f3f0ff;
 }
 
 .theme-dark .bg-confetti {
-  background-image:
-    radial-gradient(circle at 12% 18%, rgba(251, 191, 36, 0.1) 0, transparent 22%),
-    radial-gradient(circle at 85% 12%, rgba(124, 58, 237, 0.16) 0, transparent 24%),
-    radial-gradient(circle at 78% 82%, rgba(52, 211, 153, 0.1) 0, transparent 22%),
-    radial-gradient(circle at 18% 85%, rgba(56, 189, 248, 0.1) 0, transparent 22%);
+  background-image: none;
 }
 
 .theme-dark .bg-white {
-  background-color: #241d3d !important;
+  background-color: #272727 !important;
 }
 
 .theme-dark .text-ink {
@@ -60,39 +52,19 @@ body {
  * Light by default; flips to the dark card surface in dark theme so the
  * near-white text stays readable instead of white-on-white. */
 .card-art-scrim {
-  background-image: linear-gradient(
-    to right,
-    rgba(255, 255, 255, 0.82),
-    rgba(255, 255, 255, 0.45) 45%,
-    rgba(255, 255, 255, 0) 80%
-  );
+  background-color: rgba(255, 255, 255, 0.78);
 }
 .theme-dark .card-art-scrim {
-  background-image: linear-gradient(
-    to right,
-    rgba(36, 29, 61, 0.97),
-    rgba(36, 29, 61, 0.86) 45%,
-    rgba(36, 29, 61, 0.4)
-  );
+  background-color: rgba(255, 255, 255, 0.78);
 }
 
 /* Legibility scrim for the desktop home hero banner (strong left fade so the
  * headline stays readable over the illustration; flips dark in dark theme). */
 .hero-scrim {
-  background-image: linear-gradient(
-    to right,
-    rgba(255, 255, 255, 1),
-    rgba(255, 255, 255, 0.9) 50%,
-    rgba(255, 255, 255, 0.2)
-  );
+  background-color: rgba(255, 255, 255, 0.86);
 }
 .theme-dark .hero-scrim {
-  background-image: linear-gradient(
-    to right,
-    rgba(36, 29, 61, 0.97),
-    rgba(36, 29, 61, 0.88) 50%,
-    rgba(36, 29, 61, 0.25)
-  );
+  background-color: rgba(255, 255, 255, 0.86);
 }
 
 /* Translucent panel sitting over art (expanded action row). */
@@ -101,7 +73,7 @@ body {
   border-color: rgba(255, 255, 255, 0.6);
 }
 .theme-dark .card-art-panel {
-  background-color: rgba(36, 29, 61, 0.86) !important;
+  background-color: rgba(39, 39, 39, 0.86) !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
@@ -144,7 +116,7 @@ body {
     50% { transform: translateY(-5px); }
   }
   .umai-float {
-    animation: umai-float 4.5s ease-in-out infinite;
+    animation: umai-float 4.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   }
 
   /* Soft pulsing ring on the "next step" dot in ProgressPath — points at
@@ -154,7 +126,7 @@ body {
     50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
   }
   .umai-progress-next {
-    animation: umai-progress-pulse 1.8s ease-in-out infinite;
+    animation: umai-progress-pulse 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   }
 }
 
@@ -172,10 +144,10 @@ body {
  * bright-on-dark or wash out their text. Remap each to a translucent tinted
  * dark surface, and lift the colored text a few steps so it stays readable. */
 .theme-dark .bg-brand-50 {
-  background-color: rgba(124, 58, 237, 0.16) !important;
+  background-color: rgba(110, 86, 184, 0.16) !important;
 }
 .theme-dark .bg-brand-100 {
-  background-color: rgba(124, 58, 237, 0.26) !important;
+  background-color: rgba(110, 86, 184, 0.26) !important;
 }
 .theme-dark .bg-coral-50 {
   background-color: rgba(244, 63, 94, 0.16) !important;
@@ -209,35 +181,35 @@ body {
  * classes, so the rules above don't catch them). */
 .theme-dark .bg-brand-50\/30,
 .theme-dark .bg-brand-50\/40 {
-  background-color: rgba(124, 58, 237, 0.1) !important;
+  background-color: rgba(110, 86, 184, 0.1) !important;
 }
 .theme-dark .bg-brand-50\/60 {
-  background-color: rgba(124, 58, 237, 0.14) !important;
+  background-color: rgba(110, 86, 184, 0.14) !important;
 }
 .theme-dark .bg-brand-100\/70 {
-  background-color: rgba(124, 58, 237, 0.2) !important;
+  background-color: rgba(110, 86, 184, 0.2) !important;
 }
 .theme-dark .bg-coral-50\/70 {
   background-color: rgba(244, 63, 94, 0.12) !important;
 }
 
 .theme-dark .bg-white\/60 {
-  background-color: rgba(36, 29, 61, 0.6) !important;
+  background-color: rgba(39, 39, 39, 0.6) !important;
 }
 .theme-dark .bg-white\/75 {
-  background-color: rgba(36, 29, 61, 0.75) !important;
+  background-color: rgba(39, 39, 39, 0.75) !important;
 }
 .theme-dark .bg-white\/70 {
-  background-color: rgba(36, 29, 61, 0.7) !important;
+  background-color: rgba(39, 39, 39, 0.7) !important;
 }
 .theme-dark .bg-white\/80 {
-  background-color: rgba(36, 29, 61, 0.82) !important;
+  background-color: rgba(39, 39, 39, 0.82) !important;
 }
 .theme-dark .bg-white\/90 {
-  background-color: rgba(36, 29, 61, 0.9) !important;
+  background-color: rgba(39, 39, 39, 0.9) !important;
 }
 .theme-dark .bg-white\/95 {
-  background-color: rgba(36, 29, 61, 0.95) !important;
+  background-color: rgba(39, 39, 39, 0.95) !important;
 }
 
 /* Colored text/icons that sit on those tinted chips → lighter in dark. */
@@ -266,16 +238,16 @@ body {
  * background snapped back to its bright light-theme color while the label
  * stayed light-on-dark, so text vanished against the now-bright chip. */
 .theme-dark .hover\:bg-brand-50:hover {
-  background-color: rgba(124, 58, 237, 0.22) !important;
+  background-color: rgba(110, 86, 184, 0.22) !important;
 }
 .theme-dark .hover\:bg-brand-100:hover {
-  background-color: rgba(124, 58, 237, 0.32) !important;
+  background-color: rgba(110, 86, 184, 0.32) !important;
 }
 .theme-dark .hover\:bg-brand-50\/40:hover {
-  background-color: rgba(124, 58, 237, 0.18) !important;
+  background-color: rgba(110, 86, 184, 0.18) !important;
 }
 .theme-dark .hover\:bg-brand-50\/60:hover {
-  background-color: rgba(124, 58, 237, 0.24) !important;
+  background-color: rgba(110, 86, 184, 0.24) !important;
 }
 .theme-dark .hover\:bg-coral-50:hover {
   background-color: rgba(244, 63, 94, 0.22) !important;
@@ -320,11 +292,7 @@ body {
 
 /* Playful blob background for hero/cards */
 .bg-confetti {
-  background-image:
-    radial-gradient(circle at 12% 18%, rgba(251, 191, 36, 0.18) 0, transparent 22%),
-    radial-gradient(circle at 85% 12%, rgba(124, 58, 237, 0.14) 0, transparent 24%),
-    radial-gradient(circle at 78% 82%, rgba(52, 211, 153, 0.16) 0, transparent 22%),
-    radial-gradient(circle at 18% 85%, rgba(56, 189, 248, 0.16) 0, transparent 22%);
+  background-image: none;
 }
 
 /* 3D flip effect for flashcards */
@@ -404,7 +372,7 @@ body {
 .rm-theme-dark {
   --rm-bg: #211a35;
   --rm-text: #f3f0ff;
-  --rm-highlight-bg: #7c3aed;
+  --rm-highlight-bg: #6e56b8;
   --rm-highlight-text: #ffffff;
   --rm-read-bg: #34d399;
   --rm-read-text: #052e1b;
@@ -413,7 +381,7 @@ body {
 .rm-word {
   border-radius: 0.4em;
   padding: 0.03em 0.12em;
-  transition: background 90ms ease-out, color 90ms ease-out, transform 90ms ease-out;
+  transition: background 200ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .rm-word-active {
@@ -445,3 +413,37 @@ body {
     transition: none;
   }
 }
+
+/* ---------- Text styles (ai-design-skills B1) ----------
+ * Every text element should use one of these instead of loose size + weight. */
+@layer components {
+  .heading-1 { @apply text-6xl font-semibold tracking-tight; text-wrap: balance; }
+  .heading-2 { @apply text-5xl font-semibold tracking-tight; text-wrap: balance; }
+  .heading-3 { @apply text-4xl font-semibold tracking-tight; text-wrap: balance; }
+  .heading-4 { @apply text-3xl font-semibold tracking-tight; text-wrap: balance; }
+  .heading-5 { @apply text-2xl font-semibold; text-wrap: balance; }
+  .heading-6 { @apply text-xl font-semibold; text-wrap: balance; }
+  .title-1 { @apply text-xl font-medium; }
+  .title-2 { @apply text-lg font-medium; }
+  .title-3 { @apply text-base font-medium; }
+  .title-4 { @apply text-sm font-medium; }
+  .title-5 { @apply text-xs font-medium; }
+  .body-1 { @apply text-base font-semibold; text-wrap: pretty; }
+  .body-2 { @apply text-base font-medium; text-wrap: pretty; }
+  .body-3 { @apply text-base font-normal; text-wrap: pretty; }
+  .body-4 { @apply text-sm font-semibold; text-wrap: pretty; }
+  .body-5 { @apply text-sm font-medium; text-wrap: pretty; }
+  .body-6 { @apply text-sm font-normal; text-wrap: pretty; }
+  .button-lg { @apply text-lg font-semibold; }
+  .button-md { @apply text-base font-semibold; }
+  .button-sm { @apply text-sm font-semibold; }
+  .button-xsm { @apply text-xs font-semibold; }
+  .caption-1 { @apply text-sm font-medium; }
+  .caption-2 { @apply text-sm font-normal; }
+  .caption-3 { @apply text-xs font-semibold; }
+  .caption-4 { @apply text-xs font-medium; }
+  .caption-5 { @apply text-xs font-normal; }
+}
+
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }

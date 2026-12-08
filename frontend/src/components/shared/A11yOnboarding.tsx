@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sparkles, Type, Wind } from "lucide-react";
+import { Sparkles, Type, Wind } from "@/components/icons";
 import { applySettings, getSettings, saveSettings, type AppSettings } from "@/lib/settings";
 import { useLang } from "@/lib/i18n";
 
@@ -71,14 +71,14 @@ export default function A11yOnboarding() {
           <Sparkles className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <p className="font-black text-ink">{t("a11yOnboarding.title")}</p>
+          <p className="font-bold text-ink">{t("a11yOnboarding.title")}</p>
           <p className="text-sm font-semibold text-ink/60">{t("a11yOnboarding.body")}</p>
         </div>
       </div>
 
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <p className="flex items-center gap-1.5 text-sm font-extrabold text-ink/70">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-ink/70">
             <Wind className="h-4 w-4" aria-hidden="true" />
             {t("a11yOnboarding.reduceMotion")}
           </p>
@@ -101,7 +101,7 @@ export default function A11yOnboarding() {
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <p className="flex items-center gap-1.5 text-sm font-extrabold text-ink/70">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-ink/70">
             <Type className="h-4 w-4" aria-hidden="true" />
             {t("a11yOnboarding.largerText")}
           </p>
@@ -128,14 +128,14 @@ export default function A11yOnboarding() {
         <button
           type="button"
           onClick={finish}
-          className="min-h-11 rounded-2xl px-4 py-2 text-sm font-extrabold text-ink/60 transition hover:bg-ink/5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="min-h-11 rounded-2xl px-4 py-2 text-sm font-bold text-ink/60 transition hover:bg-ink/5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           {t("a11yOnboarding.skip")}
         </button>
         <button
           type="button"
           onClick={finish}
-          className="min-h-11 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-5 py-2 text-sm font-extrabold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="min-h-11 rounded-2xl bg-brand-400 px-5 py-2 text-sm font-bold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           {t("a11yOnboarding.done")}
         </button>

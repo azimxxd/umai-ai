@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Sparkles, Star, Trophy } from "lucide-react";
+import { Sparkles, Star, Trophy } from "@/components/icons";
 import type { KeyTerm } from "@/lib/api";
 import { getHistory } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
@@ -155,10 +155,10 @@ export default function QuizGame() {
         aria-label="Недостаточно терминов"
         className="flex flex-1 flex-col items-center justify-center gap-4 rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
-        <div className="animate-float rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-5 shadow-clay-sunny">
+        <div className="animate-float rounded-blob bg-sunny-400 p-5 shadow-clay-sunny">
           <Sparkles className="h-9 w-9 text-ink-fixed" aria-hidden="true" />
         </div>
-        <p className="text-lg font-extrabold text-ink/80">
+        <p className="text-lg font-bold text-ink/80">
           Пока маловато слов для квиза
         </p>
         <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
@@ -167,7 +167,7 @@ export default function QuizGame() {
         </p>
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-6 py-3 text-base font-extrabold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="inline-flex items-center gap-2 rounded-2xl bg-brand-400 px-6 py-3 text-base font-bold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           <Sparkles className="h-5 w-5" aria-hidden="true" />
           Сначала адаптируй страницу
@@ -184,7 +184,7 @@ export default function QuizGame() {
         className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
         <Celebration active={stars >= 2} />
-        <div className="rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-5 shadow-clay-sunny">
+        <div className="rounded-blob bg-sunny-400 p-5 shadow-clay-sunny">
           <Trophy className="h-10 w-10 text-ink-fixed" aria-hidden="true" />
         </div>
         <div
@@ -204,7 +204,7 @@ export default function QuizGame() {
             />
           ))}
         </div>
-        <p className="text-2xl font-black text-ink">
+        <p className="text-2xl font-bold text-ink">
           {correctCount} из {round.length}
         </p>
         <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
@@ -220,13 +220,13 @@ export default function QuizGame() {
           <button
             type="button"
             onClick={() => setRoundKey((k) => k + 1)}
-            className="flex-1 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-6 py-3 text-base font-extrabold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex-1 rounded-2xl bg-brand-400 px-6 py-3 text-base font-bold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             Ещё раз
           </button>
           <Link
             href="/cards"
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             Назад
           </Link>
@@ -264,7 +264,7 @@ export default function QuizGame() {
     >
       {/* ---------- Progress ---------- */}
       <div>
-        <div className="mb-1.5 flex items-center justify-between text-xs font-extrabold text-ink/60">
+        <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-ink/60">
           <span>
             Вопрос {step + 1} из {round.length}
           </span>
@@ -274,18 +274,18 @@ export default function QuizGame() {
         </div>
         <div className="h-2.5 w-full overflow-hidden rounded-full bg-brand-50">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600 transition-all duration-300"
+            className="h-full rounded-full bg-brand-400 transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
       </div>
 
       {/* ---------- Term ---------- */}
-      <div className="flex flex-col items-center gap-2 rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 px-6 py-8 text-center shadow-clay">
-        <p className="text-xs font-extrabold uppercase tracking-widest text-white/90">
+      <div className="flex flex-col items-center gap-2 rounded-blob bg-brand-400 px-6 py-8 text-center shadow-clay">
+        <p className="text-xs font-bold uppercase tracking-widest text-white/90">
           Что означает это слово?
         </p>
-        <p className="text-3xl font-black leading-snug text-white">
+        <p className="text-3xl font-bold leading-snug text-white">
           {question.term}
         </p>
       </div>

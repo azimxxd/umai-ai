@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, ImageIcon, Images, Upload } from "lucide-react";
+import { Camera, ImageIcon, Images, Upload } from "@/components/icons";
 import { isNative, takePhoto } from "@/lib/platform";
 
 export default function UploadZone({
@@ -48,10 +48,10 @@ export default function UploadZone({
           />
         ) : (
           <div className="flex flex-col items-center gap-3">
-            <div className="animate-float rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-5 shadow-clay">
+            <div className="animate-float rounded-blob bg-brand-400 p-5 shadow-clay">
               <Upload className="h-9 w-9 text-white" aria-hidden="true" />
             </div>
-            <p className="text-lg font-extrabold text-ink">
+            <p className="text-lg font-bold text-ink">
               Загрузи скан страницы учебника
             </p>
             <p className="flex items-center gap-1 rounded-full bg-sunny-100 px-3 py-1 text-xs font-bold text-ink/60">
@@ -69,7 +69,7 @@ export default function UploadZone({
               const photo = await takePhoto();
               if (photo) onFile(photo);
             }}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-4 py-3 text-sm font-extrabold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-400 px-4 py-3 text-sm font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Camera className="h-4 w-4" aria-hidden="true" />
             Сфотографировать
@@ -78,7 +78,7 @@ export default function UploadZone({
             type="button"
             disabled={disabled}
             onClick={() => inputRef.current?.click()}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-extrabold text-ink/70 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-bold text-ink/70 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Images className="h-4 w-4" aria-hidden="true" />
             Выбрать из галереи
@@ -130,10 +130,10 @@ export default function UploadZone({
         />
       ) : (
         <div className="flex flex-col items-center gap-3">
-          <div className="animate-float rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-5 shadow-clay">
+          <div className="animate-float rounded-blob bg-brand-400 p-5 shadow-clay">
             <Upload className="h-9 w-9 text-white" aria-hidden="true" />
           </div>
-          <p className="text-lg font-extrabold text-ink">
+          <p className="text-lg font-bold text-ink">
             Перетащи скан страницы сюда
           </p>
           <p className="text-sm font-semibold text-ink/60">

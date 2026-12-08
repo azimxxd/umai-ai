@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Sparkles, UserRound } from "lucide-react";
+import { KeyRound, Sparkles, UserRound } from "@/components/icons";
 import { AVATARS } from "@/lib/profile";
 import { clearGuest, setGuest, setToken } from "@/lib/auth";
 import { login, register, recover, type AuthResponse } from "@/lib/authApi";
@@ -94,10 +94,10 @@ export default function MobileLogin() {
     <main className="bg-confetti flex min-h-screen flex-col items-center gap-6 p-6 pb-10">
       <LangSwitch className="self-end" />
       <div className="flex flex-col items-center gap-2">
-        <div className="animate-float flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-sunny-400 to-sunny-500 text-3xl shadow-clay-sunny">
+        <div className="animate-float flex h-16 w-16 items-center justify-center rounded-full bg-sunny-400 text-3xl shadow-clay-sunny">
           <Sparkles className="h-8 w-8 text-ink" aria-hidden="true" />
         </div>
-        <h1 className="text-center text-2xl font-black text-ink">
+        <h1 className="text-center text-2xl font-bold text-ink">
           {mode === "login" && t("login.title.login")}
           {mode === "register" && t("login.title.register")}
           {mode === "recover" && t("login.title.recover")}
@@ -111,7 +111,7 @@ export default function MobileLogin() {
       >
         {/* Nick */}
         <label className="flex flex-col gap-2">
-          <span className="flex items-center gap-1.5 text-sm font-extrabold text-ink/60">
+          <span className="flex items-center gap-1.5 text-sm font-bold text-ink/60">
             <UserRound className="h-4 w-4" aria-hidden="true" />
             {t("login.nick.label")}
           </span>
@@ -124,14 +124,14 @@ export default function MobileLogin() {
             placeholder={t("login.nick.label")}
             aria-label={t("login.nick.label")}
             disabled={busy}
-            className="rounded-2xl border-2 border-brand-100 bg-brand-50/40 px-4 py-3 text-center text-2xl font-black text-ink placeholder-ink/30 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
+            className="rounded-2xl border-2 border-brand-100 bg-brand-50/40 px-4 py-3 text-center text-2xl font-bold text-ink placeholder-ink/30 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
           />
         </label>
 
         {mode === "register" && (
           <>
             <label className="flex flex-col gap-2">
-              <span className="text-sm font-extrabold text-ink/60">
+              <span className="text-sm font-bold text-ink/60">
                 {t("login.name.label")}
               </span>
               <input
@@ -141,7 +141,7 @@ export default function MobileLogin() {
                 placeholder={t("login.name.placeholder")}
                 aria-label={t("login.name.placeholder")}
                 disabled={busy}
-                className="rounded-2xl border-2 border-brand-100 bg-brand-50/40 px-4 py-3 text-center text-lg font-extrabold text-ink placeholder-ink/30 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
+                className="rounded-2xl border-2 border-brand-100 bg-brand-50/40 px-4 py-3 text-center text-lg font-bold text-ink placeholder-ink/30 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
               />
             </label>
 
@@ -161,7 +161,7 @@ export default function MobileLogin() {
                   disabled={busy}
                   className={`flex h-12 w-12 items-center justify-center rounded-2xl text-2xl transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-60 ${
                     avatar === a
-                      ? "bg-gradient-to-br from-brand-400 to-brand-600 shadow-clay"
+                      ? "bg-brand-400 shadow-clay"
                       : "bg-brand-50 hover:bg-brand-100"
                   }`}
                 >
@@ -171,7 +171,7 @@ export default function MobileLogin() {
             </div>
 
             <label className="flex flex-col gap-2">
-              <span className="text-sm font-extrabold text-ink/60">
+              <span className="text-sm font-bold text-ink/60">
                 {t("login.parentCode.register.label")}
               </span>
               <input
@@ -181,7 +181,7 @@ export default function MobileLogin() {
                 placeholder={t("login.parentCode.placeholder")}
                 aria-label={t("login.parentCode.recover.label")}
                 disabled={busy}
-                className="rounded-2xl border-2 border-brand-100 bg-brand-50/40 px-4 py-3 text-center text-lg font-extrabold text-ink placeholder-ink/30 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
+                className="rounded-2xl border-2 border-brand-100 bg-brand-50/40 px-4 py-3 text-center text-lg font-bold text-ink placeholder-ink/30 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
               />
               <span className="text-center text-xs font-semibold text-ink/60">
                 {t("login.parentCode.hint")}
@@ -192,7 +192,7 @@ export default function MobileLogin() {
 
         {mode === "recover" && (
           <label className="flex flex-col gap-2">
-            <span className="flex items-center gap-1.5 text-sm font-extrabold text-ink/60">
+            <span className="flex items-center gap-1.5 text-sm font-bold text-ink/60">
               <KeyRound className="h-4 w-4" aria-hidden="true" />
               {t("login.parentCode.recover.label")}
             </span>
@@ -203,14 +203,14 @@ export default function MobileLogin() {
               placeholder={t("login.parentCode.recover.label")}
               aria-label={t("login.parentCode.recover.label")}
               disabled={busy}
-              className="rounded-2xl border-2 border-brand-100 bg-brand-50/40 px-4 py-3 text-center text-lg font-extrabold text-ink placeholder-ink/30 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
+              className="rounded-2xl border-2 border-brand-100 bg-brand-50/40 px-4 py-3 text-center text-lg font-bold text-ink placeholder-ink/30 focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
             />
           </label>
         )}
 
         {/* PIN */}
         <div className="flex flex-col items-center gap-2">
-          <span className="text-sm font-extrabold text-ink/60">
+          <span className="text-sm font-bold text-ink/60">
             {mode === "recover" ? t("login.pin.newLabel") : t("login.pin.label")}
           </span>
           <PinPad value={pin} onChange={onPinChange} disabled={busy || !canType} />
@@ -219,7 +219,7 @@ export default function MobileLogin() {
         {error && (
           <div
             role="alert"
-            className="rounded-2xl bg-gradient-to-br from-rose-100 to-rose-50 px-4 py-3 text-center text-sm font-extrabold text-rose-600 shadow-clay-soft"
+            className="rounded-2xl bg-rose-100 px-4 py-3 text-center text-sm font-bold text-rose-600 shadow-clay-soft"
           >
             {error}
           </div>
@@ -233,7 +233,7 @@ export default function MobileLogin() {
       </div>
 
       {/* Mode switch links */}
-      <div className="flex flex-col items-center gap-2 text-sm font-extrabold">
+      <div className="flex flex-col items-center gap-2 text-sm font-bold">
         {mode === "login" && (
           <>
             <button
@@ -270,7 +270,7 @@ export default function MobileLogin() {
           setGuest();
           router.push("/");
         }}
-        className="mt-2 rounded-2xl bg-white/70 px-5 py-2.5 text-sm font-extrabold text-ink/60 shadow-clay-soft transition hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        className="mt-2 rounded-2xl bg-white/70 px-5 py-2.5 text-sm font-bold text-ink/60 shadow-clay-soft transition hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
       >
         {t("login.guest")}
       </button>

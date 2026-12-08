@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, Loader2, RotateCcw, Sparkles, Volume2 } from "lucide-react";
+import { ArrowRight, Check, Loader2, RotateCcw, Sparkles, Volume2 } from "@/components/icons";
 import Celebration from "@/components/shared/Celebration";
 import { API_URL, ApiError, type KeyTerm } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
@@ -247,7 +247,7 @@ export default function WordDrill({
     return (
       <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center">
         <Loader2 className="h-8 w-8 animate-spin text-brand-500" aria-hidden="true" />
-        <p className="text-base font-extrabold text-ink/70">{t("result.drill.loading")}</p>
+        <p className="text-base font-bold text-ink/70">{t("result.drill.loading")}</p>
       </div>
     );
   }
@@ -255,8 +255,8 @@ export default function WordDrill({
   if (state === "error") {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-2xl bg-coral-50 px-5 py-6 text-center">
-        <p className="text-base font-extrabold text-ink">{t(errorKey)}</p>
-        <button type="button" onClick={() => void load()} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-extrabold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">
+        <p className="text-base font-bold text-ink">{t(errorKey)}</p>
+        <button type="button" onClick={() => void load()} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
           {t("result.drill.retry")}
         </button>
@@ -265,16 +265,16 @@ export default function WordDrill({
   }
 
   if (state === "empty") {
-    return <div className="mx-auto max-w-md rounded-2xl bg-sunny-100 px-5 py-6 text-center text-base font-extrabold text-ink">{t("result.drill.empty")}</div>;
+    return <div className="mx-auto max-w-md rounded-2xl bg-sunny-100 px-5 py-6 text-center text-base font-bold text-ink">{t("result.drill.empty")}</div>;
   }
 
   if (finished) {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-8 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-mint-100 text-mint-600 shadow-clay-soft"><Check className="h-8 w-8" aria-hidden="true" /></div>
-        <p className="text-2xl font-black text-ink">{t("result.drill.finished", { n: words.length })}</p>
-        <button type="button" onClick={onStartReading} className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-5 py-3 text-base font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">{t("result.drill.readPage")}</button>
-        <button type="button" onClick={resetProgress} className="h-11 rounded-xl bg-white px-5 text-sm font-extrabold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">{t("result.drill.restart")}</button>
+        <p className="text-2xl font-bold text-ink">{t("result.drill.finished", { n: words.length })}</p>
+        <button type="button" onClick={onStartReading} className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-mint-400 px-5 py-3 text-base font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">{t("result.drill.readPage")}</button>
+        <button type="button" onClick={resetProgress} className="h-11 rounded-xl bg-white px-5 text-sm font-bold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">{t("result.drill.restart")}</button>
       </div>
     );
   }
@@ -282,7 +282,7 @@ export default function WordDrill({
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-black uppercase tracking-wide text-ink/60">{progressLabel}</p>
+        <p className="text-sm font-bold uppercase tracking-wide text-ink/60">{progressLabel}</p>
         <div className="flex gap-1" aria-hidden="true">
           {words.map((word, i) => <span key={`${word.word}-${i}`} className={`h-2 w-7 rounded-full ${i <= index ? "bg-mint-400" : "bg-slate-200"}`} />)}
         </div>
@@ -293,9 +293,9 @@ export default function WordDrill({
 
         {step === "listen" && (
           <div className="flex min-h-56 flex-col items-center justify-center gap-5 text-center">
-            <p className="text-sm font-extrabold uppercase tracking-widest text-brand-600">{t("result.drill.stepListen")}</p>
-            <p className="text-4xl font-black text-ink">{current.word}</p>
-            <button type="button" onClick={playCurrent} className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-7 text-lg font-extrabold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">
+            <p className="text-sm font-bold uppercase tracking-widest text-brand-600">{t("result.drill.stepListen")}</p>
+            <p className="text-4xl font-bold text-ink">{current.word}</p>
+            <button type="button" onClick={playCurrent} className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-brand-400 px-7 text-lg font-bold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">
               <Volume2 className="h-6 w-6" aria-hidden="true" />
               {t("result.drill.listen")}
             </button>
@@ -304,44 +304,44 @@ export default function WordDrill({
 
         {step === "syllables" && (
           <div className="flex min-h-56 flex-col items-center justify-center gap-6 text-center">
-            <p className="text-sm font-extrabold uppercase tracking-widest text-brand-600">{t("result.drill.stepSyllables")}</p>
+            <p className="text-sm font-bold uppercase tracking-widest text-brand-600">{t("result.drill.stepSyllables")}</p>
             <div className="flex flex-wrap justify-center gap-2">
-              {current.syllables.map((syllable, i) => <span key={`${syllable}-${i}`} className={`rounded-2xl px-4 py-3 text-3xl font-black transition-all duration-300 ${activeSyllable === i ? "scale-110 bg-sunny-400 text-ink-fixed shadow-clay-sunny" : "bg-brand-50 text-brand-700"}`}>{syllable}</span>)}
+              {current.syllables.map((syllable, i) => <span key={`${syllable}-${i}`} className={`rounded-2xl px-4 py-3 text-3xl font-bold transition-all duration-300 ${activeSyllable === i ? "scale-110 bg-sunny-400 text-ink-fixed shadow-clay-sunny" : "bg-brand-50 text-brand-700"}`}>{syllable}</span>)}
             </div>
           </div>
         )}
 
         {step === "build" && (
           <div className="flex min-h-56 flex-col items-center justify-center gap-5 text-center">
-            <p className="text-sm font-extrabold uppercase tracking-widest text-brand-600">{t("result.drill.stepBuild")}</p>
-            <div className="flex min-h-14 flex-wrap justify-center gap-1 text-3xl font-black text-ink">{current.syllables.slice(0, buildProgress).map((part, i) => <span key={`${part}-${i}`}>{part}</span>)}</div>
+            <p className="text-sm font-bold uppercase tracking-widest text-brand-600">{t("result.drill.stepBuild")}</p>
+            <div className="flex min-h-14 flex-wrap justify-center gap-1 text-3xl font-bold text-ink">{current.syllables.slice(0, buildProgress).map((part, i) => <span key={`${part}-${i}`}>{part}</span>)}</div>
             <div className={`flex flex-wrap justify-center gap-3 ${shake ? "drill-shake" : ""}`}>
-              {shuffledSyllables.map((syllable) => <button key={syllable.originalIndex} type="button" disabled={usedSyllableIds.includes(syllable.originalIndex)} onClick={() => chooseSyllable(syllable.originalIndex, syllable.text)} className="min-h-14 rounded-2xl bg-brand-50 px-5 text-2xl font-black text-brand-700 shadow-clay-soft transition hover:scale-105 disabled:opacity-30 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">{syllable.text}</button>)}
+              {shuffledSyllables.map((syllable) => <button key={syllable.originalIndex} type="button" disabled={usedSyllableIds.includes(syllable.originalIndex)} onClick={() => chooseSyllable(syllable.originalIndex, syllable.text)} className="min-h-14 rounded-2xl bg-brand-50 px-5 text-2xl font-bold text-brand-700 shadow-clay-soft transition hover:scale-105 disabled:opacity-30 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">{syllable.text}</button>)}
             </div>
           </div>
         )}
 
         {step === "phrase" && (
           <div className="flex min-h-56 flex-col items-center justify-center gap-6 text-center">
-            <p className="text-sm font-extrabold uppercase tracking-widest text-brand-600">{t("result.drill.stepPhrase")}</p>
-            <p className="text-xl font-extrabold leading-relaxed text-ink/75">{phraseParts(current.phrase, current.word).map((part, i) => part.match ? <mark key={i} className="rounded-lg bg-sunny-300 px-1 text-ink-fixed">{part.text}</mark> : <span key={i}>{part.text}</span>)}</p>
-            <button type="button" onClick={() => setStep(meaningOptions.length >= 2 && current.correct_meaning ? "meaning" : "celebrate")} className="flex min-h-12 items-center gap-2 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-6 font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">{t("result.drill.continue")}<ArrowRight className="h-5 w-5" aria-hidden="true" /></button>
+            <p className="text-sm font-bold uppercase tracking-widest text-brand-600">{t("result.drill.stepPhrase")}</p>
+            <p className="text-xl font-bold leading-relaxed text-ink/75">{phraseParts(current.phrase, current.word).map((part, i) => part.match ? <mark key={i} className="rounded-lg bg-sunny-300 px-1 text-ink-fixed">{part.text}</mark> : <span key={i}>{part.text}</span>)}</p>
+            <button type="button" onClick={() => setStep(meaningOptions.length >= 2 && current.correct_meaning ? "meaning" : "celebrate")} className="flex min-h-12 items-center gap-2 rounded-2xl bg-mint-400 px-6 font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">{t("result.drill.continue")}<ArrowRight className="h-5 w-5" aria-hidden="true" /></button>
           </div>
         )}
 
         {step === "meaning" && (
           <div className="flex min-h-56 flex-col items-center justify-center gap-4 text-center">
-            <p className="text-sm font-extrabold uppercase tracking-widest text-brand-600">{t("result.drill.stepMeaning")}</p>
-            <p className="text-3xl font-black text-ink">{current.word}</p>
+            <p className="text-sm font-bold uppercase tracking-widest text-brand-600">{t("result.drill.stepMeaning")}</p>
+            <p className="text-3xl font-bold text-ink">{current.word}</p>
             <div className={`flex w-full flex-col gap-3 ${shake ? "drill-shake" : ""}`}>{meaningOptions.map((option) => <button key={option} type="button" onClick={() => chooseMeaning(option)} className="rounded-2xl bg-slate-50 px-5 py-4 text-left text-base font-bold leading-snug text-ink/80 shadow-clay-soft transition hover:bg-brand-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300">{option}</button>)}</div>
           </div>
         )}
 
         {step === "celebrate" && (
           <div className="flex min-h-56 flex-col items-center justify-center gap-4 text-center">
-            <div className="animate-float rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-5 shadow-clay-sunny"><Sparkles className="h-9 w-9 text-ink-fixed" aria-hidden="true" /></div>
-            <p className="text-3xl font-black text-ink">{t("result.drill.celebration")}</p>
-            <p className="text-base font-extrabold text-ink/60">{t("result.drill.wordProgress", { current: index + 1, total: words.length })}</p>
+            <div className="animate-float rounded-blob bg-sunny-400 p-5 shadow-clay-sunny"><Sparkles className="h-9 w-9 text-ink-fixed" aria-hidden="true" /></div>
+            <p className="text-3xl font-bold text-ink">{t("result.drill.celebration")}</p>
+            <p className="text-base font-bold text-ink/60">{t("result.drill.wordProgress", { current: index + 1, total: words.length })}</p>
           </div>
         )}
       </section>

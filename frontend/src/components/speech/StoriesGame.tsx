@@ -19,7 +19,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play, RotateCcw, Volume2, Mic, Square, ThumbsUp } from "lucide-react";
+import { Pause, Play, RotateCcw, Volume2, Mic, Square, ThumbsUp } from "@/components/icons";
 import { API_URL } from "@/lib/api";
 import {
   postTTS,
@@ -184,7 +184,7 @@ function StoryReader({ story, lang, onDone, doneLabel, labels }: StoryReaderProp
   return (
     <div className="flex flex-1 flex-col gap-5">
       {/* Story text (read-mode scale: 20px, lh 1.8) */}
-      <div className="rounded-blob bg-gradient-to-br from-coral-50 to-white px-5 py-6 shadow-clay-soft">
+      <div className="rounded-blob bg-coral-50 px-5 py-6 shadow-clay-soft">
         <p
           className="font-bold text-ink"
           style={{ fontSize: "1.25rem", lineHeight: 1.8, letterSpacing: "0.02em" }}
@@ -215,7 +215,7 @@ function StoryReader({ story, lang, onDone, doneLabel, labels }: StoryReaderProp
           className="flex items-center justify-center gap-3 rounded-2xl bg-white px-6 py-5 shadow-clay-soft"
         >
           <span className="h-6 w-6 animate-spin rounded-full border-4 border-coral-200 border-t-coral-500" />
-          <span className="text-sm font-extrabold text-ink/60">{labels.loading}</span>
+          <span className="text-sm font-bold text-ink/60">{labels.loading}</span>
         </div>
       ) : hasAudio ? (
         <div className="flex items-center gap-3">
@@ -231,7 +231,7 @@ function StoryReader({ story, lang, onDone, doneLabel, labels }: StoryReaderProp
             type="button"
             onClick={handlePlayPause}
             aria-label={isPlaying ? labels.pause : labels.play}
-            className="flex h-16 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+            className="flex h-16 flex-1 items-center justify-center gap-2 rounded-2xl bg-coral-400 px-6 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             {isPlaying ? (
               <Pause className="h-7 w-7" aria-hidden="true" />
@@ -256,7 +256,7 @@ function StoryReader({ story, lang, onDone, doneLabel, labels }: StoryReaderProp
       <button
         type="button"
         onClick={onDone}
-        className="mt-auto min-h-[56px] rounded-2xl bg-white px-6 py-4 text-base font-extrabold text-coral-600 shadow-clay-soft transition hover:scale-[1.01] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+        className="mt-auto min-h-[56px] rounded-2xl bg-white px-6 py-4 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.01] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
       >
         {doneLabel}
       </button>
@@ -356,25 +356,25 @@ function QuestionPhase({ story, lang, onComplete, t }: QuestionPhaseProps) {
 
   return (
     <div className="flex flex-1 flex-col gap-5">
-      <div className="flex flex-col gap-1 text-sm font-extrabold text-ink/70">
+      <div className="flex flex-col gap-1 text-sm font-bold text-ink/70">
         <span>{t("stories.qStatus", { current: index + 1, total })}</span>
       </div>
       <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-coral-400 to-coral-500 transition-all duration-300"
+          className="h-full rounded-full bg-coral-400 transition-all duration-300"
           style={{ width: `${Math.round((index / total) * 100)}%` }}
         />
       </div>
 
       {/* Question + speaker + hint picture (secondary) */}
-      <div className="flex flex-col items-center gap-4 rounded-blob bg-gradient-to-br from-coral-50 to-white px-5 py-7 text-center shadow-clay-soft">
-        <p className="text-2xl font-black leading-snug text-ink">{question.q}</p>
+      <div className="flex flex-col items-center gap-4 rounded-blob bg-coral-50 px-5 py-7 text-center shadow-clay-soft">
+        <p className="text-2xl font-bold leading-snug text-ink">{question.q}</p>
         <button
           type="button"
           onClick={() => void tts.play(question.q)}
           disabled={tts.loading}
           aria-label={t("voice.listen")}
-          className="inline-flex min-h-[56px] items-center gap-2 rounded-2xl bg-coral-50 px-6 py-3 text-base font-extrabold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+          className="inline-flex min-h-[56px] items-center gap-2 rounded-2xl bg-coral-50 px-6 py-3 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
         >
           <Volume2 className="h-5 w-5" aria-hidden="true" />
           {tts.loading ? t("stories.loading") : t("voice.listen")}
@@ -387,13 +387,13 @@ function QuestionPhase({ story, lang, onComplete, t }: QuestionPhaseProps) {
       {/* Voice answer / self-assessment */}
       {revealed ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl bg-mint-50 px-5 py-4 text-center">
-          <p className="text-base font-extrabold text-ink/80">
+          <p className="text-base font-bold text-ink/80">
             {t("stories.answerIs", { answer: primaryAnswer })}
           </p>
           <button
             type="button"
             onClick={() => goNext(false)}
-            className="min-h-[56px] rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-8 py-3 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+            className="min-h-[56px] rounded-2xl bg-coral-400 px-8 py-3 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             {t("stories.next")}
           </button>
@@ -412,7 +412,7 @@ function QuestionPhase({ story, lang, onComplete, t }: QuestionPhaseProps) {
             <button
               type="button"
               onClick={voice.stop}
-              className="min-h-[56px] rounded-2xl bg-coral-100 px-6 py-4 text-base font-extrabold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="min-h-[56px] rounded-2xl bg-coral-100 px-6 py-4 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <Square className="mr-2 inline h-5 w-5" aria-hidden="true" />
               {t("voice.stop")}
@@ -421,7 +421,7 @@ function QuestionPhase({ story, lang, onComplete, t }: QuestionPhaseProps) {
             <button
               type="button"
               onClick={voice.start}
-              className="min-h-[56px] rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="min-h-[56px] rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <Mic className="mr-2 inline h-5 w-5" aria-hidden="true" />
               {t("voice.tryIt")}
@@ -431,14 +431,14 @@ function QuestionPhase({ story, lang, onComplete, t }: QuestionPhaseProps) {
       ) : (
         // No mic: soft self-assessment (mirrors TwisterGame no-mic fallback).
         <div className="flex flex-col gap-2">
-          <p className="text-center text-base font-extrabold text-ink/70">
+          <p className="text-center text-base font-bold text-ink/70">
             {t("stories.answerIs", { answer: primaryAnswer })}
           </p>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => goNext(true)}
-              className="min-h-[56px] flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-4 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="min-h-[56px] flex-1 rounded-2xl bg-coral-400 px-4 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <ThumbsUp className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
               {t("voice.self.ok")}
@@ -446,7 +446,7 @@ function QuestionPhase({ story, lang, onComplete, t }: QuestionPhaseProps) {
             <button
               type="button"
               onClick={() => goNext(false)}
-              className="min-h-[56px] flex-1 rounded-2xl bg-slate-100 px-4 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="min-h-[56px] flex-1 rounded-2xl bg-slate-100 px-4 py-4 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <RotateCcw className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
               {t("voice.self.retry")}
@@ -500,19 +500,19 @@ export default function StoriesGame() {
         aria-label={t("stories.pick.aria")}
         className="flex flex-1 flex-col gap-4 rounded-blob bg-white p-6 shadow-clay-soft"
       >
-        <p className="text-lg font-extrabold text-ink/80">{t("stories.pick.title")}</p>
+        <p className="text-lg font-bold text-ink/80">{t("stories.pick.title")}</p>
         <div className="flex flex-col gap-3">
           {STORIES.map((story) => (
             <button
               key={story.id}
               type="button"
               onClick={() => setPhase({ kind: "read", story })}
-              className="flex min-h-[56px] items-center gap-3 rounded-blob bg-gradient-to-br from-coral-50 to-white px-5 py-5 text-left shadow-clay-soft transition hover:scale-[1.01] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="flex min-h-[56px] items-center gap-3 rounded-blob bg-coral-50 px-5 py-5 text-left shadow-clay-soft transition hover:scale-[1.01] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-coral-500 shadow-clay-soft">
                 <Volume2 className="h-6 w-6" aria-hidden="true" />
               </span>
-              <span className="text-xl font-black text-ink">{story.title}</span>
+              <span className="text-xl font-bold text-ink">{story.title}</span>
             </button>
           ))}
         </div>
@@ -526,7 +526,7 @@ export default function StoriesGame() {
         aria-label={t("stories.read.aria")}
         className="flex flex-1 flex-col rounded-blob bg-white p-6 shadow-clay-soft"
       >
-        <h2 className="mb-4 text-xl font-black text-ink">{phase.story.title}</h2>
+        <h2 className="mb-4 text-xl font-bold text-ink">{phase.story.title}</h2>
         <StoryReader
           story={phase.story}
           lang={lang}

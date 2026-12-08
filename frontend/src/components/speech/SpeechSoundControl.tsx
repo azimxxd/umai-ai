@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Settings2 } from "lucide-react";
+import { Settings2 } from "@/components/icons";
 import {
   getSpeechSettings,
   hasCompletedSpeechOnboarding,
@@ -54,7 +54,7 @@ export default function SpeechSoundControl({ children }: { children: ReactNode }
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3 rounded-2xl bg-coral-50/70 px-4 py-3">
         <div className="min-w-0">
-          <p className="text-label font-extrabold text-ink">{t("speech.settings.title")}</p>
+          <p className="text-label font-bold text-ink">{t("speech.settings.title")}</p>
           <p className="truncate text-utility font-semibold text-ink/60">
             {sounds.length > 0 ? sounds.join(", ") : t("speech.settings.empty")}
           </p>

@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/nunito/wght.css";
+import "@fontsource-variable/geist/wght.css";
 import "./globals.css";
 import AuthGate from "@/components/AuthGate";
 import SwRegister from "@/components/SwRegister";
 
 export const metadata: Metadata = {
-  title: "Umai.AI — учимся без барьеров",
+  title: "Umai.AI: учимся без барьеров",
   description:
     "Адаптация школьных учебников для детей с особыми образовательными потребностями: дислексия, СДВГ, задержки речи.",
   manifest: "/manifest.json",
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#7c3aed",
+  themeColor: "#6e56b8",
   width: "device-width",
   initialScale: 1,
 };
@@ -27,10 +27,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ru">
-      <body
-        className="min-h-screen"
-        style={{ fontFamily: "var(--font-nunito), system-ui, sans-serif" }}
-      >
+      <body className="min-h-screen font-sans">
         <AuthGate>{children}</AuthGate>
         <SwRegister />
       </body>

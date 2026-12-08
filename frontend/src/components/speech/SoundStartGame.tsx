@@ -11,7 +11,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Volume2 } from "lucide-react";
+import { Check, Volume2 } from "@/components/icons";
 import { useLang } from "@/lib/i18n";
 import { useTtsAudio } from "@/lib/useTtsAudio";
 import { recordActivity } from "@/lib/activity";
@@ -212,25 +212,25 @@ export default function SoundStartGame() {
       aria-label={t("soundStart.aria")}
       className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
     >
-      <div className="flex flex-col gap-1 text-sm font-extrabold text-ink/70">
+      <div className="flex flex-col gap-1 text-sm font-bold text-ink/70">
         <span>{t("soundStart.status", { current: index + 1, total: rounds.length })}</span>
       </div>
       <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-coral-400 to-coral-500 transition-all duration-300"
+          className="h-full rounded-full bg-coral-400 transition-all duration-300"
           style={{ width: `${Math.round((index / rounds.length) * 100)}%` }}
         />
       </div>
 
-      <div className="flex flex-col items-center gap-3 rounded-blob bg-gradient-to-br from-coral-50 to-white px-6 py-6 text-center shadow-clay-soft">
-        <p className="text-2xl font-black leading-snug text-ink sm:text-3xl">
+      <div className="flex flex-col items-center gap-3 rounded-blob bg-coral-50 px-6 py-6 text-center shadow-clay-soft">
+        <p className="text-2xl font-bold leading-snug text-ink sm:text-3xl">
           {t("soundStart.prompt", { sound: current.sound.toUpperCase() })}
         </p>
         <button
           type="button"
           onClick={playInstruction}
           disabled={instructionAudio.loading}
-          className="inline-flex items-center gap-2 rounded-2xl bg-coral-50 px-5 py-3 text-base font-extrabold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-2xl bg-coral-50 px-5 py-3 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
         >
           <Volume2 className="h-5 w-5" aria-hidden="true" />
           {instructionAudio.loading ? t("soundStart.listen.loading") : t("soundStart.listen")}
@@ -288,7 +288,7 @@ export default function SoundStartGame() {
 
       {checked && (
         <div className="flex flex-col gap-2 rounded-blob bg-mint-50 p-4 text-center">
-          <p className="text-base font-extrabold text-mint-700">
+          <p className="text-base font-bold text-mint-700">
             {missedTargets.length === 0
               ? t("soundStart.feedback.all")
               : t("soundStart.feedback.missed", {
@@ -304,7 +304,7 @@ export default function SoundStartGame() {
             type="button"
             onClick={handleCheck}
             disabled={selected.length === 0}
-            className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+            className="flex-1 rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
           >
             <Check className="mr-2 inline h-5 w-5" aria-hidden="true" />
             {t("soundStart.check")}
@@ -313,7 +313,7 @@ export default function SoundStartGame() {
           <button
             type="button"
             onClick={nextRound}
-            className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+            className="flex-1 rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             {t("soundStart.next")}
           </button>

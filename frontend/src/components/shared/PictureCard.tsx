@@ -9,7 +9,7 @@
  *   pictureFor(word): PictureEntry | undefined; entry.file may be absent.
  */
 
-import { Volume2 } from "lucide-react";
+import { Volume2 } from "@/components/icons";
 import { pictureFor } from "@/data/speech/pictures";
 
 export interface PictureCardProps {
@@ -46,7 +46,7 @@ export default function PictureCard({
   return (
     <div className="flex flex-col items-center gap-2">
       <div
-        className={`relative flex ${BOX_SIZE[size]} items-center justify-center overflow-hidden rounded-blob bg-gradient-to-br from-coral-50 to-white shadow-clay-soft`}
+        className={`relative flex ${BOX_SIZE[size]} items-center justify-center overflow-hidden rounded-blob bg-coral-50 shadow-clay-soft`}
       >
         {hasImage ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -57,7 +57,7 @@ export default function PictureCard({
             draggable={false}
           />
         ) : (
-          <span className={`px-2 text-center font-black leading-tight text-ink ${WORD_SIZE[size]}`}>
+          <span className={`px-2 text-center font-bold leading-tight text-ink ${WORD_SIZE[size]}`}>
             {word}
           </span>
         )}
@@ -75,7 +75,7 @@ export default function PictureCard({
       </div>
 
       {showLabel && hasImage && (
-        <span className={`text-center font-extrabold text-ink ${WORD_SIZE[size]}`}>
+        <span className={`text-center font-bold text-ink ${WORD_SIZE[size]}`}>
           {word}
         </span>
       )}

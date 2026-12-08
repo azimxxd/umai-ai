@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { PlayCircle, RotateCcw, SkipForward, Sparkles, Volume2 } from "lucide-react";
+import { PlayCircle, RotateCcw, SkipForward, Sparkles, Volume2 } from "@/components/icons";
 import { API_URL, ApiError } from "@/lib/api";
 import { getReadingSettings, postTTS } from "@/lib/reading";
 import { recordActivity } from "@/lib/activity";
@@ -271,11 +271,11 @@ export default function WarmupGame() {
         className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
         <ConfettiBurst />
-        <div className="rounded-blob bg-gradient-to-br from-coral-400 to-coral-500 p-5 shadow-clay-coral">
+        <div className="rounded-blob bg-coral-400 p-5 shadow-clay-coral">
           <Sparkles className="h-10 w-10 text-white" aria-hidden="true" />
         </div>
         <div>
-          <h2 className="text-title font-black text-ink">{t("warmup.result.title")}</h2>
+          <h2 className="text-title font-bold text-ink">{t("warmup.result.title")}</h2>
           <p className="mt-2 text-sm font-semibold text-ink/60">
             {t("warmup.result.body")}
           </p>
@@ -284,14 +284,14 @@ export default function WarmupGame() {
           <button
             type="button"
             onClick={restart}
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             <RotateCcw className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
             {t("speech.common.again")}
           </button>
           <Link
             href="/cards"
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             {t("speech.common.back")}
           </Link>
@@ -305,7 +305,7 @@ export default function WarmupGame() {
       aria-label={t("warmup.aria")}
       className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
     >
-      <div className="flex items-center justify-between text-utility font-extrabold text-ink/60">
+      <div className="flex items-center justify-between text-utility font-bold text-ink/60">
         <span>
           {t("warmup.progress", { current: index + 1, total })}
         </span>
@@ -313,19 +313,19 @@ export default function WarmupGame() {
       </div>
       <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-coral-400 to-coral-500 transition-all duration-300"
+          className="h-full rounded-full bg-coral-400 transition-all duration-300"
           style={{ width: `${Math.round((index / total) * 100)}%` }}
         />
       </div>
 
       {phase === "intro" ? (
-        <div className="flex flex-col items-center gap-5 rounded-blob bg-gradient-to-br from-coral-50 to-white px-6 py-8 text-center shadow-clay-soft">
+        <div className="flex flex-col items-center gap-5 rounded-blob bg-coral-50 px-6 py-8 text-center shadow-clay-soft">
           <div className="text-8xl leading-none" aria-hidden="true">
             {current.emoji}
           </div>
           <div>
-            <h2 className="text-2xl font-black text-ink">{current.title}</h2>
-            <p className={`${FONT_SIZE_CLASS[fontSize]} mt-4 font-black leading-snug text-ink`}>
+            <h2 className="text-2xl font-bold text-ink">{current.title}</h2>
+            <p className={`${FONT_SIZE_CLASS[fontSize]} mt-4 font-bold leading-snug text-ink`}>
               {current.instruction}
             </p>
           </div>
@@ -347,7 +347,7 @@ export default function WarmupGame() {
                 type="button"
                 onClick={() => playInstruction()}
                 disabled={voiceState === "loading"}
-                className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+                className="flex-1 rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
               >
                 <Volume2 className="mr-2 inline h-5 w-5" aria-hidden="true" />
                 {voiceState === "loading" ? t("warmup.voiceLoading") : t("warmup.playSound")}
@@ -356,7 +356,7 @@ export default function WarmupGame() {
             <button
               type="button"
               onClick={startTimer}
-              className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="flex-1 rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <PlayCircle className="mr-2 inline h-5 w-5" aria-hidden="true" />
               {t("warmup.start")}
@@ -364,7 +364,7 @@ export default function WarmupGame() {
             <button
               type="button"
               onClick={advanceExercise}
-              className="flex-1 rounded-2xl bg-slate-100 px-6 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="flex-1 rounded-2xl bg-slate-100 px-6 py-4 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <SkipForward className="mr-2 inline h-5 w-5" aria-hidden="true" />
               {t("warmup.skip")}
@@ -372,11 +372,11 @@ export default function WarmupGame() {
           </div>
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-5 rounded-blob bg-gradient-to-br from-coral-50 to-white px-6 py-8 text-center shadow-clay-soft">
+        <div className="flex flex-col items-center gap-5 rounded-blob bg-coral-50 px-6 py-8 text-center shadow-clay-soft">
           <div className="text-7xl leading-none" aria-hidden="true">
             {current.emoji}
           </div>
-          <h2 className="text-2xl font-black text-ink">{current.title}</h2>
+          <h2 className="text-2xl font-bold text-ink">{current.title}</h2>
           <div className="relative h-56 w-56 sm:h-64 sm:w-64">
             <svg className="h-full w-full" viewBox="0 0 120 120" role="img" aria-label={t("warmup.timer")}>
               <circle
@@ -412,8 +412,8 @@ export default function WarmupGame() {
               </defs>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-6xl font-black text-ink">{remaining}</span>
-              <span className="text-sm font-extrabold text-ink/60">{t("warmup.seconds")}</span>
+              <span className="text-6xl font-bold text-ink">{remaining}</span>
+              <span className="text-sm font-bold text-ink/60">{t("warmup.seconds")}</span>
             </div>
             {celebrating && (
               <div className="absolute inset-0 flex items-center justify-center rounded-full bg-white/75">
@@ -426,7 +426,7 @@ export default function WarmupGame() {
           <button
             type="button"
             onClick={advanceExercise}
-            className="w-full rounded-2xl bg-slate-100 px-6 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 sm:w-auto"
+            className="w-full rounded-2xl bg-slate-100 px-6 py-4 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 sm:w-auto"
           >
             <SkipForward className="mr-2 inline h-5 w-5" aria-hidden="true" />
             {t("warmup.skip")}

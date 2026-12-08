@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, RotateCcw, Volume2, X } from "lucide-react";
+import { Check, RotateCcw, Volume2, X } from "@/components/icons";
 import { PICTURES, pictureFor, type PictureEntry } from "@/data/speech/pictures";
 import TileSelectGrid, { type TileItem } from "@/components/shared/TileSelectGrid";
 import GameResult from "@/components/shared/GameResult";
@@ -172,7 +172,7 @@ export default function PairsGame() {
         aria-label={t("pairs.empty.aria")}
         className="flex flex-1 flex-col items-center justify-center gap-4 rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
-        <p className="text-lg font-extrabold text-ink/80">{t("pairs.empty.title")}</p>
+        <p className="text-lg font-bold text-ink/80">{t("pairs.empty.title")}</p>
         <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
           {t("pairs.empty.body")}
         </p>
@@ -210,12 +210,12 @@ export default function PairsGame() {
       aria-label={t("pairs.aria")}
       className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
     >
-      <div className="flex flex-col gap-1 text-sm font-extrabold text-ink/70">
+      <div className="flex flex-col gap-1 text-sm font-bold text-ink/70">
         <span>{t("pairs.status", { current: index + 1, total: rounds.length })}</span>
       </div>
       <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-coral-400 to-coral-500 transition-all duration-300"
+          className="h-full rounded-full bg-coral-400 transition-all duration-300"
           style={{ width: `${Math.round((index / rounds.length) * 100)}%` }}
         />
       </div>
@@ -224,7 +224,7 @@ export default function PairsGame() {
         type="button"
         onClick={() => void play(targetWord)}
         disabled={loading}
-        className="flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-coral-50 px-6 py-4 text-base font-extrabold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+        className="flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-coral-50 px-6 py-4 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
       >
         <Volume2 className="h-5 w-5" aria-hidden="true" />
         {loading ? t("pairs.listen.loading") : playing ? t("pairs.listen.playing") : t("voice.listen")}
@@ -241,13 +241,13 @@ export default function PairsGame() {
 
       <div className="flex min-h-[32px] items-center justify-center gap-2" aria-live="polite">
         {status === "correct" && (
-          <p className="flex items-center gap-2 text-base font-extrabold text-mint-600">
+          <p className="flex items-center gap-2 text-base font-bold text-mint-600">
             <Check className="h-5 w-5" aria-hidden="true" />
             {t("pairs.feedback.correct")}
           </p>
         )}
         {status === "incorrect" && (
-          <p className="flex items-center gap-2 text-base font-extrabold text-coral-600">
+          <p className="flex items-center gap-2 text-base font-bold text-coral-600">
             <X className="h-5 w-5" aria-hidden="true" />
             {t("pairs.feedback.incorrect", { word: targetWord })}
           </p>

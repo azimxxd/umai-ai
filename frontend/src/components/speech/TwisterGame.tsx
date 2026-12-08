@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Mic, Square, ThumbsUp, RotateCcw, Sparkles, Star, Volume2 } from "lucide-react";
+import { Mic, Square, ThumbsUp, RotateCcw, Sparkles, Star, Volume2 } from "@/components/icons";
 import { API_URL, ApiError } from "@/lib/api";
 import { getReadingSettings, postTTS } from "@/lib/reading";
 import { getToken } from "@/lib/auth";
@@ -385,7 +385,7 @@ export default function TwisterGame() {
         aria-label={t("twister.empty.aria")}
         className="flex flex-1 flex-col items-center justify-center gap-4 rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
-        <p className="text-lg font-extrabold text-ink/80">
+        <p className="text-lg font-bold text-ink/80">
           {t("twister.empty.title")}
         </p>
         <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
@@ -398,7 +398,7 @@ export default function TwisterGame() {
             setQueue([]);
             setNeedsSoundPicker(true);
           }}
-          className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-3 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+          className="inline-flex items-center gap-2 rounded-2xl bg-coral-400 px-6 py-3 text-base font-bold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
         >
           {t("twister.empty.select")}
         </button>
@@ -419,7 +419,7 @@ export default function TwisterGame() {
         className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
       >
         {stars >= 2 && <ConfettiBurst />}
-        <div className="rounded-blob bg-gradient-to-br from-coral-400 to-coral-500 p-5 shadow-clay-coral">
+        <div className="rounded-blob bg-coral-400 p-5 shadow-clay-coral">
           <Sparkles className="h-10 w-10 text-white" aria-hidden="true" />
         </div>
         <div className="flex items-center gap-2" role="img" aria-label={t("twister.stars.aria", { stars })}>
@@ -433,7 +433,7 @@ export default function TwisterGame() {
             />
           ))}
         </div>
-        <p className="text-lg font-extrabold text-ink/80">
+        <p className="text-lg font-bold text-ink/80">
           {stars === 3
             ? t("twister.result.3")
             : stars === 2
@@ -447,7 +447,7 @@ export default function TwisterGame() {
           <button
             type="button"
             onClick={restart}
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             <RotateCcw className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
             {t("speech.common.again")}
@@ -456,14 +456,14 @@ export default function TwisterGame() {
             type="button"
             onClick={fetchMore}
             disabled={fetchingMore}
-            className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-3 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+            className="flex-1 rounded-2xl bg-coral-400 px-6 py-3 text-base font-bold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
           >
             <Sparkles className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
             {fetchingMore ? t("twister.more.loading") : t("twister.more")}
           </button>
           <Link
             href="/cards"
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
           >
             {t("speech.common.back")}
           </Link>
@@ -478,7 +478,7 @@ export default function TwisterGame() {
       aria-label={t("twister.aria")}
       className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
     >
-      <div className="flex flex-col gap-1 text-sm font-extrabold text-ink/70">
+      <div className="flex flex-col gap-1 text-sm font-bold text-ink/70">
         <span>{t("twister.status", { current: index + 1, total: queue.length })}</span>
         {attempt > 1 && (
           <span className="text-utility font-bold text-ink/60">
@@ -488,13 +488,13 @@ export default function TwisterGame() {
       </div>
       <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-coral-400 to-coral-500 transition-all duration-300"
+          className="h-full rounded-full bg-coral-400 transition-all duration-300"
           style={{ width: `${Math.round((index / queue.length) * 100)}%` }}
         />
       </div>
 
-      <div className="flex flex-col items-center gap-3 rounded-blob bg-gradient-to-br from-coral-50 to-white px-6 py-8 text-center shadow-clay-soft">
-        <p className={`${FONT_SIZE_CLASS[fontSize]} font-black leading-snug text-ink`}>
+      <div className="flex flex-col items-center gap-3 rounded-blob bg-coral-50 px-6 py-8 text-center shadow-clay-soft">
+        <p className={`${FONT_SIZE_CLASS[fontSize]} font-bold leading-snug text-ink`}>
           {targetWords.map((w, i) => (
             <span
               key={i}
@@ -507,7 +507,7 @@ export default function TwisterGame() {
       </div>
 
       {feedback && (
-        <p className="text-center text-base font-extrabold text-coral-600">{feedback}</p>
+        <p className="text-center text-base font-bold text-coral-600">{feedback}</p>
       )}
       {micError && (
         <p className="text-center text-sm font-semibold text-ink/60">{micError}</p>
@@ -528,7 +528,7 @@ export default function TwisterGame() {
           type="button"
           onClick={() => playReference()}
           disabled={voiceState === "loading"}
-          className="flex-1 rounded-2xl bg-coral-50 px-6 py-4 text-base font-extrabold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+          className="flex-1 rounded-2xl bg-coral-50 px-6 py-4 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
         >
           <Volume2 className="mr-2 inline h-5 w-5" aria-hidden="true" />
           {voiceState === "loading" ? t("twister.listen.loading") : t("twister.listen")}
@@ -539,7 +539,7 @@ export default function TwisterGame() {
             <button
               type="button"
               onClick={stopListening}
-              className="flex-1 rounded-2xl bg-coral-100 px-6 py-4 text-base font-extrabold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="flex-1 rounded-2xl bg-coral-100 px-6 py-4 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <Square className="mr-2 inline h-5 w-5" aria-hidden="true" />
               {t("twister.stop")}
@@ -548,7 +548,7 @@ export default function TwisterGame() {
             <button
               type="button"
               onClick={startListening}
-              className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-6 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="flex-1 rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
             >
               <Mic className="mr-2 inline h-5 w-5" aria-hidden="true" />
               {t("twister.try")}
@@ -560,7 +560,7 @@ export default function TwisterGame() {
               <button
                 type="button"
                 onClick={() => selfAssess(true)}
-                className="flex-1 rounded-2xl bg-gradient-to-r from-coral-400 to-coral-500 px-4 py-4 text-base font-extrabold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+                className="flex-1 rounded-2xl bg-coral-400 px-4 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
               >
                 <ThumbsUp className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
                 {t("twister.self.good")}
@@ -568,7 +568,7 @@ export default function TwisterGame() {
               <button
                 type="button"
                 onClick={() => selfAssess(false)}
-                className="flex-1 rounded-2xl bg-slate-100 px-4 py-4 text-base font-extrabold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+                className="flex-1 rounded-2xl bg-slate-100 px-4 py-4 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
               >
                 <RotateCcw className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
                 {t("twister.self.retry")}

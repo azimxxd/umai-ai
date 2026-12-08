@@ -1,6 +1,6 @@
 "use client";
 
-import { Delete } from "lucide-react";
+import { Delete } from "@/components/icons";
 
 const PIN_LENGTH = 4;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "back"];
@@ -38,7 +38,7 @@ export default function PinPad({
             aria-hidden="true"
             className={`h-4 w-4 rounded-full transition ${
               i < value.length
-                ? "bg-gradient-to-br from-brand-400 to-brand-600 shadow-clay-soft"
+                ? "bg-brand-400 shadow-clay-soft"
                 : "bg-white/40 ring-2 ring-brand-200"
             }`}
           />
@@ -70,7 +70,7 @@ export default function PinPad({
               onClick={() => press(key)}
               disabled={disabled}
               aria-label={`Цифра ${key}`}
-              className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 text-xl font-black text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-40 disabled:hover:scale-100 sm:h-16 sm:w-16 sm:text-2xl"
+              className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-400 text-xl font-bold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-40 disabled:hover:scale-100 sm:h-16 sm:w-16 sm:text-2xl"
             >
               {key}
             </button>

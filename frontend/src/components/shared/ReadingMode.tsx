@@ -9,7 +9,7 @@ import {
   Settings,
   Volume2,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { API_URL, ApiError, type WordTiming } from "@/lib/api";
 import { recordListen } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
@@ -951,7 +951,7 @@ export default function ReadingMode({
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2 rounded-full bg-white/70 px-3 py-1.5 text-xs font-black tracking-wide text-ink/70 shadow-clay-soft">
+        <div className="flex items-center gap-2 rounded-full bg-white/70 px-3 py-1.5 text-xs font-bold tracking-wide text-ink/70 shadow-clay-soft">
           <Volume2 className="h-4 w-4" aria-hidden="true" />
           {language === "kk" ? "Қазақша" : "Русский"}
         </div>
@@ -981,7 +981,7 @@ export default function ReadingMode({
         <div className="mx-4 mb-2 rounded-blob bg-white/90 p-4 shadow-clay-soft sm:mx-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
                 Размер текста
               </p>
               <div className="flex gap-2">
@@ -991,9 +991,9 @@ export default function ReadingMode({
                     type="button"
                     onClick={() => updateSettings({ ...settings, fontSize: size })}
                     aria-pressed={settings.fontSize === size}
-                    className={`h-11 flex-1 rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                    className={`h-11 flex-1 rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                       settings.fontSize === size
-                        ? "bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay"
+                        ? "bg-brand-400 text-white shadow-clay"
                         : "bg-slate-100 text-ink/60 hover:bg-slate-200"
                     }`}
                   >
@@ -1004,7 +1004,7 @@ export default function ReadingMode({
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
                 Скорость озвучки
               </p>
               <div className="flex gap-2">
@@ -1014,9 +1014,9 @@ export default function ReadingMode({
                     type="button"
                     onClick={() => updateSettings({ ...settings, rate })}
                     aria-pressed={settings.rate === rate}
-                    className={`h-11 flex-1 rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                    className={`h-11 flex-1 rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                       settings.rate === rate
-                        ? "bg-gradient-to-r from-mint-400 to-sky-500 text-white shadow-clay-soft"
+                        ? "bg-mint-400 text-white shadow-clay-soft"
                         : "bg-slate-100 text-ink/60 hover:bg-slate-200"
                     }`}
                   >
@@ -1027,7 +1027,7 @@ export default function ReadingMode({
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
                 Межбуквенный интервал
               </p>
               <div className="flex gap-2">
@@ -1040,7 +1040,7 @@ export default function ReadingMode({
                     })
                   }
                   aria-label="Уменьшить интервал"
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-extrabold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   −
                 </button>
@@ -1053,7 +1053,7 @@ export default function ReadingMode({
                     })
                   }
                   aria-label="Увеличить интервал"
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-extrabold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   +
                 </button>
@@ -1061,7 +1061,7 @@ export default function ReadingMode({
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
                 Межстрочный интервал
               </p>
               <div className="flex gap-2">
@@ -1074,7 +1074,7 @@ export default function ReadingMode({
                     })
                   }
                   aria-label="Уменьшить межстрочный интервал"
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-extrabold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   −
                 </button>
@@ -1087,7 +1087,7 @@ export default function ReadingMode({
                     })
                   }
                   aria-label="Увеличить межстрочный интервал"
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-extrabold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   +
                 </button>
@@ -1095,7 +1095,7 @@ export default function ReadingMode({
             </div>
 
             <div className="sm:col-span-2">
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
                 Тема
               </p>
               <div className="flex gap-2">
@@ -1111,9 +1111,9 @@ export default function ReadingMode({
                     type="button"
                     onClick={() => updateSettings({ ...settings, theme: t.id })}
                     aria-pressed={settings.theme === t.id}
-                    className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                    className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                       settings.theme === t.id
-                        ? "bg-gradient-to-r from-sunny-400 to-sunny-500 text-ink-fixed shadow-clay-sunny"
+                        ? "bg-sunny-400 text-ink-fixed shadow-clay-sunny"
                         : "bg-slate-100 text-ink/60 hover:bg-slate-200"
                     }`}
                   >
@@ -1130,7 +1130,7 @@ export default function ReadingMode({
 
             {hasVeryEasy && (
               <div className="sm:col-span-2">
-                <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
                   {language === "kk" ? "Мәтін деңгейі" : "Уровень текста"}
                 </p>
                 <div className="flex gap-2">
@@ -1138,9 +1138,9 @@ export default function ReadingMode({
                     type="button"
                     onClick={() => selectLevel("easy")}
                     aria-pressed={activeLevel === "easy"}
-                    className={`h-11 flex-1 rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                    className={`h-11 flex-1 rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                       activeLevel === "easy"
-                        ? "bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay"
+                        ? "bg-brand-400 text-white shadow-clay"
                         : "bg-slate-100 text-ink/60 hover:bg-slate-200"
                     }`}
                   >
@@ -1150,9 +1150,9 @@ export default function ReadingMode({
                     type="button"
                     onClick={() => selectLevel("very_easy")}
                     aria-pressed={activeLevel === "very_easy"}
-                    className={`h-11 flex-1 rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                    className={`h-11 flex-1 rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                       activeLevel === "very_easy"
-                        ? "bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay"
+                        ? "bg-brand-400 text-white shadow-clay"
                         : "bg-slate-100 text-ink/60 hover:bg-slate-200"
                     }`}
                   >
@@ -1163,7 +1163,7 @@ export default function ReadingMode({
             )}
 
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
                 {language === "kk" ? "Буындар" : "Слоги"}
               </p>
               <button
@@ -1172,9 +1172,9 @@ export default function ReadingMode({
                   updateSettings({ ...settings, syllables: !settings.syllables })
                 }
                 aria-pressed={settings.syllables}
-                className={`h-11 w-full rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                className={`h-11 w-full rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                   settings.syllables
-                    ? "bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay"
+                    ? "bg-brand-400 text-white shadow-clay"
                     : "bg-slate-100 text-ink/60 hover:bg-slate-200"
                 }`}
               >
@@ -1189,7 +1189,7 @@ export default function ReadingMode({
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
                 {language === "kk" ? "Оқу терезесі" : "Окно чтения"}
               </p>
               <button
@@ -1201,9 +1201,9 @@ export default function ReadingMode({
                   })
                 }
                 aria-pressed={settings.readingWindow}
-                className={`h-11 w-full rounded-xl text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                className={`h-11 w-full rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                   settings.readingWindow
-                    ? "bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay"
+                    ? "bg-brand-400 text-white shadow-clay"
                     : "bg-slate-100 text-ink/60 hover:bg-slate-200"
                 }`}
               >
@@ -1218,7 +1218,7 @@ export default function ReadingMode({
             </div>
 
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink/60">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
                 {language === "kk" ? "Сөз аралығы" : "Интервал между словами"}
               </p>
               <div className="flex gap-2">
@@ -1231,7 +1231,7 @@ export default function ReadingMode({
                     })
                   }
                   aria-label={language === "kk" ? "Аралықты азайту" : "Уменьшить интервал"}
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-extrabold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   −
                 </button>
@@ -1244,7 +1244,7 @@ export default function ReadingMode({
                     })
                   }
                   aria-label={language === "kk" ? "Аралықты арттыру" : "Увеличить интервал"}
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-extrabold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   +
                 </button>
@@ -1336,7 +1336,7 @@ export default function ReadingMode({
       <div className="border-t border-black/5 bg-white/70 px-4 py-3 backdrop-blur sm:px-6">
         {overlayMode === "speak" ? (
           <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
-            <p className="text-sm font-black text-ink/70">
+            <p className="text-sm font-bold text-ink/70">
               Прочитано {readCount} из {totalSpeechWords}
             </p>
             {speechMessage && (
@@ -1344,7 +1344,7 @@ export default function ReadingMode({
             )}
             {speechResult ? (
               <div className="w-full rounded-2xl bg-white/90 px-4 py-4 text-left shadow-clay-soft">
-                <p className="text-lg font-black text-ink">
+                <p className="text-lg font-bold text-ink">
                   {speechResult.selfReported
                     ? "Ты завершил чтение!"
                     : `Распознано ${speechResult.readCount} из ${speechResult.total} слов`}
@@ -1357,7 +1357,7 @@ export default function ReadingMode({
                 </p>
                 <div className="mt-3 grid gap-2 text-sm font-bold text-ink/70 sm:grid-cols-2">
                   <div className="rounded-xl bg-mint-50 px-3 py-2">
-                    <span className="block text-utility font-black uppercase text-mint-600">
+                    <span className="block text-utility font-bold uppercase text-mint-600">
                       Автооценка скорости
                     </span>
                     <span className="text-base text-ink">
@@ -1365,7 +1365,7 @@ export default function ReadingMode({
                     </span>
                   </div>
                   <div className="rounded-xl bg-sky-50 px-3 py-2">
-                    <span className="block text-utility font-black uppercase text-sky-600">
+                    <span className="block text-utility font-bold uppercase text-sky-600">
                       Попытка
                     </span>
                     <span className="text-base text-ink">
@@ -1378,7 +1378,7 @@ export default function ReadingMode({
                     📖 Записано с твоих слов (без микрофона).
                   </p>
                 )}
-                <p className="mt-3 rounded-xl bg-sunny-100 px-3 py-2 text-center text-sm font-extrabold text-ink">
+                <p className="mt-3 rounded-xl bg-sunny-100 px-3 py-2 text-center text-sm font-bold text-ink">
                   {speechResult.saveStatus === "saving"
                     ? "Сравниваем с прошлой попыткой..."
                     : fluencyDeltaMessage(speechResult)}
@@ -1395,7 +1395,7 @@ export default function ReadingMode({
                   </p>
                 )}
                 <div className="mt-3 rounded-xl bg-white px-3 py-2 shadow-inner">
-                  <p className="text-sm font-black text-ink">
+                  <p className="text-sm font-bold text-ink">
                     Потренируем эти слова:
                   </p>
                   {speechResult.missedWords.length > 0 ? (
@@ -1412,7 +1412,7 @@ export default function ReadingMode({
                   <button
                     type="button"
                     onClick={beginSpeech}
-                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-4 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-mint-400 px-4 text-sm font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
                     Прочитать ещё раз
@@ -1420,7 +1420,7 @@ export default function ReadingMode({
                   <button
                     type="button"
                     onClick={returnToListenMode}
-                    className="h-12 flex-1 rounded-xl bg-white px-4 text-sm font-extrabold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                    className="h-12 flex-1 rounded-xl bg-white px-4 text-sm font-bold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                   >
                     Слушать
                   </button>
@@ -1431,7 +1431,7 @@ export default function ReadingMode({
                 <button
                   type="button"
                   onClick={handleSelfReportDone}
-                  className="h-12 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-6 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-12 rounded-xl bg-mint-400 px-6 text-sm font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   Я прочитал! ✅
                 </button>
@@ -1439,7 +1439,7 @@ export default function ReadingMode({
                 <button
                   type="button"
                   onClick={handleStopSpeech}
-                  className="h-12 rounded-xl bg-white px-6 text-sm font-extrabold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-12 rounded-xl bg-white px-6 text-sm font-bold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   Стоп
                 </button>
@@ -1449,14 +1449,14 @@ export default function ReadingMode({
                 <button
                   type="button"
                   onClick={beginSpeech}
-                  className="h-12 flex-1 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-4 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-12 flex-1 rounded-xl bg-mint-400 px-4 text-sm font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   Ещё раз
                 </button>
                 <button
                   type="button"
                   onClick={returnToListenMode}
-                  className="h-12 flex-1 rounded-xl bg-white px-4 text-sm font-extrabold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-12 flex-1 rounded-xl bg-white px-4 text-sm font-bold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   Слушать
                 </button>
@@ -1479,7 +1479,7 @@ export default function ReadingMode({
                   type="button"
                   onClick={handlePlayPause}
                   aria-label={isPlaying ? "Пауза" : "Слушать"}
-                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-400 text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   {isPlaying ? (
                     <Pause className="h-7 w-7" aria-hidden="true" />
@@ -1512,7 +1512,7 @@ export default function ReadingMode({
                 <button
                   type="button"
                   onClick={beginSpeech}
-                  className="h-12 rounded-xl bg-gradient-to-r from-mint-400 to-sky-500 px-5 text-sm font-extrabold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-12 rounded-xl bg-mint-400 px-5 text-sm font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   {micSupported ? "Теперь ты! 🎤" : "Теперь ты! 📖"}
                 </button>

@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Layers, RotateCcw, Sparkles, Volume2 } from "lucide-react";
+import { CheckCircle2, Layers, RotateCcw, Sparkles, Volume2 } from "@/components/icons";
 import { API_URL, ApiError, type Flashcard } from "@/lib/api";
 import { getHistory, recordFlip, type HistoryEntry } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
@@ -182,10 +182,10 @@ export default function PracticeGame() {
   if (total === 0) {
     return (
       <div className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-        <div className="animate-float rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-6 shadow-clay-sunny">
+        <div className="animate-float rounded-blob bg-sunny-400 p-6 shadow-clay-sunny">
           <Layers className="h-10 w-10 text-ink-fixed" aria-hidden="true" />
         </div>
-        <p className="text-xl font-extrabold text-ink/80">
+        <p className="text-xl font-bold text-ink/80">
           Пока нечего повторять
         </p>
         <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
@@ -194,7 +194,7 @@ export default function PracticeGame() {
         </p>
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-brand-400 to-brand-600 px-6 py-3 text-base font-extrabold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="inline-flex items-center gap-2 rounded-2xl bg-brand-400 px-6 py-3 text-base font-bold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           <Sparkles className="h-5 w-5" aria-hidden="true" />
           Сначала адаптируй страницу
@@ -207,11 +207,11 @@ export default function PracticeGame() {
   if (finished) {
     return (
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
-        <div className="relative w-full overflow-hidden rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-8 shadow-clay">
+        <div className="relative w-full overflow-hidden rounded-blob bg-brand-400 p-8 shadow-clay">
           <Celebration />
           <p className="text-5xl">🏆</p>
-          <p className="mt-3 text-2xl font-black text-white">Готово!</p>
-          <p className="mt-2 text-lg font-extrabold text-white/90">
+          <p className="mt-3 text-2xl font-bold text-white">Готово!</p>
+          <p className="mt-2 text-lg font-bold text-white/90">
             {firstTryCorrect.size} из {total} с первого раза
           </p>
         </div>
@@ -219,14 +219,14 @@ export default function PracticeGame() {
           <button
             type="button"
             onClick={startRun}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-6 py-4 text-base font-extrabold text-white shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-mint-400 px-6 py-4 text-base font-bold text-white shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <RotateCcw className="h-5 w-5" aria-hidden="true" />
             Ещё раз
           </button>
           <Link
             href="/cards"
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-6 py-4 text-base font-extrabold text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-6 py-4 text-base font-bold text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             Назад
           </Link>
@@ -260,7 +260,7 @@ export default function PracticeGame() {
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 p-4 sm:p-6">
       {/* ---------- progress ---------- */}
       <div>
-        <div className="mb-2 flex items-center justify-between text-sm font-extrabold text-ink/60">
+        <div className="mb-2 flex items-center justify-between text-sm font-bold text-ink/60">
           <span>Осталось {uniqueRemaining} из {total}</span>
           <span>{progressPct}%</span>
         </div>
@@ -273,7 +273,7 @@ export default function PracticeGame() {
           className="h-3 w-full overflow-hidden rounded-full bg-white shadow-clay-soft"
         >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-mint-400 to-sky-500 transition-all duration-500"
+            className="h-full rounded-full bg-mint-400 transition-all duration-500"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -306,22 +306,22 @@ export default function PracticeGame() {
           }`}
         >
           <div className="flip-card-inner relative h-full w-full">
-            <div className="flip-card-face absolute inset-0 flex flex-col justify-between rounded-blob bg-gradient-to-br from-brand-400 to-brand-600 p-6 shadow-clay">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-white/90">
+            <div className="flip-card-face absolute inset-0 flex flex-col justify-between rounded-blob bg-brand-400 p-6 shadow-clay">
+              <p className="text-xs font-bold uppercase tracking-widest text-white/90">
                 Вопрос
               </p>
-              <p className="text-xl font-extrabold leading-snug text-white">
+              <p className="text-xl font-bold leading-snug text-white">
                 {current.question}
               </p>
               <p className="text-xs font-bold text-white/90">
                 Нажми, чтобы увидеть ответ
               </p>
             </div>
-            <div className="flip-card-face flip-card-back absolute inset-0 flex flex-col justify-between rounded-blob bg-gradient-to-br from-sunny-400 to-sunny-500 p-6 shadow-clay-sunny">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-ink-fixed/60">
+            <div className="flip-card-face flip-card-back absolute inset-0 flex flex-col justify-between rounded-blob bg-sunny-400 p-6 shadow-clay-sunny">
+              <p className="text-xs font-bold uppercase tracking-widest text-ink-fixed/60">
                 Ответ
               </p>
-              <p className="text-xl font-extrabold leading-snug text-ink-fixed">
+              <p className="text-xl font-bold leading-snug text-ink-fixed">
                 {current.answer}
               </p>
               <p className="text-xs font-bold text-ink-fixed/60">
@@ -340,7 +340,7 @@ export default function PracticeGame() {
         <button
           type="button"
           onClick={() => advance(false)}
-          className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-4 text-base font-extrabold text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-4 text-base font-bold text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           <RotateCcw className="h-5 w-5" aria-hidden="true" />
           Ещё раз
@@ -348,7 +348,7 @@ export default function PracticeGame() {
         <button
           type="button"
           onClick={() => advance(true)}
-          className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-mint-400 to-sky-500 px-4 py-4 text-base font-extrabold text-white shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-mint-400 px-4 py-4 text-base font-bold text-white shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           Знаю

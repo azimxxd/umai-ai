@@ -18,7 +18,7 @@ import {
   Trophy,
   Type,
   Volume2,
-} from "lucide-react";
+} from "@/components/icons";
 import {
   AVATARS,
   BADGES,
@@ -84,21 +84,21 @@ export default function MobileProfile() {
       key: "adapted" as keyof Stats,
       label: t("profile.progress.pages"),
       icon: BookOpen,
-      className: "from-mint-400 to-mint-500",
+      className: "bg-mint-400",
       unit: t("profile.progress.pages.unit"),
     },
     {
       key: "flipped" as keyof Stats,
       label: t("profile.progress.cards"),
       icon: Layers,
-      className: "from-sky-400 to-sky-500",
+      className: "bg-sky-400",
       unit: t("profile.progress.cards.unit"),
     },
     {
       key: "listened" as keyof Stats,
       label: t("profile.progress.audio"),
       icon: Headphones,
-      className: "from-brand-400 to-brand-600",
+      className: "bg-brand-400",
       unit: t("profile.progress.audio.unit"),
     },
   ];
@@ -144,17 +144,17 @@ export default function MobileProfile() {
     <>
       <main className="bg-confetti mx-auto flex min-h-screen max-w-2xl flex-col gap-5 p-6">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-black text-ink">{t("profile.title")}</h1>
+          <h1 className="text-xl font-bold text-ink">{t("profile.title")}</h1>
           <LangSwitch />
         </div>
 
         {/* Avatar card */}
         <section
           aria-label={t("profile.avatar.aria")}
-          className="flex flex-col items-center gap-4 rounded-blob bg-gradient-to-br from-brand-400 via-brand-500 to-brand-700 p-8 shadow-clay"
+          className="flex flex-col items-center gap-4 rounded-blob bg-brand-400 p-8 shadow-clay"
         >
           <div
-            className="animate-float flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-sunny-400 to-sunny-500 text-5xl shadow-clay-sunny"
+            className="animate-float flex h-24 w-24 items-center justify-center rounded-full bg-sunny-400 text-5xl shadow-clay-sunny"
             role="img"
             aria-label={t("profile.avatar.display", { a: profile.avatar })}
           >
@@ -177,13 +177,13 @@ export default function MobileProfile() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") (e.target as HTMLInputElement).blur();
               }}
-              className="rounded-2xl border-0 bg-white/20 px-4 py-2 text-center text-xl font-extrabold text-white placeholder-white/60 focus:outline-none focus:ring-4 focus:ring-white/40"
+              className="rounded-2xl border-0 bg-white/20 px-4 py-2 text-center text-xl font-bold text-white placeholder-white/60 focus:outline-none focus:ring-4 focus:ring-white/40"
             />
           ) : (
             <button
               type="button"
               onClick={() => setEditingName(true)}
-              className="flex items-center gap-2 rounded-2xl px-4 py-2 text-xl font-extrabold text-white transition hover:bg-white/15 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/40"
+              className="flex items-center gap-2 rounded-2xl px-4 py-2 text-xl font-bold text-white transition hover:bg-white/15 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/40"
               aria-label={t("profile.name.editHint", { name: profile.name })}
             >
               {profile.name}
@@ -222,8 +222,8 @@ export default function MobileProfile() {
           className="rounded-blob bg-ink p-6 shadow-clay-soft"
         >
           <div className="mb-3 flex items-center justify-between">
-            <p className="font-extrabold text-white">{t("profile.level.title")}</p>
-            <p className="flex items-center gap-1.5 font-black text-sunny-400">
+            <p className="font-bold text-white">{t("profile.level.title")}</p>
+            <p className="flex items-center gap-1.5 font-bold text-sunny-400">
               <Star className="h-5 w-5 fill-sunny-400" aria-hidden="true" />
               {t("home.level", { level })}
             </p>
@@ -237,7 +237,7 @@ export default function MobileProfile() {
             className="h-4 overflow-hidden rounded-full bg-white/15"
           >
             <div
-              className="h-full rounded-full bg-gradient-to-r from-sunny-400 to-sunny-500 transition-all duration-500"
+              className="h-full rounded-full bg-sunny-400 transition-all duration-500"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -252,9 +252,9 @@ export default function MobileProfile() {
         {/* Badges */}
         <section
           aria-label={t("profile.badges.aria")}
-          className="rounded-blob bg-gradient-to-br from-brand-500 to-brand-700 p-6 shadow-clay"
+          className="rounded-blob bg-brand-500 p-6 shadow-clay"
         >
-          <p className="mb-4 font-extrabold text-white">{t("profile.badges.title")}</p>
+          <p className="mb-4 font-bold text-white">{t("profile.badges.title")}</p>
           <div className="grid grid-cols-4 gap-3">
             {BADGES.map((b) => {
               const Icon = BADGE_ICONS[b.id] ?? Star;
@@ -273,7 +273,7 @@ export default function MobileProfile() {
                     className={`h-7 w-7 ${earned ? "text-sunny-300" : "text-white/90"}`}
                     aria-hidden="true"
                   />
-                  <span className="text-utility font-extrabold leading-tight text-white">
+                  <span className="text-utility font-bold leading-tight text-white">
                     {b.label}
                   </span>
                 </div>
@@ -284,21 +284,21 @@ export default function MobileProfile() {
 
         {/* Learning progress rows */}
         <section aria-label={t("profile.progress.aria")} className="flex flex-col gap-3">
-          <p className="font-extrabold text-ink">
+          <p className="font-bold text-ink">
             {t("profile.progress.title")} <span aria-hidden="true">🚀</span>
           </p>
           {PROGRESS_ROWS.map(({ key, label, icon: Icon, className, unit }) => (
             <div
               key={key}
-              className={`flex items-center justify-between rounded-blob bg-gradient-to-r px-5 py-4 shadow-clay-soft ${className}`}
+              className={`flex items-center justify-between rounded-blob px-5 py-4 shadow-clay-soft ${className}`}
             >
               <div className="flex items-center gap-3">
                 <div className="rounded-2xl bg-white/30 p-2">
                   <Icon className="h-5 w-5 text-white" aria-hidden="true" />
                 </div>
-                <p className="font-extrabold text-white">{label}</p>
+                <p className="font-bold text-white">{label}</p>
               </div>
-              <p className="text-right font-black text-white">
+              <p className="text-right font-bold text-white">
                 {stats[key]}
                 <span className="block text-utility font-bold uppercase tracking-wide text-white/90">
                   {unit}
@@ -313,14 +313,14 @@ export default function MobileProfile() {
           aria-label={t("settings.aria")}
           className="flex flex-col gap-4 rounded-blob bg-white p-6 shadow-clay-soft"
         >
-          <p className="flex items-center gap-2 font-extrabold text-ink">
+          <p className="flex items-center gap-2 font-bold text-ink">
             <Settings2 className="h-5 w-5 text-brand-500" aria-hidden="true" />
             {t("settings.title")}
           </p>
 
           {/* Voice rate */}
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-sm font-extrabold text-ink/70">
+            <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-ink/70">
               <Volume2 className="h-4 w-4" aria-hidden="true" />
               {t("settings.rate.title")}
             </p>
@@ -336,7 +336,7 @@ export default function MobileProfile() {
                   role="radio"
                   aria-checked={readingSettings.rate === rate}
                   onClick={() => updateRate(rate)}
-                  className={`min-h-11 rounded-2xl px-3 py-2.5 text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                  className={`min-h-11 rounded-2xl px-3 py-2.5 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                     readingSettings.rate === rate
                       ? "bg-brand-500 text-white shadow-clay-soft"
                       : "bg-brand-50 text-ink/60 hover:bg-brand-100"
@@ -350,7 +350,7 @@ export default function MobileProfile() {
 
           {/* Reduce motion */}
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-extrabold text-ink/70">
+            <p className="text-sm font-bold text-ink/70">
               {t("settings.reduceMotion")}
             </p>
             <button
@@ -373,7 +373,7 @@ export default function MobileProfile() {
 
           {/* Dark theme */}
           <div className="flex items-center justify-between gap-3">
-            <p className="flex items-center gap-1.5 text-sm font-extrabold text-ink/70">
+            <p className="flex items-center gap-1.5 text-sm font-bold text-ink/70">
               <Moon className="h-4 w-4" aria-hidden="true" />
               {t("settings.darkTheme")}
             </p>
@@ -397,7 +397,7 @@ export default function MobileProfile() {
 
           {/* App font size */}
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-sm font-extrabold text-ink/70">
+            <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-ink/70">
               <Type className="h-4 w-4" aria-hidden="true" />
               {t("settings.fontSize.title")}
             </p>
@@ -413,7 +413,7 @@ export default function MobileProfile() {
                   role="radio"
                   aria-checked={appSettings.appFontSize === size}
                   onClick={() => updateAppSettings({ appFontSize: size })}
-                  className={`min-h-11 rounded-2xl px-3 py-2.5 text-sm font-extrabold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                  className={`min-h-11 rounded-2xl px-3 py-2.5 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                     appSettings.appFontSize === size
                       ? "bg-brand-500 text-white shadow-clay-soft"
                       : "bg-brand-50 text-ink/60 hover:bg-brand-100"
@@ -434,7 +434,7 @@ export default function MobileProfile() {
               startTutorial();
               router.push("/");
             }}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm font-extrabold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
             {t("tutorial.replay")}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon } from "@/components/icons";
 
 export type ActivityArt =
   | "scan"
@@ -68,14 +68,14 @@ export function ActivityAction({
 }: {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   tone?: ActivityTone;
   art?: ActivityArt;
 }) {
   return (
     <Link
       href={href}
-      className={`tap-press relative flex min-w-0 items-center gap-2 overflow-hidden rounded-2xl px-3 py-2.5 text-sm font-extrabold leading-tight shadow-clay-soft transition duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 ${
+      className={`tap-press relative flex min-w-0 items-center gap-2 overflow-hidden rounded-2xl px-3 py-2.5 text-sm font-bold leading-tight shadow-clay-soft transition duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 ${
         art ? "min-h-[4.5rem]" : "min-h-12"
       } ${TONE[tone].action}`}
     >
@@ -107,7 +107,7 @@ export function ActivityPanel({
 }: {
   title: string;
   subtitle?: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   art: ActivityArt;
   tone: ActivityTone;
   children: ReactNode;
@@ -120,7 +120,7 @@ export function ActivityPanel({
         <Icon className="h-5 w-5" aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <h2 className="text-heading font-black text-ink">{title}</h2>
+        <h2 className="text-heading font-bold text-ink">{title}</h2>
         {subtitle && (
           <p className="mt-1 text-sm font-semibold leading-snug text-ink/60">
             {subtitle}
@@ -139,7 +139,7 @@ export function ActivityPanel({
       />
       <span
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-l from-transparent via-transparent to-white/10"
+        className="absolute inset-0 bg-transparent"
       />
     </div>
   );
@@ -156,7 +156,7 @@ export function ActivityPanel({
         />
         <span
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-br from-white/75 via-white/35 to-transparent"
+          className="absolute inset-0 bg-white/75"
         />
         <div className="relative z-10 flex min-h-[13.25rem] min-w-0 flex-col justify-between gap-4 p-5">
           {header}

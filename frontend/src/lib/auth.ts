@@ -72,3 +72,20 @@ export function setGuest(): void {
 export function clearGuest(): void {
   removeValue(KEYS.guest);
 }
+
+const KEPT_AFTER_DELETE = new Set(["umai.lang", "umai.settings", "umai.reading", "umai.tutorialSeen"]);
+
+/** Forget everything this device stored about a deleted account; keep only display preferences. */
+export function wipeLocalAccount(): void {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("umai.") && !KEPT_AFTER_DELETE.has(key)) keys.push(key);
+    }
+    keys.forEach((key) => localStorage.removeItem(key));
+    sessionStorage.clear();
+  } catch {
+    // storage unavailable — nothing to wipe
+  }
+}

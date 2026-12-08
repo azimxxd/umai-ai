@@ -30,6 +30,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   const isPublicPath =
     pathname === "/login" ||
+    pathname === "/privacy" ||
     pathname === "/parent" ||
     pathname.startsWith("/parent/");
   const allowed = mounted && (isAuthed() || isGuest());

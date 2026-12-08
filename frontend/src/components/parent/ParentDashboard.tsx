@@ -19,6 +19,7 @@ import { localDay } from "@/lib/activity";
 import {
   changeCode,
   changePin,
+  deleteChildAccount,
   getParentOverview,
   getScreening,
   type ParentOverview,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/parentApi";
 import { clearParentNick, clearParentToken, getParentToken } from "@/lib/parentAuth";
 import Avatar from "@/components/shared/Avatar";
+import DeleteAccount from "@/components/shared/DeleteAccount";
 
 const ACTIVITY_WINDOW_DAYS = 21;
 
@@ -549,6 +551,12 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
             {codeMsg && <p role="status" className="body-6 text-mint-700">{codeMsg}</p>}
             {codeErr && <p role="alert" className="body-6 text-coral-600">{codeErr}</p>}
           </form>
+        </div>
+        <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-6">
+          <a href="/privacy" className="body-4 self-start font-semibold text-brand-600 underline underline-offset-2">
+            {t("privacy.title")}
+          </a>
+          <DeleteAccount confirmWith="nick" nick={overview.nick} onDelete={deleteChildAccount} onDeleted={handleLogout} />
         </div>
       </section>
     </main>

@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { READING_STRINGS } from "./i18n-reading";
+import { PRIVACY_STRINGS } from "./i18n-privacy";
 import { REVIEW_STRINGS } from "./i18n-review";
 
 export type Lang = "ru" | "kk";
@@ -53,6 +54,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
   ru: {
     ...READING_STRINGS.ru,
     ...REVIEW_STRINGS.ru,
+    ...PRIVACY_STRINGS.ru,
     "sync.pending": "Изменения сохранены на устройстве. Синхронизируем их после восстановления соединения и входа.",
     "sync.error": "Не удалось сохранить или отправить изменения. Проверьте соединение и свободное место, затем повторите действие.",
     "sync.signIn": "Войти",
@@ -626,6 +628,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
   kk: {
     ...READING_STRINGS.kk,
     ...REVIEW_STRINGS.kk,
+    ...PRIVACY_STRINGS.kk,
     "sync.pending": "Өзгерістер құрылғыда сақталды. Байланыс пен кіру қалпына келгенде оларды синхрондаймыз.",
     "sync.error": "Өзгерістерді сақтау немесе жіберу мүмкін болмады. Байланыс пен бос орынды тексеріп, әрекетті қайталаңыз.",
     "sync.signIn": "Кіру",

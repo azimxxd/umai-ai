@@ -38,6 +38,9 @@ import { useLang } from "@/lib/i18n";
 import { startTutorial } from "@/lib/tutorial";
 import LangSwitch from "@/components/shared/LangSwitch";
 import Avatar from "@/components/shared/Avatar";
+import DeleteAccount from "@/components/shared/DeleteAccount";
+import { deleteMe } from "@/lib/authApi";
+import { isAuthed, wipeLocalAccount } from "@/lib/auth";
 
 const RATE_OPTIONS: ReadingSettings["rate"][] = [0.75, 1, 1.25];
 const FONT_SIZE_OPTIONS: AppSettings["appFontSize"][] = [1, 2, 3];
@@ -365,6 +368,22 @@ export default function ProfileContent({ wide = false }: { wide?: boolean }) {
     </section>
   );
 
+  const account = isAuthed() ? (
+    <section aria-label={t("account.delete.title")} className={`${card} flex flex-col gap-3`}>
+      <a href="/privacy" className="body-4 font-semibold text-brand-600 underline underline-offset-2">
+        {t("privacy.title")}
+      </a>
+      <DeleteAccount
+        confirmWith="pin"
+        onDelete={deleteMe}
+        onDeleted={() => {
+          wipeLocalAccount();
+          window.location.replace("/login");
+        }}
+      />
+    </section>
+  ) : null;
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-3">
@@ -380,6 +399,7 @@ export default function ProfileContent({ wide = false }: { wide?: boolean }) {
           <div className="flex flex-col gap-6">
             {badgeGrid}
             {settings}
+            {account}
           </div>
         </div>
       ) : (
@@ -388,6 +408,7 @@ export default function ProfileContent({ wide = false }: { wide?: boolean }) {
           {progress}
           {badgeGrid}
           {settings}
+          {account}
         </>
       )}
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { KeyRound, UserRound } from "@/components/icons";
 import { AVATARS } from "@/lib/profile";
@@ -27,6 +28,7 @@ export default function LoginScreen({ compact = false }: { compact?: boolean }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [shake, setShake] = useState(false);
+  const [consent, setConsent] = useState(false);
 
   useEffect(() => {
     if (!shake) return;
@@ -74,6 +76,7 @@ export default function LoginScreen({ compact = false }: { compact?: boolean }) 
             parent_code: parentCode.trim() || undefined,
             name: name.trim() || undefined,
             avatar,
+            consent,
           }),
         );
       } else {
@@ -88,7 +91,10 @@ export default function LoginScreen({ compact = false }: { compact?: boolean }) 
     resetPin();
   };
 
-  const canType = nick.trim().length > 0 && (mode !== "recover" || parentCode.trim().length > 0);
+  const canType =
+    nick.trim().length > 0 &&
+    (mode !== "recover" || parentCode.trim().length > 0) &&
+    (mode !== "register" || consent);
 
   const title =
     mode === "login"
@@ -179,6 +185,25 @@ export default function LoginScreen({ compact = false }: { compact?: boolean }) 
                   className={inputClass}
                 />
               </Field>
+
+              <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4">
+                <input
+                  id="consent"
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                  disabled={busy}
+                  className="mt-1 h-5 w-5 shrink-0 accent-brand-500"
+                />
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="consent" className="body-4 text-ink">
+                    {t("privacy.consent.label")}
+                  </label>
+                  <Link href="/privacy" className="caption-5 font-semibold text-brand-600 underline underline-offset-2">
+                    {t("privacy.consent.link")}
+                  </Link>
+                </div>
+              </div>
             </>
           )}
 
@@ -203,7 +228,11 @@ export default function LoginScreen({ compact = false }: { compact?: boolean }) 
             </span>
             <PinPad value={pin} onChange={onPinChange} disabled={busy || !canType} />
             {!canType && !busy && (
-              <p className="caption-5 text-ink/60">{t("login.pin.needNick")}</p>
+              <p className="caption-5 text-ink/60">
+                {nick.trim().length > 0 && mode === "register" && !consent
+                  ? t("privacy.consent.needed")
+                  : t("login.pin.needNick")}
+              </p>
             )}
           </div>
 

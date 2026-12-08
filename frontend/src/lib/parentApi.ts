@@ -105,6 +105,7 @@ async function request<T>(
     throw new ApiError(detail, response.status);
   }
 
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -142,4 +143,12 @@ export async function changeCode(newCode: string): Promise<{ ok: boolean }> {
   );
   setParentToken(result.token);
   return result;
+}
+
+export function deleteChildAccount(confirmNick: string): Promise<void> {
+  return request<void>(
+    "/api/parent/delete-account",
+    { method: "POST", body: JSON.stringify({ confirm_nick: confirmNick }) },
+    true,
+  );
 }

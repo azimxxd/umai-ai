@@ -21,6 +21,7 @@ export interface RegisterPayload {
   parent_code?: string;
   name?: string;
   avatar?: string;
+  consent: boolean;
 }
 
 async function parseErrorDetail(response: Response): Promise<string> {
@@ -65,6 +66,7 @@ async function request<T>(
     throw new ApiError(detail, response.status);
   }
 
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -109,6 +111,14 @@ export function putMe(profile: Partial<UserProfile>): Promise<UserProfile> {
   return request<UserProfile>(
     "/api/me",
     { method: "PUT", body: JSON.stringify(profile) },
+    true,
+  );
+}
+
+export function deleteMe(pin: string): Promise<void> {
+  return request<void>(
+    "/api/me/delete",
+    { method: "POST", body: JSON.stringify({ pin }) },
     true,
   );
 }

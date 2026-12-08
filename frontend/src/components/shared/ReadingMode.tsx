@@ -1,16 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  Mic,
   Pause,
   Play,
   RotateCcw,
   Settings,
+  Star,
   Volume2,
   X,
 } from "@/components/icons";
 import { API_URL, ApiError, type WordTiming } from "@/lib/api";
+import { useLang } from "@/lib/i18n";
+import type { ReadingKey } from "@/lib/i18n-reading";
 import { recordListen } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
 import { PendingSyncError } from "@/lib/sync";
@@ -57,9 +61,9 @@ export interface ReadingModeProps {
 }
 
 const FONT_SCALE: Record<1 | 2 | 3, string> = {
-  1: "1.6rem",
-  2: "2rem",
-  3: "2.5rem",
+  1: "text-read-lg",
+  2: "text-3xl",
+  3: "text-4xl",
 };
 
 const THEME_CLASS: Record<ReadingSettings["theme"], string> = {
@@ -67,6 +71,26 @@ const THEME_CLASS: Record<ReadingSettings["theme"], string> = {
   warm: "rm-theme-warm",
   dark: "rm-theme-dark",
 };
+
+const SPACING_SETTINGS = [
+  { key: "letterSpacing", min: 0, max: 0.12, step: 0.01, precision: 2 },
+  { key: "lineHeight", min: 1.2, max: 3, step: 0.1, precision: 1 },
+  { key: "wordSpacing", min: 0, max: 0.5, step: 0.05, precision: 2 },
+] as const;
+
+const CONTROL_CLASS =
+  "min-h-12 min-w-12 rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 enabled:active:opacity-90 motion-safe:enabled:active:scale-[0.98] motion-safe:transition-[transform,opacity] disabled:cursor-not-allowed disabled:opacity-50";
+const PRIMARY_CLASS = "bg-brand-500 text-white enabled:hover:bg-brand-600";
+// Keep the secondary surface independent of the app-wide dark theme.
+const SECONDARY_CLASS =
+  "border border-slate-200 bg-[white] text-ink-fixed enabled:hover:border-brand-200 enabled:hover:bg-brand-50";
+const ICON_BUTTON_CLASS = `flex h-12 w-12 shrink-0 items-center justify-center ${CONTROL_CLASS}`;
+const ACTION_CLASS = `button-md inline-flex items-center justify-center gap-2 px-4 py-2 ${CONTROL_CLASS}`;
+const SETTINGS_CHOICE_CLASS = `button-sm flex flex-1 items-center justify-center px-2 py-2 ${CONTROL_CLASS}`;
+const UNSELECTED_CLASS =
+  "bg-[var(--rm-choice)] text-[color:var(--rm-text)] enabled:hover:bg-[var(--rm-choice-hover)]";
+
+type Translate = ReturnType<typeof useLang>["t"];
 
 type AudioState = "resolving" | "ready" | "unavailable";
 type OverlayMode = "listen" | "speak";
@@ -83,7 +107,7 @@ interface SpeechResult {
   trialNumber: number;
   previousWcpm?: number | null;
   saveStatus: "saving" | "saved" | "pending" | "error";
-  saveMessage?: string;
+  saveMessage?: ReadingKey;
   /** True when the child self-reported reading (no speech recognition). */
   selfReported?: boolean;
 }
@@ -102,24 +126,22 @@ function roundedWcpm(value: number): number {
   return Math.max(0, Math.round(value));
 }
 
-function fluencyDeltaMessage(result: SpeechResult): string {
-  if (result.wcpm === null) return "Занятие завершено. Скорость и точность не измерялись.";
+function fluencyDeltaMessage(result: SpeechResult, t: Translate): string {
+  if (result.wcpm === null) return t("reading.result.unmeasured");
   if (typeof result.previousWcpm !== "number") {
-    return "Это первая попытка для этого текста. Теперь есть с чем сравнить!";
+    return t("reading.result.firstTrial");
   }
 
   const delta = Math.round(result.wcpm - result.previousWcpm);
-  if (delta > 0) return `Ты стал быстрее на ${delta} слов/мин!`;
-  if (delta === 0) return "Темп такой же. Повтор помогает читать увереннее.";
-  return `Сейчас на ${Math.abs(delta)} слов/мин спокойнее. Можно разогнаться ещё раз.`;
+  if (delta > 0) return t("reading.result.faster", { n: delta });
+  if (delta === 0) return t("reading.result.samePace");
+  return t("reading.result.slower", { n: Math.abs(delta) });
 }
 
-function ttsFailureNotice(err: unknown): string {
-  const status = err instanceof ApiError ? err.status : 0;
-  if (status === 429) {
-    return "Слишком много запросов озвучки. Попробуй чуть позже.";
-  }
-  return "Озвучка недоступна — можно читать самому.";
+function ttsFailureNotice(err: unknown): ReadingKey {
+  return err instanceof ApiError && err.status === 429
+    ? "reading.audio.quota"
+    : "reading.audio.unavailable";
 }
 
 // U+2011 NON-BREAKING HYPHEN — visually joins syllables without becoming a
@@ -162,6 +184,9 @@ export default function ReadingMode({
   startInSpeak = false,
   levels,
 }: ReadingModeProps) {
+  const { lang, t } = useLang();
+  const settingsId = useId();
+  const formatNumber = useMemo(() => new Intl.NumberFormat(lang), [lang]);
   const [mounted, setMounted] = useState(false);
   const [settings, setSettings] = useState<ReadingSettings>(DEFAULT_READING);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -178,7 +203,7 @@ export default function ReadingMode({
   const [resolvedAudioUrl, setResolvedAudioUrl] = useState<string>("");
   const [resolvedTimings, setResolvedTimings] = useState<WordTiming[]>([]);
   const [audioState, setAudioState] = useState<AudioState>("resolving");
-  const [notice, setNotice] = useState<string>("");
+  const [notice, setNotice] = useState<ReadingKey | "">("");
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -187,12 +212,13 @@ export default function ReadingMode({
   const [overlayMode, setOverlayMode] = useState<OverlayMode>("listen");
   const [speechPhase, setSpeechPhase] = useState<SpeechPhase>("idle");
   const [readWordFlags, setReadWordFlags] = useState<boolean[]>([]);
-  const [speechMessage, setSpeechMessage] = useState("");
+  const [speechMessage, setSpeechMessage] = useState<ReadingKey | "">("");
   const [speechResult, setSpeechResult] = useState<SpeechResult | null>(null);
   // True while running the no-mic "read aloud + self-report" speak flow.
   const [speechSelfMode, setSpeechSelfMode] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<RecognitionHandle | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -259,11 +285,42 @@ export default function ReadingMode({
     speechTrialRef.current = 1;
   }, [adaptationId]);
 
-  // Close on Esc.
+  // Keep keyboard navigation in the overlay and restore the launcher's focus.
+  useEffect(() => {
+    if (!open || !mounted) return;
+    const previousFocus = document.activeElement;
+    dialogRef.current?.focus();
+    return () => {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    };
+  }, [mounted, open]);
+
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleClose();
+      if (e.key === "Escape") {
+        handleClose();
+        return;
+      }
+
+      const dialog = dialogRef.current;
+      if (e.key !== "Tab" || !dialog) return;
+      const controls = dialog.querySelectorAll<HTMLElement>(
+        'button:enabled, input:enabled, [tabindex="0"]',
+      );
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      const focused = document.activeElement;
+      if (
+        !dialog.contains(focused) ||
+        focused === dialog ||
+        focused === (e.shiftKey ? first : last)
+      ) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
@@ -631,16 +688,17 @@ export default function ReadingMode({
                 wcpm: saved.wcpm,
                 previousWcpm: previousAfterSave?.wcpm ?? null,
                 saveStatus: "saved",
-                saveMessage: "Попытка сохранена.",
+                saveMessage: "reading.result.saved",
               }
             : current,
         );
       } catch (err) {
         if (speechSaveTokenRef.current !== saveToken) return;
-        const message =
-          err instanceof PendingSyncError ? err.message : err instanceof ApiError && err.status === 401
-            ? "Войди, чтобы сохранить попытку и сравнить прогресс."
-            : "Не удалось сохранить попытку. Показали результат на экране.";
+        const message = err instanceof PendingSyncError
+          ? "reading.result.pending"
+          : err instanceof ApiError && err.status === 401
+            ? "reading.result.signIn"
+            : "reading.result.saveError";
         setSpeechResult((current) =>
           current
             ? {
@@ -725,7 +783,7 @@ export default function ReadingMode({
       speechStartedAtRef.current = 0;
       setSpeechPhase("idle");
       setSpeechMessage((message) =>
-        message || "Можно попробовать ещё раз, когда будешь готов.",
+        message || "reading.speech.retryReady",
       );
     },
     [finishSpeechSession, stopRecognition],
@@ -771,9 +829,9 @@ export default function ReadingMode({
         readWordFlagsRef.current = next;
         setReadWordFlags(next);
       },
-      onError: (message) => {
+      onError: () => {
         if (speechTokenRef.current !== token) return;
-        setSpeechMessage(message || "Не удалось услышать голос. Попробуй ещё раз.");
+        setSpeechMessage("reading.speech.recognitionError");
         endSpeechSessionGracefully(true);
       },
       onEnd: () => {
@@ -794,7 +852,7 @@ export default function ReadingMode({
     if (!handle) {
       speechStartedAtRef.current = 0;
       setSpeechPhase("idle");
-      setSpeechMessage("Микрофон сейчас недоступен. Можно попробовать ещё раз.");
+      setSpeechMessage("reading.speech.micUnavailable");
       return;
     }
     recognitionRef.current = handle;
@@ -815,12 +873,10 @@ export default function ReadingMode({
     stopRecognition();
     speechStartedAtRef.current = 0;
     setSpeechPhase("idle");
-    setSpeechMessage("Можно начать ещё раз, когда будешь готов.");
+    setSpeechMessage("reading.speech.retryReady");
   }, [finishSpeechSession, stopRecognition]);
 
-  // No-mic fallback: child reads aloud, the timer measures duration, then
-  // taps "Я прочитал!" to self-report. WCPM is still computed from duration
-  // with every target word counted as read.
+  // No-mic fallback: time the reading and let the child confirm completion.
   const startSelfReportSession = useCallback(() => {
     speechTargetsRef.current = speechTargets;
     const targets = speechTargets.targetWords;
@@ -845,7 +901,7 @@ export default function ReadingMode({
     speechTokenRef.current += 1;
     setReadWordFlags(emptyFlags);
     setSpeechResult(null);
-    setSpeechMessage("Читай вслух, а когда закончишь — нажми «Я прочитал!».");
+    setSpeechMessage("reading.speech.selfPrompt");
     setSpeechSelfMode(true);
     setOverlayMode("speak");
     setSpeechPhase("listening");
@@ -861,7 +917,7 @@ export default function ReadingMode({
     finishSpeechSession(total, false, true);
   }, [finishSpeechSession]);
 
-  // Route the "Теперь ты!" / "Ещё раз" buttons to the right flow.
+  // Start the supported read-aloud flow.
   const beginSpeech = useCallback(() => {
     if (speechSupported()) startSpeechSession();
     else startSelfReportSession();
@@ -940,50 +996,82 @@ export default function ReadingMode({
   const fontSize = FONT_SCALE[settings.fontSize];
   const hasSpeechTargets = totalSpeechWords > 0;
   const micSupported = speechSupported();
+  const textLang = language === "kk" ? "kk" : "ru";
+
+  const chromeButtonClass =
+    "border border-[var(--rm-stroke)] bg-[var(--rm-panel)] enabled:hover:bg-[var(--rm-choice-hover)]";
+  const settingsLabelClass = "caption-3 mb-2 text-[color:var(--rm-muted)]";
 
   const overlay = (
     <div
-      className={`fixed inset-0 z-50 flex flex-col ${THEME_CLASS[settings.theme]}`}
-      style={{ background: "var(--rm-bg)", color: "var(--rm-text)" }}
+      ref={dialogRef}
+      className={`fixed inset-0 z-50 flex flex-col bg-[var(--rm-bg)] font-sans text-[color:var(--rm-text)] ${THEME_CLASS[settings.theme]}`}
       role="dialog"
       aria-modal="true"
-      aria-label="Режим чтения с озвучкой"
+      aria-label={t("reading.title")}
+      lang={lang}
+      tabIndex={-1}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2 rounded-full bg-white/70 px-3 py-2 text-xs font-bold tracking-wide text-ink/70 shadow-clay-soft">
+      <div className="mx-auto flex w-full max-w-3xl shrink-0 items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="caption-1 flex items-center gap-2 rounded-xl border border-[var(--rm-stroke)] bg-[var(--rm-panel)] px-3 py-2">
           <Volume2 className="h-4 w-4" aria-hidden="true" />
-          {language === "kk" ? "Қазақша" : "Русский"}
+          <span lang={textLang}>{t(`reading.language.${textLang}`)}</span>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setSettingsOpen((s) => !s)}
-            aria-label="Настройки чтения"
+            aria-label={t("reading.settings.title")}
             aria-expanded={settingsOpen}
-            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-ink shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            aria-controls={settingsOpen ? settingsId : undefined}
+            className={`${ICON_BUTTON_CLASS} ${chromeButtonClass} aria-expanded:border-brand-300`}
           >
             <Settings className="h-5 w-5" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={handleClose}
-            aria-label="Закрыть режим чтения"
-            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-ink shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            aria-label={t("reading.close")}
+            className={`${ICON_BUTTON_CLASS} ${chromeButtonClass}`}
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Settings panel */}
       {settingsOpen && (
-        <div className="mx-4 mb-2 rounded-blob bg-white/90 p-4 shadow-clay-soft sm:mx-6">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
-                Размер текста
-              </p>
+        <section
+          id={settingsId}
+          aria-label={t("reading.settings.title")}
+          className="mx-auto mb-2 flex min-h-0 w-full max-w-3xl flex-col px-4 sm:px-6"
+        >
+          <div className="grid max-h-[42dvh] min-h-0 gap-4 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--rm-stroke)] bg-[var(--rm-panel)] p-4 sm:grid-cols-2">
+            {hasVeryEasy && (
+              <fieldset className="min-w-0 sm:col-span-2">
+                <legend className={settingsLabelClass}>{t("reading.settings.level")}</legend>
+                <div className="flex gap-2">
+                  {([
+                    { id: "easy", label: "reading.settings.level.easy" },
+                    { id: "very_easy", label: "reading.settings.level.veryEasy" },
+                  ] as const).map(({ id, label }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        if (activeLevel !== id) selectLevel(id);
+                      }}
+                      aria-pressed={activeLevel === id}
+                      className={`${SETTINGS_CHOICE_CLASS} ${activeLevel === id ? PRIMARY_CLASS : UNSELECTED_CLASS}`}
+                    >
+                      {t(label)}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+
+            <fieldset className="min-w-0">
+              <legend className={settingsLabelClass}>{t("reading.settings.fontSize")}</legend>
               <div className="flex gap-2">
                 {([1, 2, 3] as const).map((size) => (
                   <button
@@ -991,22 +1079,16 @@ export default function ReadingMode({
                     type="button"
                     onClick={() => updateSettings({ ...settings, fontSize: size })}
                     aria-pressed={settings.fontSize === size}
-                    className={`h-11 flex-1 rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-                      settings.fontSize === size
-                        ? "bg-brand-400 text-white shadow-clay"
-                        : "bg-slate-100 text-ink/60 hover:bg-slate-200"
-                    }`}
+                    className={`${SETTINGS_CHOICE_CLASS} ${settings.fontSize === size ? PRIMARY_CLASS : UNSELECTED_CLASS}`}
                   >
-                    {"A".repeat(size)}
+                    {t(`reading.settings.fontSize.${size}`)}
                   </button>
                 ))}
               </div>
-            </div>
+            </fieldset>
 
-            <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
-                Скорость озвучки
-              </p>
+            <fieldset className="min-w-0">
+              <legend className={settingsLabelClass}>{t("reading.settings.rate")}</legend>
               <div className="flex gap-2">
                 {([0.75, 1, 1.25] as const).map((rate) => (
                   <button
@@ -1014,264 +1096,116 @@ export default function ReadingMode({
                     type="button"
                     onClick={() => updateSettings({ ...settings, rate })}
                     aria-pressed={settings.rate === rate}
-                    className={`h-11 flex-1 rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-                      settings.rate === rate
-                        ? "bg-mint-400 text-white shadow-clay-soft"
-                        : "bg-slate-100 text-ink/60 hover:bg-slate-200"
-                    }`}
+                    className={`${SETTINGS_CHOICE_CLASS} ${settings.rate === rate ? PRIMARY_CLASS : UNSELECTED_CLASS}`}
                   >
-                    {rate}x
+                    {t("reading.settings.rateValue", { rate: formatNumber.format(rate) })}
                   </button>
                 ))}
               </div>
-            </div>
+            </fieldset>
 
-            <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
-                Межбуквенный интервал
-              </p>
+            <fieldset className="min-w-0 sm:col-span-2">
+              <legend className={settingsLabelClass}>{t("reading.settings.theme")}</legend>
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSettings({
-                      ...settings,
-                      letterSpacing: Math.max(0, +(settings.letterSpacing - 0.01).toFixed(2)),
-                    })
-                  }
-                  aria-label="Уменьшить интервал"
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  −
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSettings({
-                      ...settings,
-                      letterSpacing: Math.min(0.12, +(settings.letterSpacing + 0.01).toFixed(2)),
-                    })
-                  }
-                  aria-label="Увеличить интервал"
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
-                Межстрочный интервал
-              </p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSettings({
-                      ...settings,
-                      lineHeight: Math.max(1.2, +(settings.lineHeight - 0.1).toFixed(1)),
-                    })
-                  }
-                  aria-label="Уменьшить межстрочный интервал"
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  −
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSettings({
-                      ...settings,
-                      lineHeight: Math.min(3, +(settings.lineHeight + 0.1).toFixed(1)),
-                    })
-                  }
-                  aria-label="Увеличить межстрочный интервал"
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            <div className="sm:col-span-2">
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
-                Тема
-              </p>
-              <div className="flex gap-2">
-                {(
-                  [
-                    { id: "white", label: "Белая", swatch: "#ffffff" },
-                    { id: "warm", label: "Тёплая", swatch: "#fdf6e3" },
-                    { id: "dark", label: "Тёмная", swatch: "#2a2438" },
-                  ] as const
-                ).map((t) => (
+                {(["white", "warm", "dark"] as const).map((theme) => (
                   <button
-                    key={t.id}
+                    key={theme}
                     type="button"
-                    onClick={() => updateSettings({ ...settings, theme: t.id })}
-                    aria-pressed={settings.theme === t.id}
-                    className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-                      settings.theme === t.id
-                        ? "bg-sunny-400 text-ink-fixed shadow-clay-sunny"
-                        : "bg-slate-100 text-ink/60 hover:bg-slate-200"
-                    }`}
+                    onClick={() => updateSettings({ ...settings, theme })}
+                    aria-pressed={settings.theme === theme}
+                    className={`${SETTINGS_CHOICE_CLASS} gap-2 ${settings.theme === theme ? PRIMARY_CLASS : UNSELECTED_CLASS}`}
                   >
                     <span
-                      className="h-4 w-4 rounded-full border border-black/10"
-                      style={{ background: t.swatch }}
+                      className={`h-3 w-3 shrink-0 rounded-full border border-current bg-[var(--rm-bg)] ${THEME_CLASS[theme]}`}
                       aria-hidden="true"
                     />
-                    {t.label}
+                    {t(`reading.settings.theme.${theme}`)}
                   </button>
                 ))}
               </div>
-            </div>
+            </fieldset>
 
-            {hasVeryEasy && (
-              <div className="sm:col-span-2">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
-                  {language === "kk" ? "Мәтін деңгейі" : "Уровень текста"}
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => selectLevel("easy")}
-                    aria-pressed={activeLevel === "easy"}
-                    className={`h-11 flex-1 rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-                      activeLevel === "easy"
-                        ? "bg-brand-400 text-white shadow-clay"
-                        : "bg-slate-100 text-ink/60 hover:bg-slate-200"
-                    }`}
-                  >
-                    {language === "kk" ? "Қарапайым" : "Обычный"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => selectLevel("very_easy")}
-                    aria-pressed={activeLevel === "very_easy"}
-                    className={`h-11 flex-1 rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-                      activeLevel === "very_easy"
-                        ? "bg-brand-400 text-white shadow-clay"
-                        : "bg-slate-100 text-ink/60 hover:bg-slate-200"
-                    }`}
-                  >
-                    {language === "kk" ? "Өте оңай" : "Совсем просто"}
-                  </button>
-                </div>
-              </div>
-            )}
+            {SPACING_SETTINGS.map(({ key, min, max, step, precision }) => {
+              const value = settings[key];
+              const label = `reading.settings.${key}`;
+              return (
+                <fieldset key={key} className="min-w-0">
+                  <legend className={settingsLabelClass}>{t(label)}</legend>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={value <= min}
+                      onClick={() => updateSettings({
+                        ...settings,
+                        [key]: Math.max(min, Number((value - step).toFixed(precision))),
+                      })}
+                      aria-label={t(`${label}.less`)}
+                      className={`button-lg ${ICON_BUTTON_CLASS} ${UNSELECTED_CLASS}`}
+                    >
+                      −
+                    </button>
+                    <output className="body-1 flex-1 text-center tabular-nums">
+                      {formatNumber.format(value)}
+                    </output>
+                    <button
+                      type="button"
+                      disabled={value >= max}
+                      onClick={() => updateSettings({
+                        ...settings,
+                        [key]: Math.min(max, Number((value + step).toFixed(precision))),
+                      })}
+                      aria-label={t(`${label}.more`)}
+                      className={`button-lg ${ICON_BUTTON_CLASS} ${UNSELECTED_CLASS}`}
+                    >
+                      +
+                    </button>
+                  </div>
+                </fieldset>
+              );
+            })}
 
-            <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
-                {language === "kk" ? "Буындар" : "Слоги"}
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  updateSettings({ ...settings, syllables: !settings.syllables })
-                }
-                aria-pressed={settings.syllables}
-                className={`h-11 w-full rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-                  settings.syllables
-                    ? "bg-brand-400 text-white shadow-clay"
-                    : "bg-slate-100 text-ink/60 hover:bg-slate-200"
-                }`}
-              >
-                {settings.syllables
-                  ? language === "kk"
-                    ? "Қосулы"
-                    : "Включено"
-                  : language === "kk"
-                    ? "Өшірулі"
-                    : "Выключено"}
-              </button>
-            </div>
-
-            <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
-                {language === "kk" ? "Оқу терезесі" : "Окно чтения"}
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  updateSettings({
-                    ...settings,
-                    readingWindow: !settings.readingWindow,
-                  })
-                }
-                aria-pressed={settings.readingWindow}
-                className={`h-11 w-full rounded-xl text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-                  settings.readingWindow
-                    ? "bg-brand-400 text-white shadow-clay"
-                    : "bg-slate-100 text-ink/60 hover:bg-slate-200"
-                }`}
-              >
-                {settings.readingWindow
-                  ? language === "kk"
-                    ? "Қосулы"
-                    : "Включено"
-                  : language === "kk"
-                    ? "Өшірулі"
-                    : "Выключено"}
-              </button>
-            </div>
-
-            <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink/60">
-                {language === "kk" ? "Сөз аралығы" : "Интервал между словами"}
-              </p>
-              <div className="flex gap-2">
+            {([
+              { key: "syllables", label: "reading.settings.syllables" },
+              { key: "readingWindow", label: "reading.settings.window" },
+            ] as const).map(({ key, label }) => (
+              <div key={key}>
+                <p className={settingsLabelClass}>{t(label)}</p>
                 <button
                   type="button"
-                  onClick={() =>
-                    updateSettings({
-                      ...settings,
-                      wordSpacing: Math.max(0, +(settings.wordSpacing - 0.05).toFixed(2)),
-                    })
-                  }
-                  aria-label={language === "kk" ? "Аралықты азайту" : "Уменьшить интервал"}
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  onClick={() => updateSettings({ ...settings, [key]: !settings[key] })}
+                  aria-label={t(label)}
+                  aria-pressed={settings[key]}
+                  className={`${SETTINGS_CHOICE_CLASS} w-full ${settings[key] ? PRIMARY_CLASS : UNSELECTED_CLASS}`}
                 >
-                  −
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSettings({
-                      ...settings,
-                      wordSpacing: Math.min(0.5, +(settings.wordSpacing + 0.05).toFixed(2)),
-                    })
-                  }
-                  aria-label={language === "kk" ? "Аралықты арттыру" : "Увеличить интервал"}
-                  className="h-11 flex-1 rounded-xl bg-slate-100 text-lg font-bold text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  +
+                  {t(settings[key] ? "reading.settings.on" : "reading.settings.off")}
                 </button>
               </div>
-            </div>
+            ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Notice (guest/quota/failure) */}
       {notice && (
-        <div className="mx-4 mb-2 rounded-2xl bg-sunny-100 px-4 py-2 text-center text-sm font-bold text-ink/70 sm:mx-6">
-          {notice}
-        </div>
+        <p
+          role="status"
+          className="body-5 mx-4 mb-2 rounded-xl bg-[var(--rm-notice)] px-4 py-2 text-center sm:mx-auto"
+        >
+          {t(notice)}
+        </p>
       )}
 
-      {/* Reading text */}
       <div
         ref={containerRef}
-        className="flex-1 overflow-y-auto px-4 sm:px-8"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-brand-300 sm:px-8"
         style={{ scrollPaddingBlock: "40vh" }}
+        role="region"
+        aria-label={t("reading.text")}
+        tabIndex={0}
       >
         <div
-          className="mx-auto py-[40vh] font-bold"
+          lang={textLang}
+          className={`mx-auto max-w-[46ch] pb-[40vh] pt-8 font-semibold [overflow-wrap:anywhere] sm:pt-12 ${fontSize}`}
           style={{
-            maxWidth: "60ch",
-            fontSize,
             letterSpacing: `${settings.letterSpacing}em`,
             lineHeight: settings.lineHeight,
             wordSpacing: `${settings.wordSpacing}em`,
@@ -1332,205 +1266,212 @@ export default function ReadingMode({
         />
       )}
 
-      {/* Bottom controls */}
-      <div className="border-t border-black/5 bg-white/70 px-4 py-3 backdrop-blur sm:px-6">
+      <div className="max-h-[60dvh] min-h-0 overflow-y-auto overscroll-contain rounded-t-2xl border border-[var(--rm-stroke)] bg-[var(--rm-surface)] px-4 py-3 sm:px-6">
         {overlayMode === "speak" ? (
           <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 text-center">
-            <p className="text-sm font-bold text-ink/70">
-              Прочитано {readCount} из {totalSpeechWords}
-            </p>
-            {speechMessage && (
-              <p className="text-sm font-bold text-ink/60">{speechMessage}</p>
-            )}
             {speechResult ? (
-              <div className="w-full rounded-2xl bg-white/90 px-4 py-4 text-left shadow-clay-soft">
-                <p className="text-lg font-bold text-ink">
-                  {speechResult.selfReported
-                    ? "Ты завершил чтение!"
-                    : `Распознано ${speechResult.readCount} из ${speechResult.total} слов`}
-                </p>
-                <p
-                  className="mt-1 text-center text-2xl"
-                  aria-label={`Звёзд: ${speechResult.stars}`}
-                >
-                  {"⭐".repeat(speechResult.stars)}
-                </p>
-                <div className="mt-3 grid gap-2 text-sm font-bold text-ink/70 sm:grid-cols-2">
-                  <div className="rounded-xl bg-mint-50 px-3 py-2">
-                    <span className="block text-utility font-bold uppercase text-mint-600">
-                      Автооценка скорости
-                    </span>
-                    <span className="text-base text-ink">
-                      {speechResult.wcpm === null ? "Не измерялась" : `${roundedWcpm(speechResult.wcpm)} слов/мин`}
-                    </span>
-                  </div>
-                  <div className="rounded-xl bg-sky-50 px-3 py-2">
-                    <span className="block text-utility font-bold uppercase text-sky-600">
-                      Попытка
-                    </span>
-                    <span className="text-base text-ink">
-                      №{speechResult.trialNumber}
-                    </span>
+              <section className="w-full rounded-2xl border border-[var(--rm-stroke)] bg-[var(--rm-panel)] p-4 text-left">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="heading-6">
+                    {speechResult.selfReported
+                      ? t("reading.result.finished")
+                      : t("reading.speech.recognized", {
+                          n: speechResult.readCount,
+                          total: speechResult.total,
+                        })}
+                  </h2>
+                  <div
+                    className="flex gap-1 text-sunny-500"
+                    aria-label={t("reading.result.stars", { n: speechResult.stars })}
+                    role="img"
+                  >
+                    {Array.from({ length: speechResult.stars }, (_, i) => (
+                      <Star key={i} weight="fill" className="h-6 w-6" aria-hidden="true" />
+                    ))}
                   </div>
                 </div>
+                <dl className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-[var(--rm-success)] px-3 py-2">
+                    <dt className="caption-3">{t("reading.result.speed")}</dt>
+                    <dd className="body-1">
+                      {speechResult.wcpm === null
+                        ? t("reading.result.speedUnmeasured")
+                        : t("reading.result.speedValue", { n: roundedWcpm(speechResult.wcpm) })}
+                    </dd>
+                  </div>
+                  <div className="rounded-xl bg-[var(--rm-sound)] px-3 py-2">
+                    <dt className="caption-3">{t("reading.result.trial")}</dt>
+                    <dd className="body-1">
+                      {t("reading.result.trialNumber", { n: speechResult.trialNumber })}
+                    </dd>
+                  </div>
+                </dl>
                 {speechResult.selfReported && (
-                  <p className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-center text-xs font-bold text-sky-700">
-                    📖 Записано с твоих слов (без микрофона).
-                  </p>
+                  <p className="body-6 mt-3">{t("reading.result.selfReported")}</p>
                 )}
-                <p className="mt-3 rounded-xl bg-sunny-100 px-3 py-2 text-center text-sm font-bold text-ink">
-                  {speechResult.saveStatus === "saving"
-                    ? "Сравниваем с прошлой попыткой..."
-                    : fluencyDeltaMessage(speechResult)}
-                </p>
-                {speechResult.saveMessage && (
-                  <p
-                    className={`mt-2 text-center text-xs font-bold ${
-                      speechResult.saveStatus === "error"
-                        ? "text-coral-500"
-                        : "text-ink/50"
-                    }`}
-                  >
-                    {speechResult.saveMessage}
+                <div role="status" className="mt-3">
+                  <p className="body-5">
+                    {speechResult.saveStatus === "saving"
+                      ? t("reading.result.comparing")
+                      : fluencyDeltaMessage(speechResult, t)}
                   </p>
-                )}
-                <div className="mt-3 rounded-xl bg-white px-3 py-2 shadow-inner">
-                  <p className="text-sm font-bold text-ink">
-                    Потренируем эти слова:
-                  </p>
-                  {speechResult.missedWords.length > 0 ? (
-                    <p className="mt-1 text-sm font-bold text-ink/70">
-                      {speechResult.missedWords.join(", ")}
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-sm font-bold text-mint-600">
-                      Сегодня все слова получились.
+                  {speechResult.saveMessage && (
+                    <p
+                      className={`caption-2 mt-1 ${speechResult.saveStatus === "error"
+                        ? "text-[color:var(--rm-error)]"
+                        : "text-[color:var(--rm-muted)]"}`}
+                    >
+                      {t(speechResult.saveMessage)}
                     </p>
                   )}
                 </div>
+                {!speechResult.selfReported && (
+                  <div className="mt-3 rounded-xl border border-[var(--rm-stroke)] px-3 py-2">
+                    {speechResult.missedWords.length > 0 ? (
+                      <>
+                        <p className="body-4">{t("reading.result.practice")}</p>
+                        <p lang={textLang} className="body-6 mt-1 [overflow-wrap:anywhere]">
+                          {speechResult.missedWords.join(", ")}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="body-5">{t("reading.result.allWords")}</p>
+                    )}
+                  </div>
+                )}
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <button
                     type="button"
                     onClick={beginSpeech}
-                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-mint-400 px-4 text-sm font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                    className={`${ACTION_CLASS} ${PRIMARY_CLASS} flex-1`}
                   >
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                    Прочитать ещё раз
+                    <RotateCcw className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    {t("reading.result.readAgain")}
                   </button>
                   <button
                     type="button"
                     onClick={returnToListenMode}
-                    className="h-12 flex-1 rounded-xl bg-white px-4 text-sm font-bold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                    className={`${ACTION_CLASS} ${SECONDARY_CLASS} flex-1`}
                   >
-                    Слушать
+                    {t("reading.audio.listen")}
                   </button>
                 </div>
-              </div>
-            ) : speechPhase === "listening" ? (
-              speechSelfMode ? (
-                <button
-                  type="button"
-                  onClick={handleSelfReportDone}
-                  className="h-12 rounded-xl bg-mint-400 px-6 text-sm font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  Я прочитал! ✅
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleStopSpeech}
-                  className="h-12 rounded-xl bg-white px-6 text-sm font-bold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  Стоп
-                </button>
-              )
+              </section>
             ) : (
-              <div className="flex w-full flex-col gap-2 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={beginSpeech}
-                  className="h-12 flex-1 rounded-xl bg-mint-400 px-4 text-sm font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  Ещё раз
-                </button>
-                <button
-                  type="button"
-                  onClick={returnToListenMode}
-                  className="h-12 flex-1 rounded-xl bg-white px-4 text-sm font-bold text-ink shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  Слушать
-                </button>
-              </div>
+              <>
+                {!speechSelfMode && (
+                  <p role="status" className="body-1">
+                    {t("reading.speech.progress", { n: readCount, total: totalSpeechWords })}
+                  </p>
+                )}
+                {speechMessage && (
+                  <p role="status" className="body-6 text-[color:var(--rm-muted)]">
+                    {t(speechMessage, { done: t("reading.speech.done") })}
+                  </p>
+                )}
+                {speechPhase === "listening" ? (
+                  speechSelfMode ? (
+                    <button
+                      type="button"
+                      onClick={handleSelfReportDone}
+                      className={`${ACTION_CLASS} ${PRIMARY_CLASS}`}
+                    >
+                      {t("reading.speech.done")}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleStopSpeech}
+                      className={`${ACTION_CLASS} ${SECONDARY_CLASS}`}
+                    >
+                      {t("reading.speech.stop")}
+                    </button>
+                  )
+                ) : (
+                  <div className="flex w-full flex-col gap-2 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={beginSpeech}
+                      className={`${ACTION_CLASS} ${PRIMARY_CLASS} flex-1`}
+                    >
+                      {t("reading.speech.retry")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={returnToListenMode}
+                      className={`${ACTION_CLASS} ${SECONDARY_CLASS} flex-1`}
+                    >
+                      {t("reading.audio.listen")}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         ) : (
-          <>
-            {hasAudio ? (
-              <div className="mx-auto flex max-w-3xl items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleRestart}
-                  aria-label="Начать сначала"
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-ink shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  <RotateCcw className="h-6 w-6" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePlayPause}
-                  aria-label={isPlaying ? "Пауза" : "Слушать"}
-                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-400 text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  {isPlaying ? (
-                    <Pause className="h-7 w-7" aria-hidden="true" />
-                  ) : (
-                    <Play className="h-7 w-7" aria-hidden="true" />
-                  )}
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={duration || 0}
-                  step={0.1}
-                  value={currentTime}
-                  onChange={handleScrub}
-                  aria-label="Перемотка"
-                  className="h-3 flex-1 cursor-pointer accent-brand-500"
-                />
-              </div>
-            ) : audioState === "resolving" ? (
-              <p className="text-center text-sm font-bold text-ink/60">
-                Готовим озвучку…
-              </p>
-            ) : (
-              <p className="text-center text-sm font-bold text-ink/60">
-                Читай в своём темпе — настройки шрифта работают и без звука.
-              </p>
-            )}
-            {hasSpeechTargets && (
-              <div className="mx-auto mt-3 flex max-w-3xl flex-col items-center gap-2">
+          <div className="mx-auto flex max-w-3xl flex-col gap-2">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              {hasAudio ? (
+                <div className="flex flex-1 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handlePlayPause}
+                    aria-label={t(isPlaying ? "reading.audio.pause" : "reading.audio.listen")}
+                    className={`${ICON_BUTTON_CLASS} ${PRIMARY_CLASS}`}
+                  >
+                    {isPlaying ? (
+                      <Pause className="h-6 w-6" aria-hidden="true" />
+                    ) : (
+                      <Play className="h-6 w-6" aria-hidden="true" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRestart}
+                    aria-label={t("reading.audio.restart")}
+                    className={`${ICON_BUTTON_CLASS} ${SECONDARY_CLASS}`}
+                  >
+                    <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={duration || 0}
+                    step={0.1}
+                    value={currentTime}
+                    onChange={handleScrub}
+                    disabled={duration <= 0}
+                    aria-label={t("reading.audio.seek")}
+                    className={`w-full flex-1 accent-brand-500 enabled:cursor-pointer enabled:hover:bg-[var(--rm-choice-hover)] ${CONTROL_CLASS}`}
+                  />
+                </div>
+              ) : !notice && (
+                <p role="status" className="body-5 flex-1 text-center text-[color:var(--rm-muted)] sm:text-left">
+                  {t(audioState === "resolving" ? "reading.audio.loading" : "reading.audio.unavailable")}
+                </p>
+              )}
+              {hasSpeechTargets && (
                 <button
                   type="button"
                   onClick={beginSpeech}
-                  className="h-12 rounded-xl bg-mint-400 px-6 text-sm font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className={`${ACTION_CLASS} ${SECONDARY_CLASS}`}
                 >
-                  {micSupported ? "Теперь ты! 🎤" : "Теперь ты! 📖"}
+                  <Mic className="h-5 w-5 shrink-0 text-brand-500" aria-hidden="true" />
+                  {t("reading.speech.start")}
                 </button>
-                {!micSupported && (
-                  <p className="max-w-md text-center text-utility font-semibold text-ink/60">
-                    Проверка голосом работает в Chrome или Edge. Здесь можно
-                    прочитать вслух и отметить, что получилось — скорость чтения
-                    всё равно посчитаем.
-                  </p>
-                )}
-              </div>
-            )}
-            {usingSentenceFallback && hasAudio && (
-              <p className="mt-1 text-center text-utility font-semibold text-ink/60">
-                Подсветка по предложениям (для этой записи нет точных таймингов слов)
+              )}
+            </div>
+            {hasSpeechTargets && !micSupported && (
+              <p className="caption-2 text-center text-[color:var(--rm-muted)] sm:text-right">
+                {t("reading.speech.selfHelp")}
               </p>
             )}
-          </>
+            {usingSentenceFallback && hasAudio && (
+              <p className="caption-2 text-center text-[color:var(--rm-muted)] sm:text-left">
+                {t("reading.audio.sentenceHighlight")}
+              </p>
+            )}
+          </div>
         )}
       </div>
     </div>

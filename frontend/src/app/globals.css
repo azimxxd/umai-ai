@@ -351,65 +351,75 @@ body {
 
 /* ---------- Reading Mode (karaoke) ---------- */
 
-.rm-theme-white {
-  --rm-bg: #ffffff;
-  --rm-text: #211a35;
-  --rm-highlight-bg: #ede9fe;
-  --rm-highlight-text: #5b21b6;
-  --rm-read-bg: #bbf7d0;
-  --rm-read-text: #166534;
+.rm-theme-white,
+.rm-theme-warm {
+  color-scheme: light;
+  --rm-bg: theme(colors.white);
+  --rm-text: theme(colors.ink);
+  --rm-muted: theme(colors.slate.600);
+  --rm-surface: theme(colors.paper);
+  --rm-panel: theme(colors.white);
+  --rm-stroke: theme(colors.slate.200);
+  --rm-choice: theme(colors.slate.100);
+  --rm-choice-hover: theme(colors.slate.200);
+  --rm-notice: theme(colors.sunny.100);
+  --rm-success: theme(colors.mint.50);
+  --rm-sound: theme(colors.sky.50);
+  --rm-error: theme(colors.coral.600);
+  --rm-highlight-bg: theme(colors.brand.100);
+  --rm-highlight-text: theme(colors.brand.700);
+  --rm-read-bg: theme(colors.mint.100);
+  --rm-read-text: theme(colors.mint.700);
 }
 
 .rm-theme-warm {
   --rm-bg: #fdf6e3;
   --rm-text: #3a2e1f;
-  --rm-highlight-bg: #fde68a;
-  --rm-highlight-text: #78350f;
-  --rm-read-bg: #a7f3d0;
-  --rm-read-text: #065f46;
 }
 
 .rm-theme-dark {
+  color-scheme: dark;
   --rm-bg: #211a35;
   --rm-text: #f3f0ff;
-  --rm-highlight-bg: #6e56b8;
-  --rm-highlight-text: #ffffff;
-  --rm-read-bg: #34d399;
-  --rm-read-text: #052e1b;
+  --rm-muted: theme(colors.slate.300);
+  --rm-surface: #1f1f1f;
+  --rm-panel: #272727;
+  --rm-stroke: theme(colors.slate.600);
+  --rm-choice: #313131;
+  --rm-choice-hover: theme(colors.slate.700);
+  --rm-notice: color-mix(in srgb, var(--rm-panel), theme(colors.sunny.500) 18%);
+  --rm-success: color-mix(in srgb, var(--rm-panel), theme(colors.mint.500) 18%);
+  --rm-sound: color-mix(in srgb, var(--rm-panel), theme(colors.sky.500) 18%);
+  --rm-error: theme(colors.coral.300);
+  --rm-highlight-bg: theme(colors.brand.500);
+  --rm-highlight-text: theme(colors.white);
+  --rm-read-bg: theme(colors.mint.100);
+  --rm-read-text: theme(colors.mint.700);
 }
 
 .rm-word {
   border-radius: 0.4em;
   padding: 0.03em 0.12em;
-  transition: background 200ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-decoration-break: clone;
 }
 
 .rm-word-active {
   background: var(--rm-highlight-bg);
   color: var(--rm-highlight-text);
-  font-weight: 900;
-  transform: scale(1.04);
 }
 
 .rm-word-read {
   background: var(--rm-read-bg);
   color: var(--rm-read-text);
-  font-weight: 900;
 }
 
 .rm-word-dim {
   opacity: 0.35;
-  transition: opacity 120ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .rm-word {
-    transition: none;
-  }
-  .rm-word-active {
-    transform: none;
-  }
-  .rm-word-dim {
     transition: none;
   }
 }

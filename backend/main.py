@@ -53,7 +53,7 @@ from schemas import (
     WordTiming,
 )
 from services import llm, ocr, reading_profile, tts, word_drill
-from services.validation import format_crit_hint, validate_adaptation
+from services.validation import drop_unanswerable_questions, format_crit_hint, validate_adaptation
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -178,6 +178,7 @@ async def adapt(
             )
         language, corrected_source = correction.language, correction.corrected_source
 
+        pedagogy = drop_unanswerable_questions(pedagogy)
         issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
         crit_hint = format_crit_hint(issues)
         if crit_hint and fallback_reason is None:
@@ -194,6 +195,7 @@ async def adapt(
                     "Pedagogy validation retry degraded to first draft: %s", exc.detail
                 )
             else:
+                pedagogy = drop_unanswerable_questions(pedagogy)
                 issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
         retried = crit_hint is not None
         crit_count = sum(1 for issue in issues if issue.severity == "crit")

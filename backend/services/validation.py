@@ -180,6 +180,36 @@ def _check_term_not_in_source(corrected_source: str, key_terms: list) -> Issue |
     return Issue(code="term_not_in_source", severity="crit", detail=", ".join(bad))
 
 
+_OPTION_TRIM = " \t\n.,;:!?«»\"'()"
+
+
+def _norm_option(value: str) -> str:
+    return " ".join(value.strip(_OPTION_TRIM).lower().split())
+
+
+def _answer_in_options(q) -> bool:
+    options = getattr(q, "options", None)
+    answer = getattr(q, "answer", None)
+    if not options or answer is None:
+        return True
+    return _norm_option(answer) in {_norm_option(o) for o in options if isinstance(o, str)}
+
+
+def drop_unanswerable_questions(ped):
+    """Remove multiple-choice questions whose answer is not among their options.
+
+    One malformed question must not discard the whole lesson: the rest of the
+    adaptation is still usable, so only the broken question is excluded.
+    """
+    questions = getattr(ped, "questions", None)
+    if not questions:
+        return ped
+    kept = [q for q in questions if _answer_in_options(q)]
+    if len(kept) == len(questions):
+        return ped
+    return ped.model_copy(update={"questions": kept})
+
+
 def _check_options_missing_answer(questions: list) -> Issue | None:
     bad = []
     for q in questions:
@@ -187,9 +217,7 @@ def _check_options_missing_answer(questions: list) -> Issue | None:
         answer = getattr(q, "answer", None)
         if not options or answer is None:
             continue
-        answer_norm = answer.strip().lower()
-        options_norm = [o.strip().lower() for o in options if isinstance(o, str)]
-        if answer_norm not in options_norm:
+        if not _answer_in_options(q):
             question_text = getattr(q, "question", "") or ""
             bad.append(f'question "{question_text}" answer="{answer}" options={options}')
     if not bad:

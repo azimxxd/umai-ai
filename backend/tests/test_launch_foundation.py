@@ -19,7 +19,7 @@ from config import Settings
 from db import Base, get_db, migrate_launch_columns
 from models import ReadingSession, User
 from schemas import KeyTerm, LLMCorrection, LLMPedagogy, Question
-from services.validation import validate_adaptation
+from services.validation import drop_unanswerable_questions, validate_adaptation
 
 
 class ValidationTests(unittest.TestCase):
@@ -37,6 +37,15 @@ class ValidationTests(unittest.TestCase):
         issues = validate_adaptation("Растение пьёт воду.", ped, "ru")
         self.assertEqual({issue.code for issue in issues}, {"term_not_in_source", "evidence_not_found"})
         self.assertTrue(all(issue.severity == "crit" for issue in issues))
+
+    def test_broken_choice_question_is_dropped_not_the_lesson(self):
+        src = "Вода кипит при 100 градусах."
+        good = Question(type="fact", question="Что кипит?", answer="Вода.", options=["вода", "песок"], evidence=src)
+        bad = Question(type="fact", question="При какой температуре?", answer="100 градусов Цельсия",
+            options=["100°C", "90°C"], evidence=src)
+        ped = drop_unanswerable_questions(LLMPedagogy(easy=src, very_easy=src, questions=[good, bad]))
+        self.assertEqual([q.question for q in ped.questions], ["Что кипит?"])
+        self.assertNotIn("options_missing_answer", [i.code for i in validate_adaptation(src, ped, "ru")])
 
 
 class MigrationTests(unittest.TestCase):
@@ -170,9 +179,17 @@ class APITests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         return response.json(), generate.call_count
 
-    def test_unresolved_quiz_errors_return_explicit_source_only(self):
-        invalid = LLMPedagogy(easy="У Маши 5 яблок.", very_easy="У Маши 5 яблок.",
+    def test_broken_quiz_question_is_dropped_and_lesson_stays_ready(self):
+        broken = LLMPedagogy(easy="У Маши 5 яблок.", very_easy="У Маши 5 яблок.",
             questions=[Question(type="fact", question="Сколько яблок?", answer="5", options=["1", "2", "3"])])
+        result, calls = self.adapt_with([broken])
+        self.assertEqual(calls, 1)
+        self.assertEqual(result["quality_status"], "ready")
+        self.assertEqual(result["questions"], [])
+
+    def test_unresolved_critical_errors_return_explicit_source_only(self):
+        invalid = LLMPedagogy(easy="У Маши яблоки.", very_easy="У Маши яблоки.",
+            questions=[Question(type="fact", question="Сколько яблок?", answer="5", options=["5", "2", "3"])])
         result, calls = self.adapt_with([invalid, invalid])
         self.assertEqual(calls, 2)
         self.assertEqual(result["quality_status"], "source_only")

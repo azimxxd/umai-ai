@@ -283,6 +283,10 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "login.parentCode.recover.label": "Родительский код",
     "login.pin.label": "PIN-код",
     "login.pin.newLabel": "Новый PIN",
+    "login.pin.needNick": "Сначала напиши ник",
+    "pin.status": "Введено {n} из {total} цифр PIN",
+    "pin.digit": "Цифра {d}",
+    "pin.back": "Стереть последнюю цифру",
     "login.busy": "Секундочку…",
     "login.error.generic": "Что-то пошло не так. Попробуй ещё раз.",
 
@@ -772,6 +776,10 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "login.parentCode.recover.label": "Ата-ана коды",
     "login.pin.label": "PIN-код",
     "login.pin.newLabel": "Жаңа PIN",
+    "login.pin.needNick": "Алдымен никті жаз",
+    "pin.status": "PIN-кодтың {total} цифрының {n} енгізілді",
+    "pin.digit": "{d} цифры",
+    "pin.back": "Соңғы цифрды өшіру",
     "login.busy": "Бір сәт…",
     "login.error.generic": "Бірдеңе дұрыс болмады. Қайталап көр.",
 

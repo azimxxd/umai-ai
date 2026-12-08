@@ -275,6 +275,14 @@ def _strip_json_fences_any(text: str) -> str:
     return cleaned.strip()
 
 
+def _is_reasoning_model(model: str, base_url: str) -> bool:
+    """Models that spend output tokens on hidden thinking unless reasoning_effort='low'."""
+    m = (model or "").lower()
+    if "generativelanguage.googleapis.com" in (base_url or ""):
+        return True
+    return any(tag in m for tag in ("gpt-oss", "qwen3", "deepseek-r1", "/o1", "/o3", "/o4"))
+
+
 async def _run_openai_compat_chain(
     *,
     base_url: str,
@@ -312,7 +320,7 @@ async def _run_openai_compat_chain(
             transient_attempts = 0
             rate_limit_waits = 0
             use_json_mode = not root_is_array
-            use_low_reasoning = is_gemini
+            use_low_reasoning = _is_reasoning_model(model, base_url)
             effective_max_tokens = max(max_tokens, 2048) if is_gemini else max_tokens
             messages = [
                 {"role": "system", "content": system},

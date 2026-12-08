@@ -55,6 +55,7 @@ def create_token(user: User) -> str:
         "nick": user.nick,
         "iat": now,
         "exp": now + settings.jwt_expire_days * 86400,
+        "session_version": user.child_session_version,
     }
     return jwt.encode(payload, settings.resolve_jwt_secret(), algorithm="HS256")
 
@@ -74,6 +75,7 @@ def create_parent_token(user: User) -> str:
         "role": "parent",
         "iat": now,
         "exp": now + settings.parent_jwt_expire_hours * 3600,
+        "session_version": user.parent_session_version,
     }
     return jwt.encode(payload, settings.resolve_jwt_secret(), algorithm="HS256")
 
@@ -102,6 +104,13 @@ def _decode_token(
 
     user = db.get(User, user_id)
     if user is None:
+        raise unauthorized
+
+    expected_version = (
+        user.parent_session_version if payload.get("role") == "parent"
+        else user.child_session_version
+    )
+    if payload.get("session_version", 0) != expected_version:
         raise unauthorized
 
     return user, payload
@@ -140,6 +149,15 @@ def get_optional_user(
         return None
     if payload.get("role") == "parent":
         return None
+    return user
+
+
+def get_reading_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    """Both child and parent may read the same child's assessment summary."""
+    user, _ = _decode_token(credentials, db)
     return user
 
 

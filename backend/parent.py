@@ -23,6 +23,7 @@ from parent_schemas import (
     ParentLoginOut,
     ParentOverviewOut,
     ScreeningOut,
+    SessionUpdateOut,
     StatsOut,
 )
 from services import screening
@@ -129,6 +130,7 @@ def change_pin(
     db: Session = Depends(get_db),
 ) -> OkOut:
     user.pin_hash = auth.hash_secret(payload.new_pin)
+    user.child_session_version += 1
     db.commit()
     # Unlock any PIN-attempt lockout so the child can log in immediately
     # with the new PIN.
@@ -136,12 +138,13 @@ def change_pin(
     return OkOut(ok=True)
 
 
-@router.post("/parent/change-code", response_model=OkOut, responses={401: {}, 403: {}, 422: {}})
+@router.post("/parent/change-code", response_model=SessionUpdateOut, responses={401: {}, 403: {}, 422: {}})
 def change_code(
     payload: ChangeCodeIn,
     user: User = Depends(auth.get_parent),
     db: Session = Depends(get_db),
-) -> OkOut:
+) -> SessionUpdateOut:
     user.parent_code_hash = auth.hash_secret(payload.new_code)
+    user.parent_session_version += 1
     db.commit()
-    return OkOut(ok=True)
+    return SessionUpdateOut(ok=True, token=auth.create_parent_token(user))

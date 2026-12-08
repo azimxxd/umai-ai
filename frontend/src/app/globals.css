@@ -3,6 +3,10 @@
 @tailwind utilities;
 
 :root {
+  --font-nunito: "Nunito Variable";
+}
+
+:root {
   color-scheme: light;
 }
 

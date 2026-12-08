@@ -7,11 +7,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+ENV UMAI_ENV=production DATA_DIR=/var/lib/umai
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY config.py main.py schemas.py db.py models.py auth.py auth_schemas.py parent.py parent_schemas.py ./
+COPY backup_db.py ./
 COPY services/ ./services/
 
 EXPOSE 8000

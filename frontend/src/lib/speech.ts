@@ -110,7 +110,7 @@ export function matchWords(target: string[], spoken: string[]): boolean[] {
 
     const end = Math.min(normalizedSpoken.length, cursor + LOOK_AHEAD + 1);
     for (let i = cursor; i < end; i += 1) {
-      const limit = word.length >= 8 ? 2 : 1;
+      const limit = word.length <= 4 ? 0 : word.length >= 8 ? 2 : 1;
       if (distanceWithin(word, normalizedSpoken[i], limit)) {
         cursor = i + 1;
         return true;
@@ -172,7 +172,8 @@ export function startRecognition(opts: {
         }
       }
 
-      publish(wordsFromText(interimParts.join(" ")), finalLanded);
+      if (finalLanded) publish([], true);
+      if (interimParts.length) publish(wordsFromText(interimParts.join(" ")), false);
     };
 
     recognition.onerror = (event) => {

@@ -1,7 +1,7 @@
 """SQLAlchemy ORM models: users, their stats, and adaptation history."""
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db import Base
@@ -21,6 +21,8 @@ class User(Base):
     avatar: Mapped[str] = mapped_column(String(8), default="\U0001f98a", nullable=False)
     name: Mapped[str] = mapped_column(String(40), default="Ученик", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    child_session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    parent_session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
     stats: Mapped["UserStats"] = relationship(
         back_populates="user",
@@ -74,6 +76,7 @@ class HistoryItem(Base):
 
 class ReadingSession(Base):
     __tablename__ = "reading_sessions"
+    __table_args__ = (Index("uq_reading_delivery", "user_id", "client_id", unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(
@@ -87,6 +90,10 @@ class ReadingSession(Base):
     missed_words: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     wcpm: Mapped[float] = mapped_column(Float, nullable=False)
+    assessment_source: Mapped[str] = mapped_column(String(16), default="legacy", server_default="legacy", nullable=False)
+    language: Mapped[str] = mapped_column(String(8), default="unknown", server_default="unknown", nullable=False)
+    text_level: Mapped[str] = mapped_column(String(16), default="unknown", server_default="unknown", nullable=False)
+    client_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, index=True, nullable=False
     )

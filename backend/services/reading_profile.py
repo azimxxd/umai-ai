@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from models import ReadingSession
 from schemas import ReadingProfile
+from services.reading_assessment import comparable_sessions
 
 # Top-5 most frequent Russian letters — excluded from problem_letters counting
 # unless the letter is Kazakh-specific (those never collide with this set).
@@ -27,9 +28,15 @@ def build_profile(user_id: int, db: Session) -> ReadingProfile:
         select(func.count()).select_from(ReadingSession).where(ReadingSession.user_id == user_id)
     ).scalar_one()
 
-    if sessions_count == 0:
+    all_rows = list(db.scalars(
+        select(ReadingSession).where(ReadingSession.user_id == user_id)
+        .order_by(ReadingSession.created_at.asc())
+    ))
+    assessed_rows = comparable_sessions(all_rows)
+
+    if not assessed_rows:
         return ReadingProfile(
-            sessions_count=0,
+            sessions_count=sessions_count,
             avg_wcpm=None,
             wcpm_trend=None,
             accuracy=None,
@@ -38,16 +45,10 @@ def build_profile(user_id: int, db: Session) -> ReadingProfile:
             level=None,
         )
 
-    recent_rows = (
-        db.execute(
-            select(ReadingSession)
-            .where(ReadingSession.user_id == user_id)
-            .order_by(ReadingSession.created_at.desc())
-            .limit(_RECENT_WINDOW)
-        )
-        .scalars()
-        .all()
-    )
+    # Speed trends use only first reads, in the latest language/level cohort.
+    recent_rows = [row for row in assessed_rows if row.trial_number == 1][-_RECENT_WINDOW:][::-1]
+    if not recent_rows:
+        recent_rows = assessed_rows[-1:]
 
     avg_wcpm = round(sum(row.wcpm for row in recent_rows) / len(recent_rows), 2)
 
@@ -74,11 +75,7 @@ def build_profile(user_id: int, db: Session) -> ReadingProfile:
     total_words = sum(row.word_count for row in recent_rows)
     accuracy = round(100 * total_correct / total_words, 1) if total_words > 0 else None
 
-    all_missed_lists = (
-        db.execute(select(ReadingSession.missed_words).where(ReadingSession.user_id == user_id))
-        .scalars()
-        .all()
-    )
+    all_missed_lists = [row.missed_words for row in assessed_rows]
 
     word_counter: Counter[str] = Counter()
     first_seen_word: dict[str, int] = {}
@@ -125,6 +122,7 @@ def build_profile(user_id: int, db: Session) -> ReadingProfile:
 
     return ReadingProfile(
         sessions_count=sessions_count,
+        assessed_sessions_count=len(assessed_rows),
         avg_wcpm=avg_wcpm,
         wcpm_trend=wcpm_trend,
         accuracy=accuracy,
@@ -140,10 +138,10 @@ def compact_profile_hint(profile: ReadingProfile) -> str | None:
     None if there aren't enough sessions (< 3) to be a reliable signal. The
     caller adds its own "\\n\\n" separator, so this never contains newlines.
     """
-    if profile.sessions_count < 3:
+    if profile.assessed_sessions_count < 3:
         return None
 
-    lead_bits = [f"{profile.sessions_count} sessions"]
+    lead_bits = [f"{profile.assessed_sessions_count} comparable automated assessments"]
     if profile.avg_wcpm is not None:
         wcpm_bit = f"avg {profile.avg_wcpm:g} WCPM"
         if profile.wcpm_trend is not None:
@@ -152,7 +150,7 @@ def compact_profile_hint(profile: ReadingProfile) -> str | None:
     if profile.accuracy is not None:
         lead_bits.append(f"accuracy {profile.accuracy:g}%")
 
-    hint = "Child reading profile: " + ", ".join(lead_bits) + "."
+    hint = "Approximate speech recognition estimates: " + ", ".join(lead_bits) + "."
 
     if profile.top_missed_words:
         hint += " Frequently missed words: " + ", ".join(profile.top_missed_words[:5]) + "."

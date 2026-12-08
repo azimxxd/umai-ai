@@ -4,9 +4,8 @@ calls).
 Run after adapt_pedagogy() to catch common failure modes (dropped numbers,
 dropped proper names, overly long sentences, language drift, hallucinated
 evidence/terms, broken multiple-choice options) before the result reaches the
-user. Critical ("crit") issues can trigger exactly one retry, guided by a hint
-built with format_crit_hint(); warnings ("warn") are logged only and never
-change the response.
+user. Critical issues trigger one retry and must be resolved before serving
+the adaptation. Warnings are exposed through the response quality status.
 """
 from __future__ import annotations
 
@@ -56,10 +55,15 @@ def _stem(word: str) -> str:
 def _check_numbers_lost(corrected_source: str, easy: str, very_easy: str) -> Issue | None:
     tokens = {_normalize_number_token(t) for t in _NUMBER_RE.findall(corrected_source)}
     tokens.discard("")
-    missing = sorted(t for t in tokens if t not in easy and t not in very_easy)
+    missing = []
+    for name, text in (("easy", easy), ("very_easy", very_easy)):
+        present = {_normalize_number_token(t) for t in _NUMBER_RE.findall(text)}
+        absent = sorted(tokens - present)
+        if absent:
+            missing.append(f"{name}: {', '.join(absent)}")
     if not missing:
         return None
-    return Issue(code="numbers_lost", severity="crit", detail=", ".join(missing))
+    return Issue(code="numbers_lost", severity="crit", detail="; ".join(missing))
 
 
 def _find_capitalized_tokens(text: str) -> list[str]:
@@ -154,24 +158,26 @@ def _check_evidence_not_found(corrected_source: str, questions: list) -> Issue |
             bad.append(f'"{evidence}" (question: "{question_text}")')
     if not bad:
         return None
-    return Issue(code="evidence_not_found", severity="warn", detail="; ".join(bad))
+    return Issue(code="evidence_not_found", severity="crit", detail="; ".join(bad))
 
 
-def _check_term_not_in_source(corrected_source: str, questions: list) -> Issue | None:
-    # NOTE: the current Question schema (schemas.py) has no "term" field — only
-    # KeyTerm does. Kept defensive via getattr per spec; in practice this never
-    # fires against the real schema unless a "term" attribute is added later.
-    source_lower = (corrected_source or "").lower()
+def _check_term_not_in_source(corrected_source: str, key_terms: list) -> Issue | None:
+    source_words = _WORD_RE.findall(corrected_source.lower())
     bad = []
-    for q in questions:
-        term = getattr(q, "term", None)
+    for item in key_terms:
+        term = getattr(item, "term", None)
         if not term:
             continue
-        if _stem(term) not in source_lower:
+        term_words = _WORD_RE.findall(term.lower())
+        stems = [_stem(word) for word in term_words]
+        if not stems or not any(
+            all(word.startswith(stem) for word, stem in zip(source_words[i:i + len(stems)], stems))
+            for i in range(len(source_words) - len(stems) + 1)
+        ):
             bad.append(term)
     if not bad:
         return None
-    return Issue(code="term_not_in_source", severity="warn", detail=", ".join(bad))
+    return Issue(code="term_not_in_source", severity="crit", detail=", ".join(bad))
 
 
 def _check_options_missing_answer(questions: list) -> Issue | None:
@@ -218,7 +224,7 @@ def validate_adaptation(
         _check_sentence_length(easy, sentence_length_max),
         _check_language_mix(easy, language),
         _check_evidence_not_found(corrected_source, questions),
-        _check_term_not_in_source(corrected_source, questions),
+        _check_term_not_in_source(corrected_source, ped.key_terms),
         _check_options_missing_answer(questions),
     )
     return [issue for issue in checks if issue is not None]

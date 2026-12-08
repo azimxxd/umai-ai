@@ -1,0 +1,199 @@
+"""Regression checks for incorrect content, session access and reading data."""
+import unittest
+from pathlib import Path
+import sqlite3
+import tempfile
+from unittest.mock import AsyncMock, patch
+from uuid import uuid4
+
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+import auth
+import main
+from backup_db import backup_database
+from config import Settings
+from db import Base, get_db, migrate_launch_columns
+from models import ReadingSession, User
+from schemas import KeyTerm, LLMCorrection, LLMPedagogy, Question
+from services.validation import validate_adaptation
+
+
+class ValidationTests(unittest.TestCase):
+    def test_number_substrings_and_independent_levels(self):
+        for easy, very_easy in [("15 яблок.", "15 яблок."), ("Яблоки.", "5 яблок.")]:
+            with self.subTest(easy=easy):
+                issues = validate_adaptation("5 яблок.", LLMPedagogy(easy=easy, very_easy=very_easy), "ru")
+                self.assertIn("numbers_lost", [issue.code for issue in issues])
+        self.assertFalse(validate_adaptation("5 яблок.", LLMPedagogy(easy="5 яблок.", very_easy="5 яблок."), "ru"))
+
+    def test_hallucinated_term_and_evidence_are_rejected(self):
+        ped = LLMPedagogy(easy="Растение пьёт воду.", very_easy="Растение пьёт воду.",
+            key_terms=[KeyTerm(term="телескоп", explanation="Прибор.")],
+            questions=[Question(type="fact", question="Что пьёт?", answer="Воду", evidence="Растение ест песок.")])
+        issues = validate_adaptation("Растение пьёт воду.", ped, "ru")
+        self.assertEqual({issue.code for issue in issues}, {"term_not_in_source", "evidence_not_found"})
+        self.assertTrue(all(issue.severity == "crit" for issue in issues))
+
+
+class MigrationTests(unittest.TestCase):
+    def test_backup_is_restorable_with_wal_and_does_not_overwrite(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "original.db"
+            destination = Path(directory) / "backup.db"
+            with sqlite3.connect(source) as conn:
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute("CREATE TABLE lessons (id INTEGER PRIMARY KEY, title TEXT)")
+                conn.execute("INSERT INTO lessons VALUES (1, 'Saved lesson')")
+                conn.commit()
+                backup_database(source, destination)
+            with sqlite3.connect(destination) as restored:
+                self.assertEqual(restored.execute("SELECT title FROM lessons").fetchone(), ("Saved lesson",))
+                self.assertEqual(restored.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+            with self.assertRaises(FileExistsError):
+                backup_database(source, destination)
+
+    def test_production_requires_a_persistent_secret(self):
+        for secret in ("", "short"):
+            with self.assertRaises(RuntimeError):
+                Settings(_env_file=None, umai_env="production", jwt_secret=secret).resolve_jwt_secret()
+        secret = "x" * 64
+        self.assertEqual(Settings(_env_file=None, umai_env="production", jwt_secret=secret).resolve_jwt_secret(), secret)
+
+    def test_old_data_survives_and_migration_can_run_twice(self):
+        engine = create_engine("sqlite://")
+        with engine.begin() as conn:
+            conn.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY, nick TEXT)"))
+            conn.execute(text("INSERT INTO users VALUES (1, 'existing')"))
+            conn.execute(text("CREATE TABLE reading_sessions (id INTEGER PRIMARY KEY, user_id INTEGER, wcpm FLOAT)"))
+            conn.execute(text("INSERT INTO reading_sessions VALUES (1, 1, 70)"))
+        migrate_launch_columns(engine)
+        migrate_launch_columns(engine)
+        with engine.connect() as conn:
+            self.assertEqual(conn.execute(text("SELECT nick, child_session_version, parent_session_version FROM users")).one(), ("existing", 0, 0))
+            self.assertEqual(conn.execute(text("SELECT wcpm, assessment_source, language, text_level, client_id FROM reading_sessions")).one(), (70, "legacy", "unknown", "unknown", None))
+        engine.dispose()
+
+
+class APITests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        Base.metadata.create_all(self.engine)
+        self.db = Session(self.engine)
+        self.user = User(nick="testkid", pin_hash=auth.hash_secret("1234"), parent_code_hash=auth.hash_secret("parent12"))
+        self.db.add(self.user)
+        self.db.commit()
+        self.db.refresh(self.user)
+        main.app.dependency_overrides[get_db] = lambda: self.db
+        self.client = TestClient(main.app)
+        self.child = {"Authorization": f"Bearer {auth.create_token(self.user)}"}
+        self.parent = {"Authorization": f"Bearer {auth.create_parent_token(self.user)}"}
+        auth._RECORDS.clear()
+
+    def tearDown(self):
+        self.client.close()
+        main.app.dependency_overrides.clear()
+        self.db.close()
+        self.engine.dispose()
+
+    def reading(self, **overrides):
+        payload = dict(text_id=str(uuid4()), word_count=10, correct_words=8, missed_words=["корни"], duration_ms=60000,
+            assessment_source="speech", language="ru", text_level="easy")
+        payload.update(overrides)
+        response = self.client.post("/api/reading-sessions", headers=self.child, json=payload)
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()
+
+    def test_self_report_and_legacy_never_inflate_accuracy(self):
+        self.reading(assessment_source="self_report", correct_words=10)
+        legacy = self.reading(assessment_source="legacy", correct_words=10)
+        self.assertIsNone(legacy["wcpm"])
+        self.assertIsNone(legacy["correct_words"])
+        profile = self.client.get("/api/reading-profile", headers=self.parent)
+        self.assertEqual(profile.status_code, 200)
+        self.assertIsNone(profile.json()["accuracy"])
+        screening = self.client.get("/api/parent/screening", headers=self.parent).json()
+        self.assertEqual(screening["status"], "insufficient_data")
+        self.assertEqual(screening["metrics"]["assessed_sessions"], 0)
+        self.reading()
+        profile = self.client.get("/api/reading-profile", headers=self.parent).json()
+        self.assertEqual(profile["accuracy"], 80)
+        self.assertEqual(profile["assessed_sessions_count"], 1)
+        self.assertEqual(profile["sessions_count"], 3)
+
+    def test_language_level_and_assessment_attempts_are_separate(self):
+        page = str(uuid4())
+        self.reading(text_id=page, correct_words=10, assessment_source="self_report")
+        first = self.reading(text_id=page, trial_number=1)
+        second = self.reading(text_id=page, trial_number=1)
+        different_level = self.reading(text_id=page, text_level="very_easy", correct_words=5)
+        self.assertEqual((first["trial_number"], second["trial_number"], different_level["trial_number"]), (1, 2, 1))
+        self.reading(language="kk", text_level="very_easy", correct_words=4)
+        profile = self.client.get("/api/reading-profile", headers=self.parent).json()
+        self.assertEqual(profile["accuracy"], 40)
+        self.assertEqual(profile["assessed_sessions_count"], 1)
+
+    def test_retrying_same_delivery_creates_only_one_attempt(self):
+        client_id = str(uuid4())
+        page = str(uuid4())
+        first = self.reading(client_id=client_id, text_id=page)
+        replay = self.reading(client_id=client_id, text_id=page)
+        self.assertEqual(first["id"], replay["id"])
+        self.assertEqual(len(list(self.db.scalars(select(ReadingSession)))), 1)
+
+    def test_pin_reset_revokes_child_and_keeps_parent_read_access(self):
+        self.assertEqual(self.client.post("/api/parent/change-pin", headers=self.parent, json={"new_pin": "4321"}).status_code, 200)
+        self.assertEqual(self.client.get("/api/me", headers=self.child).status_code, 401)
+        self.assertEqual(self.client.get("/api/reading-profile", headers=self.parent).status_code, 200)
+        self.assertEqual(self.client.put("/api/me", headers=self.parent, json={"name": "changed"}).status_code, 403)
+        self.assertEqual(self.client.post("/api/auth/login", json={"nick": "testkid", "pin": "4321"}).status_code, 200)
+
+    def test_parent_code_reset_revokes_old_token_and_returns_current_one(self):
+        response = self.client.post("/api/parent/change-code", headers=self.parent, json={"new_code": "newcode12"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.client.get("/api/parent/overview", headers=self.parent).status_code, 401)
+        fresh = {"Authorization": f"Bearer {response.json()['token']}"}
+        self.assertEqual(self.client.get("/api/parent/overview", headers=fresh).status_code, 200)
+        self.assertEqual(self.client.get("/api/me", headers=self.child).status_code, 200)
+
+    def adapt_with(self, side_effect):
+        source = "У Маши 5 яблок."
+        with patch.object(main.settings, "llm_provider", "hf"), \
+             patch.object(main.ocr, "extract_text_with_confidence", AsyncMock(return_value=(source, []))), \
+             patch.object(main.llm, "correct_ocr", AsyncMock(return_value=LLMCorrection(language="ru", corrected_source=source))), \
+             patch.object(main.llm, "adapt_pedagogy", AsyncMock(side_effect=side_effect)) as generate, \
+             patch.object(main.tts, "synthesize_with_timings", AsyncMock(return_value=("", []))):
+            response = self.client.post("/api/adapt", files={"file": ("page.png", b"test", "image/png")})
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json(), generate.call_count
+
+    def test_unresolved_quiz_errors_return_explicit_source_only(self):
+        invalid = LLMPedagogy(easy="У Маши 5 яблок.", very_easy="У Маши 5 яблок.",
+            questions=[Question(type="fact", question="Сколько яблок?", answer="5", options=["1", "2", "3"])])
+        result, calls = self.adapt_with([invalid, invalid])
+        self.assertEqual(calls, 2)
+        self.assertEqual(result["quality_status"], "source_only")
+        self.assertEqual(result["fallback_reason"], "quality_failed")
+        self.assertEqual(result["questions"], [])
+        self.assertEqual(result["flashcards"], [])
+
+    def test_provider_failure_is_not_claimed_as_simplification(self):
+        result, calls = self.adapt_with(HTTPException(502, "Provider unavailable"))
+        self.assertEqual(calls, 1)
+        self.assertEqual(result["quality_status"], "source_only")
+        self.assertEqual(result["fallback_reason"], "provider_unavailable")
+
+    def test_corrected_retry_can_be_served_as_ready(self):
+        wrong = LLMPedagogy(easy="У Маши 15 яблок.", very_easy="У Маши 15 яблок.")
+        good = LLMPedagogy(easy="У Маши 5 яблок.", very_easy="У Маши 5 яблок.")
+        result, calls = self.adapt_with([wrong, good])
+        self.assertEqual(calls, 2)
+        self.assertEqual(result["quality_status"], "ready")
+        self.assertIsNone(result["fallback_reason"])
+
+
+if __name__ == "__main__":
+    unittest.main()

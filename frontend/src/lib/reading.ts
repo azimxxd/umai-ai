@@ -13,6 +13,7 @@ import {
   timingsUrlFromAudio,
 } from "./api";
 import { getToken } from "./auth";
+import { saveReadingSession } from "./sync";
 
 export type { WordTiming };
 export { timingsUrlFromAudio };
@@ -256,6 +257,10 @@ export interface ReadingSessionPayload {
   correct_words: number;
   missed_words: string[];
   duration_ms: number;
+  assessment_source: "speech" | "self_report";
+  language: "ru" | "kk";
+  text_level: "easy" | "very_easy";
+  client_id?: string;
 }
 
 export interface ReadingSession {
@@ -264,11 +269,14 @@ export interface ReadingSession {
   text_id: string;
   trial_number: number;
   word_count: number;
-  correct_words: number;
+  correct_words: number | null;
   missed_words: string[];
   duration_ms: number;
-  wcpm: number;
+  wcpm: number | null;
   created_at: string;
+  assessment_source: "legacy" | "speech" | "self_report";
+  language: string;
+  text_level: string;
 }
 
 /**
@@ -354,37 +362,7 @@ export async function postWordDrill(
 export async function postReadingSession(
   payload: ReadingSessionPayload,
 ): Promise<ReadingSession> {
-  const token = getToken();
-  if (!token) {
-    throw new ApiError("Требуется вход, чтобы сохранить чтение.", 401);
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}/api/reading-sessions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    throw new ApiError("Сервер недоступен.", 0);
-  }
-
-  if (!response.ok) {
-    let detail = `Ошибка сервера (${response.status})`;
-    try {
-      const body = (await response.json()) as { detail?: string };
-      if (body.detail) detail = body.detail;
-    } catch {
-      // non-JSON error body — keep the generic message
-    }
-    throw new ApiError(detail, response.status);
-  }
-
-  return (await response.json()) as ReadingSession;
+  return saveReadingSession(payload);
 }
 
 export async function fetchReadingSessions(

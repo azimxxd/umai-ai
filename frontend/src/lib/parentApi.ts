@@ -2,7 +2,7 @@
  * PARENT token — must NOT call authApi.ts's request(authed=true) (that
  * reads the child token via getToken()). See spec §6 (session poisoning). */
 import { API_URL, ApiError } from "./api";
-import { clearParentToken, getParentToken } from "./parentAuth";
+import { clearParentToken, getParentToken, setParentToken } from "./parentAuth";
 
 export interface ParentLoginOut {
   token: string;
@@ -28,6 +28,7 @@ export interface ScreeningWord {
 
 export interface ScreeningMetrics {
   sessions_total: number;
+  assessed_sessions: number;
   sessions_last_7d: number;
   distinct_days: number;
   days_since_last: number | null;
@@ -133,10 +134,12 @@ export function changePin(newPin: string): Promise<{ ok: boolean }> {
   );
 }
 
-export function changeCode(newCode: string): Promise<{ ok: boolean }> {
-  return request<{ ok: boolean }>(
+export async function changeCode(newCode: string): Promise<{ ok: boolean }> {
+  const result = await request<{ ok: boolean; token: string }>(
     "/api/parent/change-code",
     { method: "POST", body: JSON.stringify({ new_code: newCode }) },
     true,
   );
+  setParentToken(result.token);
+  return result;
 }

@@ -108,6 +108,8 @@ class AdaptationResponse(BaseModel):
     language: str
     audio_url: str
     timings: list[WordTiming] = Field(default_factory=list)  # empty if TTS off/failed
+    quality_status: Literal["ready", "needs_review", "source_only"] = "ready"
+    fallback_reason: Literal["provider_unavailable", "quality_failed", "legacy_provider"] | None = None
 
 
 class TTSRequest(BaseModel):
@@ -147,11 +149,19 @@ class ReadingSessionCreate(BaseModel):
     correct_words: int = Field(ge=0)
     missed_words: list[str] = Field(default_factory=list)
     duration_ms: int = Field(gt=0)
+    assessment_source: Literal["legacy", "speech", "self_report"] = "legacy"
+    language: Literal["ru", "kk", "unknown"] = "unknown"
+    text_level: Literal["easy", "very_easy", "unknown"] = "unknown"
+    client_id: UUID | None = None
 
     @model_validator(mode="after")
     def _correct_words_cannot_exceed_total(self) -> "ReadingSessionCreate":
         if self.correct_words > self.word_count:
             raise ValueError("correct_words cannot exceed word_count")
+        if self.assessment_source == "speech" and (
+            self.language == "unknown" or self.text_level == "unknown"
+        ):
+            raise ValueError("speech assessments require language and text_level")
         return self
 
 
@@ -163,11 +173,22 @@ class ReadingSessionOut(BaseModel):
     text_id: str
     trial_number: int
     word_count: int
-    correct_words: int
+    correct_words: int | None
     missed_words: list[str]
     duration_ms: int
-    wcpm: float
+    wcpm: float | None
     created_at: datetime
+    assessment_source: Literal["legacy", "speech", "self_report"]
+    language: str
+    text_level: str
+
+    @model_validator(mode="after")
+    def _unmeasured_attempt(self) -> "ReadingSessionOut":
+        if self.assessment_source != "speech":
+            self.correct_words = None
+            self.wcpm = None
+            self.missed_words = []
+        return self
 
 
 class ReadingProfile(BaseModel):
@@ -176,6 +197,7 @@ class ReadingProfile(BaseModel):
     LLM prompt hint / word-drill scoring boost."""
 
     sessions_count: int
+    assessed_sessions_count: int = 0
     avg_wcpm: float | None
     wcpm_trend: Literal["up", "down", "flat"] | None
     accuracy: float | None  # percentage (0-100), rounded to 1 decimal

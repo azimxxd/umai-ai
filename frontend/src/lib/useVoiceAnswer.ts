@@ -57,6 +57,7 @@ export function useVoiceAnswer(opts: UseVoiceAnswerOptions): UseVoiceAnswer {
   const [error, setError] = useState<string | null>(null);
 
   const handleRef = useRef<RecognitionHandle | null>(null);
+  const sessionRef = useRef(0);
   // Keep the latest accept list without re-creating start() each render.
   const acceptRef = useRef<string[]>(accept);
   acceptRef.current = accept;
@@ -64,57 +65,63 @@ export function useVoiceAnswer(opts: UseVoiceAnswerOptions): UseVoiceAnswer {
   const supported = useMemo(() => speechSupported(), []);
 
   const stop = useCallback(() => {
+    sessionRef.current += 1;
     handleRef.current?.stop();
     handleRef.current = null;
     setListening(false);
   }, []);
 
   const start = useCallback(() => {
+    stop();
     if (!speechSupported()) return;
     setResult(null);
     setError(null);
     setListening(true);
+    const session = sessionRef.current;
 
     const handle = startRecognition({
       lang,
       onResult: (words, final) => {
-        if (!final) return;
+        if (sessionRef.current !== session || !final) return;
         // ok if ANY accepted word matched somewhere in the transcript.
         const flags = matchWords(acceptRef.current, words);
         const ok = flags.some(Boolean);
         setResult({ ok, spoken: words.join(" ") });
-        setListening(false);
-        handleRef.current = null;
+        stop();
       },
       onError: (message) => {
+        if (sessionRef.current !== session) return;
         setError(message);
-        setListening(false);
-        handleRef.current = null;
+        stop();
       },
       onEnd: () => {
-        setListening(false);
+        if (sessionRef.current === session) stop();
       },
     });
 
-    handleRef.current = handle;
+    if (sessionRef.current === session) handleRef.current = handle;
+    else handle?.stop();
     if (!handle) setListening(false);
-  }, [lang]);
+  }, [lang, stop]);
 
   const confirmSelf = useCallback((ok: boolean) => {
+    stop();
     setResult({ ok, self: true });
-  }, []);
+  }, [stop]);
 
   const reset = useCallback(() => {
+    stop();
     setResult(null);
     setError(null);
-  }, []);
+  }, [stop]);
 
   useEffect(() => {
     return () => {
+      sessionRef.current += 1;
       handleRef.current?.stop();
       handleRef.current = null;
     };
-  }, []);
+  }, [lang]);
 
   return {
     supported,

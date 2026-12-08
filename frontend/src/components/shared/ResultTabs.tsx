@@ -215,6 +215,11 @@ export default function ResultTabs({
   return (
     <div className="flex flex-1 flex-col animate-fade-in">
       <div className="flex-1 overflow-y-auto px-6 py-6">
+        {result.quality_status && result.quality_status !== "ready" && (
+          <p role="status" className="mb-5 rounded-2xl bg-sunny-100 p-4 text-sm font-semibold text-ink">
+            {t(result.quality_status === "source_only" ? "quality.sourceOnly" : "quality.review")}
+          </p>
+        )}
         {activeView === "text" && (
           <div className="mx-auto max-w-prose">
             <button

@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 from pydantic import BaseModel, Field, ValidationError
 
 from config import get_settings
+from services.reading_assessment import comparable_sessions
 from parent_schemas import (
     RecommendationOut,
     ScreeningMetricsOut,
@@ -65,6 +66,9 @@ class SessionSnapshot:
     missed_words: tuple[str, ...]
     wcpm: float
     created_at: datetime
+    assessment_source: str = "legacy"
+    language: str = "unknown"
+    text_level: str = "unknown"
 
 
 def snapshot(session) -> SessionSnapshot:
@@ -80,6 +84,9 @@ def snapshot(session) -> SessionSnapshot:
         missed_words=missed,
         wcpm=float(session.wcpm),
         created_at=created,
+        assessment_source=session.assessment_source,
+        language=session.language,
+        text_level=session.text_level,
     )
 
 
@@ -120,10 +127,11 @@ def analyze(sessions: list[SessionSnapshot]) -> ScreeningMetricsOut:
     days = {s.created_at.date() for s in ordered}
     last_7d = sum(1 for s in ordered if (now - s.created_at).days < 7)
     days_since_last = (now.date() - ordered[-1].created_at.date()).days if ordered else None
+    assessed = comparable_sessions(ordered)
 
     # --- WCPM trend over COLD reads (trial 1 only): re-reads inflate speed, so
     #     the honest fluency signal is the first, unrehearsed pass of each text.
-    cold = [s for s in ordered if s.trial_number == 1]
+    cold = [s for s in assessed if s.trial_number == 1]
     cold_wcpm = [s.wcpm for s in cold]
     trend: str | None = None
     wcpm_first = wcpm_latest = wcpm_best = wcpm_avg = None
@@ -138,7 +146,7 @@ def analyze(sessions: list[SessionSnapshot]) -> ScreeningMetricsOut:
 
     # --- Re-read improvement: per text, best later trial vs trial 1.
     by_text: dict[str, dict[int, float]] = {}
-    for s in ordered:
+    for s in assessed:
         by_text.setdefault(s.text_id, {})[s.trial_number] = s.wcpm
     gains: list[float] = []
     for trials in by_text.values():
@@ -152,7 +160,7 @@ def analyze(sessions: list[SessionSnapshot]) -> ScreeningMetricsOut:
 
     # --- Recurring missed words: counted per distinct session.
     word_sessions: dict[str, int] = {}
-    for s in ordered:
+    for s in assessed:
         seen = {_normalize_word(w) for w in s.missed_words}
         seen.discard("")
         for w in seen:
@@ -164,11 +172,12 @@ def analyze(sessions: list[SessionSnapshot]) -> ScreeningMetricsOut:
     difficult_words = [ScreeningWordOut(word=w, sessions=c) for w, c in recurring]
 
     # --- Accuracy: mean correct/word_count over sessions with words.
-    accs = [s.correct_words / s.word_count for s in ordered if s.word_count > 0]
+    accs = [s.correct_words / s.word_count for s in assessed if s.word_count > 0]
     accuracy_avg_pct = round(100 * sum(accs) / len(accs), 1) if accs else None
 
     return ScreeningMetricsOut(
         sessions_total=total,
+        assessed_sessions=len(assessed),
         sessions_last_7d=last_7d,
         distinct_days=len(days),
         days_since_last=days_since_last,
@@ -400,9 +409,11 @@ def build_fallback(m: ScreeningMetricsOut) -> ScreeningLLMOutput:
     elif m.wcpm_trend == "down":
         summary = ("В последних текстах скорость чтения немного снизилась — это часто бывает и не повод "
                    "для тревоги. Спокойные регулярные занятия помогут вернуть темп.")
-    else:
+    elif m.wcpm_trend == "flat":
         summary = ("Ребёнок занимается чтением; скорость пока держится на одном уровне. "
                    "Небольшие ежедневные упражнения дома помогут двигаться вперёд.")
+    else:
+        summary = "Занятия сохранены. Пока недостаточно сопоставимых первых чтений, чтобы оценить изменение скорости."
     if m.difficult_words or m.wcpm_trend in ("down", "flat"):
         summary += (" Это наблюдения по данным чтения, а не диагноз. При устойчивых трудностях "
                     "стоит обратиться к логопеду или специалисту.")
@@ -475,7 +486,7 @@ async def build_screening(user_id: int, orm_sessions: list) -> ScreeningOut:
     metrics = analyze(sessions)
 
     # Cold start: not enough data to say anything responsibly.
-    if metrics.sessions_total < MIN_SESSIONS:
+    if metrics.assessed_sessions < MIN_SESSIONS:
         result = ScreeningOut(
             status="insufficient_data",
             sessions_total=metrics.sessions_total,
@@ -483,8 +494,8 @@ async def build_screening(user_id: int, orm_sessions: list) -> ScreeningOut:
             source="none",
             metrics=metrics,
             summary=(
-                "Пока мало данных для анализа. Проведите с ребёнком 2-3 сессии чтения — "
-                "и здесь появятся наблюдения о скорости, трудных словах и рекомендации."
+                "Пока мало сопоставимых автооценок. Нужны хотя бы две попытки с распознаванием речи "
+                "на одном языке и уровне текста. Самоотчёты не измеряют точность."
             ),
             strengths=[],
             concerns=[],

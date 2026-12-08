@@ -188,6 +188,9 @@ function ReadingProfileSection() {
 
       {!loading && !error && data && data.sessions_count > 0 && (
         <div className="flex flex-col gap-4">
+          <p className="text-sm font-medium text-ink/70">
+            {t(data.assessed_sessions_count > 0 ? "parent.profile.estimates" : "parent.profile.unmeasured")}
+          </p>
           {levelUi && (
             <span
               className={`inline-flex w-fit items-center rounded-full px-3 py-1 text-utility font-extrabold ${levelUi.className}`}
@@ -326,8 +329,8 @@ function ScreeningSection() {
           </div>
           <p className="text-base font-black text-ink">Пока мало данных</p>
           <p className="max-w-xs text-sm font-medium text-ink/60">
-            Проведите с ребёнком 2-3 сессии чтения — и здесь появятся наблюдения
-            о скорости, трудных словах и персональные рекомендации.
+            Нужны хотя бы две попытки с распознаванием речи на одном языке и
+            уровне текста. Самоотчёты сохраняются как занятия, без оценки точности.
           </p>
         </div>
       )}

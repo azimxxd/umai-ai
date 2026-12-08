@@ -54,6 +54,7 @@ class ScreeningWordOut(BaseModel):
 
 class ScreeningMetricsOut(BaseModel):
     sessions_total: int
+    assessed_sessions: int = 0
     sessions_last_7d: int
     distinct_days: int
     days_since_last: int | None = None
@@ -99,3 +100,7 @@ class ChangeCodeIn(BaseModel):
 
 class OkOut(BaseModel):
     ok: bool = True
+
+
+class SessionUpdateOut(OkOut):
+    token: str

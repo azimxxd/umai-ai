@@ -1,14 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Nunito } from "next/font/google";
+import "@fontsource-variable/nunito/wght.css";
 import "./globals.css";
 import AuthGate from "@/components/AuthGate";
 import SwRegister from "@/components/SwRegister";
-
-const nunito = Nunito({
-  subsets: ["cyrillic", "latin"],
-  weight: ["400", "600", "700", "800", "900"],
-  variable: "--font-nunito",
-});
 
 export const metadata: Metadata = {
   title: "Umai.AI — учимся без барьеров",
@@ -32,7 +26,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ru" className={nunito.variable}>
+    <html lang="ru">
       <body
         className="min-h-screen"
         style={{ fontFamily: "var(--font-nunito), system-ui, sans-serif" }}

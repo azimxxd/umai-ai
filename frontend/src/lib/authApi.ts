@@ -2,6 +2,7 @@
 import { API_URL, ApiError } from "./api";
 import { getToken } from "./auth";
 import type { HistoryEntry, Stats, UserProfile } from "./profile";
+import type { ReadingSession, ReadingSessionPayload } from "./reading";
 
 export interface AuthUser {
   name: string;
@@ -46,13 +47,17 @@ async function request<T>(
   }
 
   let response: Response;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    response = await fetch(`${API_URL}${path}`, { ...init, headers });
+    response = await fetch(`${API_URL}${path}`, { ...init, headers, signal: controller.signal });
   } catch {
     throw new ApiError(
       "Сервер недоступен. Проверьте, что backend запущен на " + API_URL,
       0,
     );
+  } finally {
+    clearTimeout(timeout);
   }
 
   if (!response.ok) {
@@ -134,4 +139,10 @@ export function postHistory(entry: HistoryEntry): Promise<HistoryEntry[]> {
     { method: "POST", body: JSON.stringify(entry) },
     true,
   );
+}
+
+export function postReadingSessionRemote(payload: ReadingSessionPayload): Promise<ReadingSession> {
+  return request<ReadingSession>("/api/reading-sessions", {
+    method: "POST", body: JSON.stringify(payload),
+  }, true);
 }

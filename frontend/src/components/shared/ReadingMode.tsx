@@ -13,6 +13,7 @@ import {
 import { API_URL, ApiError, type WordTiming } from "@/lib/api";
 import { recordListen } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
+import { PendingSyncError } from "@/lib/sync";
 import {
   matchWords,
   speechSupported,
@@ -52,7 +53,7 @@ export interface ReadingModeProps {
    * `audioUrl`/`timings` above apply ONLY to the `easy` tier — `very_easy`
    * has no precomputed audio and is always synthesized on the fly.
    */
-  levels?: { easy?: string; very_easy?: string };
+  levels?: { easy?: string; very_easy?: string } | null;
 }
 
 const FONT_SCALE: Record<1 | 2 | 3, string> = {
@@ -78,10 +79,10 @@ interface SpeechResult {
   wordFlags: boolean[];
   missedWords: string[];
   durationMs: number;
-  wcpm: number;
+  wcpm: number | null;
   trialNumber: number;
   previousWcpm?: number | null;
-  saveStatus: "saving" | "saved" | "error";
+  saveStatus: "saving" | "saved" | "pending" | "error";
   saveMessage?: string;
   /** True when the child self-reported reading (no speech recognition). */
   selfReported?: boolean;
@@ -102,11 +103,12 @@ function roundedWcpm(value: number): number {
 }
 
 function fluencyDeltaMessage(result: SpeechResult): string {
+  if (result.wcpm === null) return "Занятие завершено. Скорость и точность не измерялись.";
   if (typeof result.previousWcpm !== "number") {
     return "Это первая попытка для этого текста. Теперь есть с чем сравнить!";
   }
 
-  const delta = roundedWcpm(result.wcpm - result.previousWcpm);
+  const delta = Math.round(result.wcpm - result.previousWcpm);
   if (delta > 0) return `Ты стал быстрее на ${delta} слов/мин!`;
   if (delta === 0) return "Темп такой же. Повтор помогает читать увереннее.";
   return `Сейчас на ${Math.abs(delta)} слов/мин спокойнее. Можно разогнаться ещё раз.`;
@@ -564,7 +566,10 @@ export default function ReadingMode({
     async (result: SpeechResult, saveToken: number) => {
       let priorAttempts: ReadingSession[] = [];
       try {
-        priorAttempts = await fetchReadingSessions(adaptationId);
+        priorAttempts = (await fetchReadingSessions(adaptationId)).filter(
+          (attempt) => attempt.assessment_source === "speech" &&
+            attempt.language === language && attempt.text_level === activeLevel,
+        );
       } catch {
         priorAttempts = [];
       }
@@ -590,14 +595,20 @@ export default function ReadingMode({
           text_id: adaptationId,
           trial_number: trialNumber,
           word_count: result.total,
-          correct_words: result.readCount,
-          missed_words: result.missedWords,
+          correct_words: result.selfReported ? 0 : result.readCount,
+          missed_words: result.selfReported ? [] : result.missedWords,
           duration_ms: result.durationMs,
+          assessment_source: result.selfReported ? "self_report" : "speech",
+          language: language === "kk" ? "kk" : "ru",
+          text_level: activeLevel,
         });
 
         let attemptsAfterSave: ReadingSession[] = priorAttempts;
         try {
-          attemptsAfterSave = await fetchReadingSessions(adaptationId);
+          attemptsAfterSave = (await fetchReadingSessions(adaptationId)).filter(
+            (attempt) => attempt.assessment_source === "speech" &&
+              attempt.language === language && attempt.text_level === activeLevel,
+          );
         } catch {
           attemptsAfterSave = priorAttempts;
         }
@@ -627,7 +638,7 @@ export default function ReadingMode({
       } catch (err) {
         if (speechSaveTokenRef.current !== saveToken) return;
         const message =
-          err instanceof ApiError && err.status === 401
+          err instanceof PendingSyncError ? err.message : err instanceof ApiError && err.status === 401
             ? "Войди, чтобы сохранить попытку и сравнить прогресс."
             : "Не удалось сохранить попытку. Показали результат на экране.";
         setSpeechResult((current) =>
@@ -635,14 +646,14 @@ export default function ReadingMode({
             ? {
                 ...current,
                 previousWcpm: previousAttempt?.wcpm ?? null,
-                saveStatus: "error",
+                saveStatus: err instanceof PendingSyncError ? "pending" : "error",
                 saveMessage: message,
               }
             : current,
         );
       }
     },
-    [adaptationId],
+    [adaptationId, language, activeLevel],
   );
 
   const finishSpeechSession = useCallback(
@@ -662,8 +673,8 @@ export default function ReadingMode({
       const durationMs = Math.max(1, Math.round(performance.now() - startedAt));
       const ratio = safeCount / total;
       const stars = ratio >= 0.8 ? 3 : ratio >= 0.5 ? 2 : 1;
-      const missedWords = targets.filter((_, i) => !currentFlags[i]);
-      const wcpm = safeCount / (durationMs / 60000);
+      const missedWords = selfReported ? [] : targets.filter((_, i) => !currentFlags[i]);
+      const wcpm = selfReported ? null : safeCount / (durationMs / 60000);
       const trialNumber = speechTrialRef.current;
       speechTrialRef.current = trialNumber + 1;
       const saveToken = speechSaveTokenRef.current + 1;
@@ -751,14 +762,12 @@ export default function ReadingMode({
     speechTokenRef.current = token;
     const handle = startRecognition({
       lang: language === "kk" ? "kk" : "ru",
-      onResult: (spokenWords, _final) => {
+      onResult: (spokenWords, final) => {
         if (speechTokenRef.current !== token) return;
+        if (!final) return;
         const currentTargets = speechTargetsRef.current.targetWords;
         const matches = matchWords(currentTargets, spokenWords);
-        const previous = readWordFlagsRef.current;
-        const next = currentTargets.map(
-          (_, i) => Boolean(previous[i]) || Boolean(matches[i]),
-        );
+        const next = matches;
         readWordFlagsRef.current = next;
         setReadWordFlags(next);
       },
@@ -1336,7 +1345,9 @@ export default function ReadingMode({
             {speechResult ? (
               <div className="w-full rounded-2xl bg-white/90 px-4 py-4 text-left shadow-clay-soft">
                 <p className="text-lg font-black text-ink">
-                  Ты прочитал {speechResult.readCount} из {speechResult.total} слов!
+                  {speechResult.selfReported
+                    ? "Ты завершил чтение!"
+                    : `Распознано ${speechResult.readCount} из ${speechResult.total} слов`}
                 </p>
                 <p
                   className="mt-1 text-center text-2xl"
@@ -1347,10 +1358,10 @@ export default function ReadingMode({
                 <div className="mt-3 grid gap-2 text-sm font-bold text-ink/70 sm:grid-cols-2">
                   <div className="rounded-xl bg-mint-50 px-3 py-2">
                     <span className="block text-utility font-black uppercase text-mint-600">
-                      Скорость
+                      Автооценка скорости
                     </span>
                     <span className="text-base text-ink">
-                      {roundedWcpm(speechResult.wcpm)} слов/мин
+                      {speechResult.wcpm === null ? "Не измерялась" : `${roundedWcpm(speechResult.wcpm)} слов/мин`}
                     </span>
                   </div>
                   <div className="rounded-xl bg-sky-50 px-3 py-2">

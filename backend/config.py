@@ -64,6 +64,8 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB
 
     jwt_secret: str = ""
+    umai_env: Literal["development", "production"] = "development"
+    data_dir: Path = BASE_DIR / "data"
     jwt_expire_days: int = 30
     parent_jwt_expire_hours: int = 12
 
@@ -77,6 +79,8 @@ class Settings(BaseSettings):
 
     def resolve_jwt_secret(self) -> str:
         global _DEV_FALLBACK
+        if self.umai_env == "production" and len(self.jwt_secret.encode("utf-8")) < 32:
+            raise RuntimeError("Production requires a persistent JWT_SECRET of at least 32 bytes.")
         if self.jwt_secret:
             return self.jwt_secret
         if _DEV_FALLBACK is None:

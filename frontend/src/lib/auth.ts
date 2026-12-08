@@ -44,6 +44,19 @@ export function clearToken(): void {
   removeValue(KEYS.token);
 }
 
+/** Local queue partition only; authentication is always checked by the API. */
+export function getAccountId(): string | null {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const encoded = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(encoded));
+    return typeof payload.sub === "string" && /^\d+$/.test(payload.sub) ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
 export function isAuthed(): boolean {
   return !!getToken();
 }

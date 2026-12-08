@@ -82,6 +82,7 @@ app.include_router(parent_router)
 
 @app.on_event("startup")
 def _on_startup() -> None:
+    settings.resolve_jwt_secret()
     init_db()
 
 
@@ -143,6 +144,8 @@ async def adapt(
         raise HTTPException(status_code=422, detail="Пустой файл.")
 
     result_id = uuid4()
+    quality_status = "ready"
+    fallback_reason = None
 
     if settings.llm_provider == "hf":
         raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
@@ -166,6 +169,7 @@ async def adapt(
             )
         except HTTPException as exc:
             logger.warning("Pedagogy adaptation degraded to corrected source: %s", exc.detail)
+            fallback_reason = "provider_unavailable"
             pedagogy = LLMPedagogy(
                 easy=correction.corrected_source,
                 very_easy=correction.corrected_source,
@@ -176,7 +180,7 @@ async def adapt(
 
         issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
         crit_hint = format_crit_hint(issues)
-        if crit_hint:
+        if crit_hint and fallback_reason is None:
             try:
                 pedagogy = await llm.adapt_pedagogy(
                     corrected_source,
@@ -202,6 +206,14 @@ async def adapt(
             [issue.code for issue in issues],
         )
 
+        if crit_count:
+            fallback_reason = fallback_reason or "quality_failed"
+        if fallback_reason:
+            quality_status = "source_only"
+            pedagogy = LLMPedagogy(easy=corrected_source, very_easy=corrected_source)
+        elif issues:
+            quality_status = "needs_review"
+
         easy, very_easy = pedagogy.easy, pedagogy.very_easy
         key_terms, questions = pedagogy.key_terms, pedagogy.questions
         flashcards = derive_flashcards(questions)
@@ -211,6 +223,18 @@ async def adapt(
         language, corrected_source = legacy.language, raw_text
         easy = very_easy = legacy.simplified_text
         key_terms, questions, flashcards = legacy.key_terms, [], legacy.flashcards
+        issues = validate_adaptation(
+            corrected_source,
+            LLMPedagogy(easy=easy, very_easy=very_easy, key_terms=key_terms),
+            language, mode=mode,
+        )
+        quality_status = "needs_review"
+        fallback_reason = "legacy_provider"
+        if any(issue.severity == "crit" for issue in issues):
+            easy = very_easy = corrected_source
+            key_terms, flashcards = [], []
+            quality_status = "source_only"
+            fallback_reason = "quality_failed"
 
     # TTS only ever narrates the "easy" level.
     audio_url, timings = await tts.synthesize_with_timings(easy, language, result_id)
@@ -229,13 +253,15 @@ async def adapt(
         id=result_id,
         simplified_text=easy,
         corrected_source=corrected_source,
-        levels=LevelLadder(easy=easy, very_easy=very_easy),
+        levels=None if quality_status == "source_only" else LevelLadder(easy=easy, very_easy=very_easy),
         key_terms=key_terms,
         questions=questions,
         flashcards=flashcards,
         language=language,
         audio_url=audio_url,
         timings=timings,
+        quality_status=quality_status,
+        fallback_reason=fallback_reason,
     )
 
 
@@ -304,12 +330,15 @@ def _reading_session_out(session: ReadingSession) -> ReadingSessionOut:
     return ReadingSessionOut.model_validate(session)
 
 
-def _next_trial_number(user_id: int, text_id: str, db: Session) -> int:
+def _next_trial_number(user_id: int, payload: ReadingSessionCreate, db: Session) -> int:
     trials = (
         db.execute(
             select(ReadingSession.trial_number).where(
                 ReadingSession.user_id == user_id,
-                ReadingSession.text_id == text_id,
+                ReadingSession.text_id == payload.text_id,
+                ReadingSession.assessment_source == payload.assessment_source,
+                ReadingSession.language == payload.language,
+                ReadingSession.text_level == payload.text_level,
             )
         )
         .scalars()
@@ -329,21 +358,45 @@ def create_reading_session(
     user: User = Depends(auth.get_current_user),
     db: Session = Depends(get_db),
 ) -> ReadingSessionOut:
-    trial_number = payload.trial_number or _next_trial_number(user.id, payload.text_id, db)
-    wcpm = round(payload.correct_words / (payload.duration_ms / 60000), 2)
+    client_id = str(payload.client_id) if payload.client_id else None
+    if client_id:
+        existing = db.scalar(select(ReadingSession).where(
+            ReadingSession.user_id == user.id, ReadingSession.client_id == client_id,
+        ))
+        if existing is not None:
+            return _reading_session_out(existing)
+    # Server numbers attempts within comparable contexts; clients cannot make
+    # re-reads look like first reads by submitting trial_number=1.
+    trial_number = _next_trial_number(user.id, payload, db)
+    assessed = payload.assessment_source == "speech"
+    correct_words = payload.correct_words if assessed else 0
+    wcpm = round(correct_words / (payload.duration_ms / 60000), 2)
 
     session = ReadingSession(
         user_id=user.id,
         text_id=payload.text_id,
         trial_number=trial_number,
         word_count=payload.word_count,
-        correct_words=payload.correct_words,
-        missed_words=payload.missed_words,
+        correct_words=correct_words,
+        missed_words=payload.missed_words if assessed else [],
         duration_ms=payload.duration_ms,
         wcpm=wcpm,
+        assessment_source=payload.assessment_source,
+        language=payload.language,
+        text_level=payload.text_level,
+        client_id=client_id,
     )
     db.add(session)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.scalar(select(ReadingSession).where(
+            ReadingSession.user_id == user.id, ReadingSession.client_id == client_id,
+        )) if client_id else None
+        if existing is None:
+            raise
+        return _reading_session_out(existing)
     db.refresh(session)
     return _reading_session_out(session)
 
@@ -376,7 +429,7 @@ def get_reading_sessions(
     responses={401: {"model": ErrorResponse}},
 )
 def get_reading_profile(
-    user: User = Depends(auth.get_current_user), db: Session = Depends(get_db)
+    user: User = Depends(auth.get_reading_user), db: Session = Depends(get_db)
 ) -> ReadingProfile:
     return reading_profile.build_profile(user.id, db)
 
@@ -461,6 +514,7 @@ def recover(payload: RecoverIn, request: Request, db: Session = Depends(get_db))
 
     auth.note_recover_success(payload.nick)
     user.pin_hash = auth.hash_secret(payload.new_pin)
+    user.child_session_version += 1
     db.commit()
     db.refresh(user)
 

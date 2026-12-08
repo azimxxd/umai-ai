@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { isAuthed, isGuest } from "@/lib/auth";
-import { syncFromServer } from "@/lib/sync";
+import { startSyncRetry, syncFromServer } from "@/lib/sync";
+import SyncStatus from "@/components/shared/SyncStatus";
 import { applySettings } from "@/lib/settings";
 import { useLang } from "@/lib/i18n";
 
@@ -17,6 +18,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     setMounted(true);
     applySettings();
+    return startSyncRetry();
   }, []);
 
   // Keep <html lang> in sync with the chosen UI language (event-based, same
@@ -56,5 +58,5 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     return <div className="min-h-screen" aria-busy="true" />;
   }
 
-  return <>{children}</>;
+  return <><SyncStatus />{children}</>;
 }

@@ -65,7 +65,7 @@ Umai.AI превращает сложную страницу учебника в
 Нужно:
 
 - Python `3.10+`;
-- Node.js `18+`;
+- Node.js `22+`;
 - Tesseract OCR;
 - языковые пакеты Tesseract: Kazakh и Russian.
 
@@ -108,7 +108,7 @@ HF_TOKEN=
 TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe
 OCR_LANGUAGES=kaz+rus
 
-# Для dev можно оставить пустым, но для production лучше задать
+# Для dev можно оставить пустым; production требует постоянный секрет минимум 32 байта
 JWT_SECRET=
 
 CORS_ORIGINS=http://localhost:3000,capacitor://localhost,http://localhost
@@ -166,7 +166,15 @@ uvicorn main:app --reload --port 8000
 cd frontend
 npm run dev
 npm run lint
+npm test
 npm run build
+```
+
+Backend regression checks (из каталога `backend`, после активации venv):
+
+```bash
+pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
 ```
 
 ### Android-сборка
@@ -268,6 +276,7 @@ JWT_SECRET=your-long-random-secret
 
 ## Документация рядом
 
+- [Первый пакет подготовки к запуску для семей](docs/family-launch-foundation.md) — изменения, проверки и оставшаяся работа.
 - `DESIGN_PLAN.md` - план улучшения UX и визуальной системы.
 - `SPEECH_PLAN.md` - план и статус speech-тренажёров.
 - `ANDROID_SETUP.md` - инструкция по Android/Capacitor.

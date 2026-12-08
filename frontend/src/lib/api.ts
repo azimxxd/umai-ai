@@ -58,9 +58,11 @@ export interface AdaptationResponse {
   /** v2, additive: OCR text before simplification. Absent on pre-v2 history. */
   corrected_source?: string;
   /** v2, additive: absent on pre-v2 history entries. */
-  levels?: Levels;
+  levels?: Levels | null;
   /** v2, additive: absent on pre-v2 history entries. */
   questions?: Question[];
+  quality_status?: "ready" | "needs_review" | "source_only";
+  fallback_reason?: "provider_unavailable" | "quality_failed" | "legacy_provider" | null;
 }
 
 /** `/static/audio/<id>.mp3` -> `/static/audio/<id>.json` (sidecar timings, same path). */
@@ -82,6 +84,7 @@ export class ApiError extends Error {
  * All fields beyond `sessions_count` are null until enough sessions exist. */
 export interface ReadingProfile {
   sessions_count: number;
+  assessed_sessions_count: number;
   avg_wcpm: number | null;
   wcpm_trend: "up" | "down" | "flat" | null;
   accuracy: number | null;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -76,9 +76,9 @@ function formatCreatedAt(iso: string): string {
 }
 
 const TREND_UI = {
-  up: { Icon: TrendingUp, label: "растёт", color: "text-mint-700" },
-  flat: { Icon: Minus, label: "стабильна", color: "text-ink/70" },
-  down: { Icon: TrendingDown, label: "снижается", color: "text-coral-600" },
+  up: { Icon: TrendingUp, labelKey: "parent.trend.up", color: "text-mint-700" },
+  flat: { Icon: Minus, labelKey: "parent.trend.flat", color: "text-ink/70" },
+  down: { Icon: TrendingDown, labelKey: "parent.trend.down", color: "text-coral-600" },
 } as const;
 
 const panel = "flex min-w-0 flex-col gap-4 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6";
@@ -113,7 +113,7 @@ function ReadingProfileDetails({ profile, error }: { profile: ReadingProfile | n
       {error ? (
         <p role="status" className="body-6 text-coral-600">{error}</p>
       ) : !profile ? (
-        <SectionSkeleton label="Загружаем профиль чтения…" />
+        <SectionSkeleton label={t("parent.loading.profile")} />
       ) : profile.sessions_count === 0 ? (
         <p className="body-3 text-ink/70">{t("parent.profile.empty")}</p>
       ) : profile.assessed_sessions_count === 0 ? (
@@ -123,11 +123,11 @@ function ReadingProfileDetails({ profile, error }: { profile: ReadingProfile | n
           <p id="reading-profile-source" className="body-6 text-ink/70">{t("parent.profile.estimates")}</p>
           <dl aria-describedby="reading-profile-source" className="grid gap-2 sm:grid-cols-2">
             {profile.avg_wcpm != null && (
-              <Metric label="Скорость чтения">
+              <Metric label={t("parent.metric.speed")}>
                 {profile.avg_wcpm} <span className="caption-2">{t("parent.profile.wcpm")}</span>
                 {trend && (
                   <span className={`ml-2 inline-flex items-center gap-1 caption-1 ${trend.color}`}>
-                    <trend.Icon className="h-4 w-4" /> {trend.label}
+                    <trend.Icon className="h-4 w-4" aria-hidden="true" /> {t(trend.labelKey)}
                   </span>
                 )}
               </Metric>
@@ -160,11 +160,11 @@ function ScreeningDetails({ screening, error }: { screening: Screening | null; e
 
   return (
     <section className={panel}>
-      <h2 className="heading-6 text-ink">Скрининг и рекомендации</h2>
+      <h2 className="heading-6 text-ink">{t("parent.screening.title")}</h2>
       {error ? (
         <p role="status" className="body-6 text-coral-600">{error}</p>
       ) : !screening || !metrics ? (
-        <SectionSkeleton label="Анализируем чтение ребёнка…" />
+        <SectionSkeleton label={t("parent.loading.screening")} />
       ) : screening.status === "insufficient_data" ? (
         <p className="body-3 text-ink/70">{screening.summary}</p>
       ) : (
@@ -172,21 +172,21 @@ function ScreeningDetails({ screening, error }: { screening: Screening | null; e
           <p id="screening-score-source" className="body-6 text-ink/70">{t("parent.profile.estimates")}</p>
           <dl aria-describedby="screening-score-source" className="grid gap-2 sm:grid-cols-2">
             {metrics.wcpm_latest != null && (
-              <Metric label="Скорость чтения">
+              <Metric label={t("parent.metric.speed")}>
                 {metrics.wcpm_latest} <span className="caption-2">{t("parent.profile.wcpm")}</span>
                 {trend && metrics.wcpm_first != null && (
-                  <span className="block caption-2 text-ink/70">Было {metrics.wcpm_first}, стало {metrics.wcpm_latest}. Скорость {trend.label}.</span>
+                  <span className="block caption-2 text-ink/70">{t("parent.metric.speedChange", { from: metrics.wcpm_first, to: metrics.wcpm_latest, trend: t(trend.labelKey) })}</span>
                 )}
               </Metric>
             )}
-            <Metric label="Повторное чтение">
+            <Metric label={t("parent.metric.reread")}>
               {metrics.reread_avg_gain != null ? (
                 <>
                   {metrics.reread_avg_gain >= 0 && "+"}{metrics.reread_avg_gain}{" "}
-                  <span className="caption-2">{t("parent.profile.wcpm")} · {metrics.reread_texts} текст.</span>
+                  <span className="caption-2">{t("parent.profile.wcpm")} · {t("parent.metric.texts", { n: metrics.reread_texts })}</span>
                 </>
               ) : (
-                <span className="body-6 text-ink/70">Повторных прочтений одного текста пока не было.</span>
+                <span className="body-6 text-ink/70">{t("parent.metric.noReread")}</span>
               )}
             </Metric>
             {metrics.difficult_words.length > 0 && (
@@ -224,9 +224,8 @@ function ScreeningDetails({ screening, error }: { screening: Screening | null; e
             <RecommendationContent key={index} recommendation={recommendation} />
           ))}
           <p className="caption-2 text-ink/70">
-            Это наблюдения по данным чтения, а не медицинский диагноз. При устойчивых
-            трудностях обратитесь к логопеду или специалисту.
-            {screening.source === "fallback" && " Рекомендации сформированы автоматически по метрикам."}
+            {t("parent.screening.disclaimer")}
+            {screening.source === "fallback" && ` ${t("parent.screening.auto")}`}
           </p>
         </>
       )}
@@ -236,6 +235,10 @@ function ScreeningDetails({ screening, error }: { screening: Screening | null; e
 
 export default function ParentDashboard({ onLogout }: { onLogout: () => void }) {
   const { t } = useLang();
+  // Effects below load data once; they read the current t through a ref so a
+  // language switch does not refetch.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [overview, setOverview] = useState<ParentOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -267,7 +270,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
           setLoadError(
             err instanceof ApiError
               ? err.message
-              : "Не удалось загрузить данные кабинета.",
+              : tRef.current("parent.error.load"),
           );
         }
       } finally {
@@ -287,7 +290,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
         if (!cancelled) setProfile(data);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setProfileError(err instanceof ApiError ? err.message : "Не удалось загрузить профиль чтения.");
+        if (!cancelled) setProfileError(err instanceof ApiError ? err.message : tRef.current("parent.error.profile"));
       });
     return () => { cancelled = true; };
   }, [overview]);
@@ -300,7 +303,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
         if (!cancelled) setScreening(data);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setScreeningError(err instanceof ApiError ? err.message : "Не удалось загрузить скрининг.");
+        if (!cancelled) setScreeningError(err instanceof ApiError ? err.message : tRef.current("parent.error.screening"));
       });
     return () => { cancelled = true; };
   }, [overview]);
@@ -316,16 +319,16 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
     setPinMsg("");
     setPinErr("");
     if (!/^\d{4}$/.test(pin)) {
-      setPinErr("PIN должен состоять из 4 цифр.");
+      setPinErr(t("parent.pin.invalid"));
       return;
     }
     setPinBusy(true);
     try {
       await changePin(pin);
-      setPinMsg(`Новый PIN установлен: ${pin}. Сообщите его ребёнку.`);
+      setPinMsg(t("parent.pin.saved", { pin }));
       setPin("");
     } catch (err) {
-      setPinErr(err instanceof ApiError ? err.message : "Не удалось сменить PIN.");
+      setPinErr(err instanceof ApiError ? err.message : t("parent.pin.error"));
     } finally {
       setPinBusy(false);
     }
@@ -336,16 +339,16 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
     setCodeMsg("");
     setCodeErr("");
     if (!/^[A-Za-z0-9]{6,32}$/.test(code)) {
-      setCodeErr("Код должен быть 6–32 символа (латиница/цифры).");
+      setCodeErr(t("parent.code.invalid"));
       return;
     }
     setCodeBusy(true);
     try {
       await changeCode(code);
-      setCodeMsg("Родительский код обновлён.");
+      setCodeMsg(t("parent.code.saved"));
       setCode("");
     } catch (err) {
-      setCodeErr(err instanceof ApiError ? err.message : "Не удалось сменить код.");
+      setCodeErr(err instanceof ApiError ? err.message : t("parent.code.error"));
     } finally {
       setCodeBusy(false);
     }
@@ -354,7 +357,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
   if (loading) {
     return (
       <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
-        <SectionSkeleton label="Загружаем данные…" />
+        <SectionSkeleton label={t("parent.loading.data")} />
         <div className="grid gap-4 md:grid-cols-3">
           {[0, 1, 2].map((index) => (
             <div key={index} aria-hidden="true" className="h-24 rounded-2xl bg-brand-50" />
@@ -368,9 +371,9 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
     return (
       <main className="mx-auto max-w-lg px-4 py-8">
         <section className={panel}>
-          <h1 className="heading-5 text-ink">Родительский кабинет</h1>
-          <p role="alert" className="body-3 text-coral-600">{loadError || "Не удалось загрузить данные кабинета."}</p>
-          <button type="button" onClick={handleLogout} className={`${control} self-start bg-brand-50 text-brand-700 hover:bg-brand-100`}>Выйти</button>
+          <h1 className="heading-5 text-ink">{t("parent.title")}</h1>
+          <p role="alert" className="body-3 text-coral-600">{loadError || t("parent.error.load")}</p>
+          <button type="button" onClick={handleLogout} className={`${control} self-start bg-brand-50 text-brand-700 hover:bg-brand-100`}>{t("parent.logout")}</button>
         </section>
       </main>
     );
@@ -386,7 +389,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="heading-4 text-ink">Родительский кабинет</h1>
+          <h1 className="heading-4 text-ink">{t("parent.title")}</h1>
           <div className="mt-3 flex items-center gap-3">
             <Avatar avatar={overview.avatar} className="h-12 w-12 shrink-0 rounded-xl bg-brand-100" alt="" />
             <div className="min-w-0 break-words">
@@ -395,13 +398,13 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
             </div>
           </div>
         </div>
-        <button type="button" onClick={handleLogout} className={`${control} bg-brand-50 text-brand-700 hover:bg-brand-100`}>Выйти</button>
+        <button type="button" onClick={handleLogout} className={`${control} bg-brand-50 text-brand-700 hover:bg-brand-100`}>{t("parent.logout")}</button>
       </header>
 
       <div className="grid gap-4 md:grid-cols-3">
         <section className={panel}>
           <h2 className="flex items-center gap-2 heading-6 text-ink">
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-brand-700" /> Статистика
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" /> {t("parent.section.stats")}
           </h2>
           <dl className="space-y-2">
             {[
@@ -430,7 +433,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
           {profileError ? (
             <p role="status" className="body-6 text-coral-600">{profileError}</p>
           ) : !profile ? (
-            <SectionSkeleton label="Загружаем профиль чтения…" />
+            <SectionSkeleton label={t("parent.loading.profile")} />
           ) : hasDifficulties ? (
             <div className="space-y-3" aria-describedby="difficulties-source">
               {profile.top_missed_words.length > 0 && (
@@ -448,7 +451,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
           ) : (
             <p className="body-3 text-ink/70">
               {profile.assessed_sessions_count > 0
-                ? "Повторяющихся трудных слов не выявлено."
+                ? t("parent.profile.noHardWords")
                 : t(profile.sessions_count > 0 ? "parent.profile.unmeasured" : "parent.profile.empty")}
             </p>
           )}
@@ -456,12 +459,12 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
 
         <section className={`${panel} border border-brand-200`}>
           <h2 className="flex items-center gap-2 heading-6 text-ink">
-            <Lightbulb className="h-5 w-5 shrink-0 text-brand-700" /> Что делать дома
+            <Lightbulb className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" /> {t("parent.section.home")}
           </h2>
           {screeningError ? (
             <p role="status" className="body-6 text-coral-600">{screeningError}</p>
           ) : !screening ? (
-            <SectionSkeleton label="Анализируем чтение ребёнка…" />
+            <SectionSkeleton label={t("parent.loading.screening")} />
           ) : recommendation ? (
             <RecommendationContent recommendation={recommendation} />
           ) : (
@@ -473,12 +476,12 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
       <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 heading-6 text-ink">
-            <Clock className="h-5 w-5 shrink-0 text-brand-700" /> Активность
+            <Clock className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" /> {t("parent.section.activity")}
           </h2>
-          <p className="caption-1 text-ink/70">Серия дней подряд: {streak}</p>
+          <p className="caption-1 text-ink/70">{t("parent.activity.streak", { n: streak })}</p>
         </div>
         <figure className="space-y-2">
-          <figcaption className="caption-2 text-ink/70">Активность за последние {ACTIVITY_WINDOW_DAYS} дней</figcaption>
+          <figcaption className="caption-2 text-ink/70">{t("parent.activity.window", { n: ACTIVITY_WINDOW_DAYS })}</figcaption>
           <div className="flex items-end gap-1" aria-hidden="true">
             {axis.map((day) => (
               <div key={day} title={day} className={`h-8 flex-1 rounded ${activeSet.has(day) ? "bg-brand-500" : "bg-brand-100"}`} />
@@ -486,12 +489,12 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
           </div>
           <p className="sr-only">{axis.filter((day) => activeSet.has(day)).join(", ")}</p>
         </figure>
-        <p className="body-6 text-ink/70">Всего адаптаций за всё время: {overview.history_count}</p>
+        <p className="body-6 text-ink/70">{t("parent.activity.total", { n: overview.history_count })}</p>
         {screening?.status === "ok" && (
           <p className="body-6 text-ink/70">
-            За 7 дней: {screening.metrics.sessions_last_7d} сессий · {screening.metrics.distinct_days} дн. за всё время
+            {t("parent.activity.week", { n: screening.metrics.sessions_last_7d, days: screening.metrics.distinct_days })}
             {screening.metrics.days_since_last != null &&
-              ` · последняя ${screening.metrics.days_since_last === 0 ? "сегодня" : `${screening.metrics.days_since_last} дн. назад`}`}
+              ` · ${screening.metrics.days_since_last === 0 ? t("parent.activity.lastToday") : t("parent.activity.lastDays", { n: screening.metrics.days_since_last })}`}
           </p>
         )}
       </section>
@@ -503,11 +506,11 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
 
       <section className={panel}>
         <h2 className="flex items-center gap-2 heading-6 text-ink">
-          <ShieldCheck className="h-5 w-5 shrink-0 text-brand-700" /> Управление
+          <ShieldCheck className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" /> {t("parent.section.manage")}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <form onSubmit={handleChangePin} className="flex min-w-0 flex-col gap-2">
-            <label htmlFor="parent-new-pin" className="title-3 text-ink">Сменить PIN ребёнка</label>
+            <label htmlFor="parent-new-pin" className="title-3 text-ink">{t("parent.pin.title")}</label>
             <div className="flex gap-2">
               <input
                 id="parent-new-pin"
@@ -520,7 +523,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
                 className={`${field} w-24 text-center tracking-widest`}
               />
               <button type="submit" disabled={pinBusy || pin.length !== 4} className={`${control} bg-brand-500 text-white enabled:hover:bg-brand-600`}>
-                {pinBusy ? "Сохраняем…" : "Сохранить"}
+                {pinBusy ? t("parent.saving") : t("parent.save")}
               </button>
             </div>
             {pinMsg && <p role="status" className="body-6 text-mint-700">{pinMsg}</p>}
@@ -528,19 +531,19 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
           </form>
 
           <form onSubmit={handleChangeCode} className="flex min-w-0 flex-col gap-2">
-            <label htmlFor="parent-new-code" className="title-3 text-ink">Сменить родительский код</label>
+            <label htmlFor="parent-new-code" className="title-3 text-ink">{t("parent.code.title")}</label>
             <div className="flex gap-2">
               <input
                 id="parent-new-code"
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
                 maxLength={32}
-                placeholder="Новый код"
+                placeholder={t("parent.code.placeholder")}
                 disabled={codeBusy}
                 className={`${field} w-full flex-1`}
               />
               <button type="submit" disabled={codeBusy || code.trim().length < 6} className={`${control} bg-brand-500 text-white enabled:hover:bg-brand-600`}>
-                {codeBusy ? "Сохраняем…" : "Сохранить"}
+                {codeBusy ? t("parent.saving") : t("parent.save")}
               </button>
             </div>
             {codeMsg && <p role="status" className="body-6 text-mint-700">{codeMsg}</p>}

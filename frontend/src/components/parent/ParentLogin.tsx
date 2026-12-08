@@ -4,10 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "@/components/icons";
 import { ApiError } from "@/lib/api";
+import { useLang } from "@/lib/i18n";
 import { parentLogin } from "@/lib/parentApi";
 import { setParentNick, setParentToken } from "@/lib/parentAuth";
 
 export default function ParentLogin({ onSuccess }: { onSuccess: () => void }) {
+  const { t } = useLang();
   const [nick, setNick] = useState("");
   const [parentCode, setParentCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,7 +31,7 @@ export default function ParentLogin({ onSuccess }: { onSuccess: () => void }) {
       setError(
         err instanceof ApiError
           ? err.message
-          : "Что-то пошло не так. Попробуйте ещё раз.",
+          : t("parent.login.error"),
       );
     } finally {
       setBusy(false);
@@ -43,9 +45,9 @@ export default function ParentLogin({ onSuccess }: { onSuccess: () => void }) {
           <div className="mb-2 grid h-12 w-12 place-items-center rounded-xl bg-brand-100 text-brand-700">
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h1 className="heading-4 text-ink">Родительский кабинет</h1>
+          <h1 className="heading-4 text-ink">{t("parent.title")}</h1>
           <p className="body-6 text-ink/70">
-            Вход по никнейму ребёнка и родительскому коду
+            {t("parent.login.subtitle")}
           </p>
         </div>
 
@@ -54,7 +56,7 @@ export default function ParentLogin({ onSuccess }: { onSuccess: () => void }) {
           className="flex w-full flex-col gap-4 rounded-blob bg-white p-4 sm:p-6 shadow-clay-soft"
         >
           <label className="flex flex-col gap-2">
-            <span className="body-6 text-ink/70">Ник ребёнка</span>
+            <span className="body-6 text-ink/70">{t("parent.login.nick")}</span>
             <input
               value={nick}
               onChange={(e) => setNick(e.target.value)}
@@ -67,7 +69,7 @@ export default function ParentLogin({ onSuccess }: { onSuccess: () => void }) {
           </label>
 
           <label className="flex flex-col gap-2">
-            <span className="body-6 text-ink/70">Родительский код</span>
+            <span className="body-6 text-ink/70">{t("parent.login.code")}</span>
             <input
               type="password"
               value={parentCode}
@@ -93,7 +95,7 @@ export default function ParentLogin({ onSuccess }: { onSuccess: () => void }) {
             disabled={!canSubmit}
             className="min-h-12 rounded-xl bg-brand-500 px-4 py-2 button-md text-white motion-safe:transition-transform enabled:hover:bg-brand-600 motion-safe:enabled:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {busy ? "Входим…" : "Войти"}
+            {busy ? t("parent.login.busy") : t("parent.login.submit")}
           </button>
         </form>
 
@@ -101,8 +103,8 @@ export default function ParentLogin({ onSuccess }: { onSuccess: () => void }) {
           href="/login"
           className="flex min-h-12 items-center gap-2 rounded-xl px-3 button-sm text-brand-700 motion-safe:transition-transform hover:bg-brand-50 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Вернуться к входу ученика
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {t("parent.login.back")}
         </Link>
       </div>
     </main>

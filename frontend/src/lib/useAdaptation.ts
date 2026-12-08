@@ -1,8 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { adaptImage, type AdaptationResponse, type AdaptMode } from "@/lib/api";
+import {
+  ADAPT_TEXT_LIMIT,
+  ApiError,
+  adaptImage,
+  adaptText,
+  recognizePage,
+  type AdaptationResponse,
+  type AdaptMode,
+  type PageLanguage,
+  type RecognitionResponse,
+} from "@/lib/api";
 import { getToken } from "@/lib/auth";
+import { useLang } from "@/lib/i18n";
 import {
   getHistory,
   recordAdaptation,
@@ -10,7 +21,7 @@ import {
 } from "@/lib/profile";
 import { useProfileTick } from "@/lib/useProfileSync";
 
-export type Status = "idle" | "loading" | "success" | "error";
+export type Status = "idle" | "recognizing" | "review" | "loading" | "success" | "error";
 
 const ADAPT_MODE_KEY = "umai.adaptMode";
 const DEFAULT_ADAPT_MODE: AdaptMode = "understand";
@@ -44,10 +55,13 @@ export function useAdaptation() {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("idle");
+  const [review, setReview] = useState<RecognitionResponse | null>(null);
   const [result, setResult] = useState<AdaptationResponse | null>(null);
   const [error, setError] = useState<string>("");
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const requestId = useRef(0);
   const tick = useProfileTick();
+  const { t } = useLang();
 
   useEffect(() => {
     setHistory(getHistory());
@@ -59,54 +73,104 @@ export function useAdaptation() {
     };
   }, [previewUrl]);
 
+  useEffect(() => {
+    return () => { requestId.current += 1; };
+  }, []);
+
   const acceptFile = useCallback(
     (candidate: File | undefined) => {
       if (!candidate) return;
+      requestId.current += 1;
+      setReview(null);
+      setResult(null);
       if (!candidate.type.startsWith("image/")) {
-        setError("Можно загружать только изображения (PNG, JPEG).");
+        setError(t("review.error.image"));
         setStatus("error");
         return;
       }
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
       setFile(candidate);
       setPreviewUrl(URL.createObjectURL(candidate));
-      setResult(null);
       setError("");
       setStatus("idle");
     },
-    [previewUrl],
+    [t],
   );
 
-  const adapt = useCallback(async () => {
-    if (!file) return;
+  function showError(err: unknown) {
+    setError(err instanceof Error ? err.message : t("review.error.unknown"));
+    setStatus("error");
+  }
+
+  async function buildLesson(id: number, load: () => Promise<AdaptationResponse>) {
     setStatus("loading");
     setError("");
     try {
-      const token = getToken();
-      const mode = getAdaptMode();
-      const data = token
-        ? await adaptImage(file, token, mode)
-        : await adaptImage(file, undefined, mode);
-      setResult(data);
-      setStatus("success");
+      const data = await load();
+      if (id !== requestId.current) return;
       recordAdaptation(data);
       setHistory(getHistory());
+      setReview(null);
+      setResult(data);
+      setStatus("success");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Неизвестная ошибка.");
-      setStatus("error");
+      if (id === requestId.current) showError(err);
     }
-  }, [file]);
+  }
+
+  async function recognize() {
+    if (!file) return;
+    const id = ++requestId.current;
+    const token = getToken() ?? undefined;
+    setStatus("recognizing");
+    setReview(null);
+    setResult(null);
+    setError("");
+
+    try {
+      const data = await recognizePage(file, token);
+      if (id !== requestId.current) return;
+      setReview(data);
+      setStatus("review");
+    } catch (err) {
+      if (id !== requestId.current) return;
+      if (err instanceof ApiError && err.status === 404) {
+        await buildLesson(id, () => adaptImage(file, token, getAdaptMode()));
+      } else {
+        showError(err);
+      }
+    }
+  }
+
+  function setReviewText(text: string) {
+    setReview((draft) => draft && { ...draft, text });
+  }
+
+  function setReviewLanguage(language: PageLanguage) {
+    setReview((draft) => draft && { ...draft, language });
+  }
+
+  async function confirmReview() {
+    if (!review || !review.text.trim() || review.text.length > ADAPT_TEXT_LIMIT) return;
+    const id = ++requestId.current;
+    await buildLesson(id, () => (
+      adaptText(review.text, review.language, getToken() ?? undefined, getAdaptMode())
+    ));
+  }
 
   const reset = useCallback(() => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    requestId.current += 1;
     setFile(null);
     setPreviewUrl(null);
+    setReview(null);
     setResult(null);
     setError("");
     setStatus("idle");
-  }, [previewUrl]);
+  }, []);
 
   const restore = useCallback((h: HistoryEntry) => {
+    requestId.current += 1;
+    setReview(null);
+    setError("");
     setResult(h.result);
     setStatus("success");
   }, []);
@@ -115,11 +179,15 @@ export function useAdaptation() {
     file,
     previewUrl,
     status,
+    review,
     result,
     error,
     history,
     acceptFile,
-    adapt,
+    recognize,
+    setReviewText,
+    setReviewLanguage,
+    confirmReview,
     reset,
     restore,
   };

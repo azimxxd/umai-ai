@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import {
   AlertCircle,
+  BookOpen,
+  Camera,
   CheckCircle2,
   Headphones,
   History,
@@ -44,8 +46,8 @@ function WorkspaceStepStrip({
   t: (key: string, vars?: Record<string, string | number>) => string;
 }) {
   const steps: { number: number; label: string; icon: AppIcon }[] = [
-    { number: 1, label: t("workspace.step.photo"), icon: Sparkles },
-    { number: 2, label: t("workspace.step.adapt"), icon: Sparkles },
+    { number: 1, label: t("workspace.step.photo"), icon: Camera },
+    { number: 2, label: t("workspace.step.adapt"), icon: BookOpen },
     { number: 3, label: t("workspace.step.read"), icon: Headphones },
   ];
 
@@ -58,12 +60,12 @@ function WorkspaceStepStrip({
           <li key={number} className="flex items-center gap-3">
             <div
               aria-current={active ? "step" : undefined}
-              className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition ${
+              className={`button-sm flex items-center gap-2 rounded-full px-4 py-2 transition ${
                 active
-                  ? "bg-brand-400 text-white shadow-clay"
+                  ? "bg-brand-500 text-white"
                   : done
-                    ? "bg-mint-100 text-mint-500"
-                    : "bg-slate-50 text-ink/60"
+                    ? "bg-mint-50 text-mint-700"
+                    : "bg-white text-ink/60"
               }`}
             >
               {done ? (
@@ -137,17 +139,17 @@ export default function DesktopWorkspace() {
               type="button"
               onClick={adapt}
               disabled={!file || status === "loading"}
-              className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-400 px-6 py-4 text-lg font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+              className="button-lg flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-ink/40"
             >
               {status === "loading" ? (
                 <>
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                  Адаптируем…
+                  {t("workspace.action.adapting")}
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-5 w-5" aria-hidden="true" />
-                  Адаптировать
+                  <BookOpen className="h-5 w-5" aria-hidden="true" />
+                  {t("workspace.action.adapt")}
                 </>
               )}
             </button>
@@ -155,7 +157,7 @@ export default function DesktopWorkspace() {
               <button
                 type="button"
                 onClick={reset}
-                aria-label="Сбросить загруженный файл"
+                aria-label={t("workspace.action.reset")}
                 className="flex items-center gap-2 rounded-2xl bg-white px-6 py-4 font-bold text-ink/60 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -234,12 +236,12 @@ export default function DesktopWorkspace() {
 
         {/* ---------- Right panel: results ---------- */}
         <section
-          aria-label="Результат адаптации"
-          className="flex min-h-0 flex-col rounded-blob bg-white shadow-clay-soft"
+          aria-label={t("workspace.result.aria")}
+          className="flex min-h-0 flex-col rounded-3xl bg-white shadow-clay-soft"
         >
           {/* Header */}
-          <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-6 py-4">
-            <h1 className="text-xl font-bold text-ink">Учёба</h1>
+          <div className="flex items-center justify-between gap-4 px-6 pb-2 pt-6">
+            <h1 className="heading-5 text-ink">{t("workspace.result.title")}</h1>
             {result && (
               <span
                 className={`rounded-full px-3 py-1 text-xs font-bold tracking-wide ${
@@ -256,9 +258,9 @@ export default function DesktopWorkspace() {
 
             {status === "error" && (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                <div className="rounded-blob bg-red-100 p-6">
+                <div className="rounded-2xl bg-coral-50 p-4">
                   <AlertCircle
-                    className="h-9 w-9 text-red-500"
+                    className="h-8 w-8 text-coral-500"
                     aria-hidden="true"
                   />
                 </div>
@@ -267,9 +269,9 @@ export default function DesktopWorkspace() {
                   type="button"
                   onClick={adapt}
                   disabled={!file}
-                  className="rounded-2xl bg-brand-400 px-6 py-3 font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+                  className="button-md min-h-12 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-200"
                 >
-                  Попробовать снова
+                  {t("workspace.error.retry")}
                 </button>
               </div>
             )}
@@ -287,15 +289,10 @@ export default function DesktopWorkspace() {
 
             {status === "idle" && (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                <div className="animate-float rounded-blob bg-brand-400 p-6 shadow-clay">
-                  <Sparkles className="h-9 w-9 text-white" aria-hidden="true" />
-                </div>
-                <p className="text-lg font-bold text-ink/80">
-                  Здесь появится адаптированный материал
-                </p>
-                <p className="max-w-sm text-sm font-semibold text-ink/60">
-                  Загрузи скан страницы слева и нажми «Адаптировать».
-                </p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/tutorial/umai-mascot-deck-transparent.png" alt="" className="h-32 w-auto" />
+                <p className="heading-6 text-ink">{t("workspace.empty.title")}</p>
+                <p className="body-6 max-w-sm text-ink/60">{t("workspace.empty.body")}</p>
               </div>
             )}
           </div>

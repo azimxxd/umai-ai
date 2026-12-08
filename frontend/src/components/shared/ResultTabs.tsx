@@ -9,7 +9,6 @@ import {
   Headphones,
   Layers,
   Lightbulb,
-  Sparkles,
 } from "@/components/icons";
 import type { AdaptationResponse, Question, QuestionType } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
@@ -225,20 +224,20 @@ export default function ResultTabs({
             <button
               type="button"
               onClick={() => openReading(false)}
-              className="mb-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-mint-400 px-6 py-4 text-lg font-bold text-white shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="button-lg mb-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
               <Headphones className="h-5 w-5" aria-hidden="true" />
               {t("result.textListen")}
             </button>
 
             {result.simplified_text.split(/\n+/).map((para, i) => (
-              <p key={i} className="mb-6 text-read-base font-semibold text-ink/90">
+              <p key={i} className="mb-6 text-read-base font-medium text-ink">
                 {para}
               </p>
             ))}
 
             {result.corrected_source && result.corrected_source.trim() !== "" && (
-              <details className="group mt-6 rounded-2xl bg-slate-50 p-4">
+              <details className="group mt-6 rounded-2xl bg-paper p-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-bold text-ink/60 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 [&::-webkit-details-marker]:hidden">
                   <span>{t("result.source.title")}</span>
                   <ChevronDown
@@ -249,7 +248,7 @@ export default function ResultTabs({
                 <p className="mt-2 text-xs font-semibold text-ink/50">
                   {t("result.source.hint")}
                 </p>
-                <div className="mt-3 border-t border-ink/10 pt-3">
+                <div className="mt-3 rounded-lg bg-white p-3">
                   {result.corrected_source.split(/\n+/).map((para, i) => (
                     <p
                       key={i}
@@ -269,25 +268,25 @@ export default function ResultTabs({
               <button
                 type="button"
                 onClick={() => setActiveView("drill")}
-                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-brand-400 px-6 py-4 text-lg font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="flex min-h-16 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-ink transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 button-md"
               >
-                <Dumbbell className="h-6 w-6" aria-hidden="true" />
+                <Dumbbell className="h-5 w-5 text-brand-500" aria-hidden="true" />
                 {t("result.training")}
               </button>
               <button
                 type="button"
                 onClick={() => setActiveView("dictionary")}
-                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-sunny-400 px-6 py-4 text-lg font-bold text-ink-fixed shadow-clay-sunny transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="flex min-h-16 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-ink transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 button-md"
               >
-                <Sparkles className="h-6 w-6" aria-hidden="true" />
+                <BookOpen className="h-5 w-5 text-sunny-500" aria-hidden="true" />
                 {t("result.dictionary")}
               </button>
               <button
                 type="button"
                 onClick={() => setActiveView("cards")}
-                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-mint-400 px-6 py-4 text-lg font-bold text-white shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="flex min-h-16 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-ink transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 button-md"
               >
-                <Layers className="h-6 w-6" aria-hidden="true" />
+                <Layers className="h-5 w-5 text-mint-500" aria-hidden="true" />
                 {t("result.cards")}
               </button>
             </div>

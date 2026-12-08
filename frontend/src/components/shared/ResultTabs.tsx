@@ -19,14 +19,13 @@ import WordDrill from "@/components/shared/WordDrill";
 type ResultView = "text" | "dictionary" | "cards" | "drill";
 
 // Pastel gradients cycled across dictionary cards (KidZo categories vibe)
-// text-ink-fixed (not text-ink / text-brand-700): these pastel gradients
-// keep their light colors in dark theme, so the label must stay a fixed
-// dark ink rather than flipping light with the rest of the app chrome.
+// The tint surfaces turn dark in dark theme (globals.css), so the label uses
+// text-ink, which flips with them.
 const TERM_CARD_STYLES = [
-  "bg-brand-100 text-ink-fixed",
-  "bg-sunny-100 text-ink-fixed",
-  "bg-mint-100 text-ink-fixed",
-  "bg-sky-100 text-ink-fixed",
+  "bg-brand-100 text-ink",
+  "bg-sunny-100 text-ink",
+  "bg-mint-100 text-ink",
+  "bg-sky-100 text-ink",
 ];
 
 // Badge color per v2 question type (result.q.type.*), same bg-*-100/text-*-500

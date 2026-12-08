@@ -81,9 +81,9 @@ const SPACING_SETTINGS = [
 const CONTROL_CLASS =
   "min-h-12 min-w-12 rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 enabled:active:opacity-90 motion-safe:enabled:active:scale-[0.98] motion-safe:transition-[transform,opacity] disabled:cursor-not-allowed disabled:opacity-50";
 const PRIMARY_CLASS = "bg-brand-500 text-white enabled:hover:bg-brand-600";
-// Keep the secondary surface independent of the app-wide dark theme.
+// Follows the reading theme (white, warm, dark), not the app-wide dark theme.
 const SECONDARY_CLASS =
-  "border border-slate-200 bg-[white] text-ink-fixed enabled:hover:border-brand-200 enabled:hover:bg-brand-50";
+  "border border-[color:var(--rm-stroke)] bg-[var(--rm-panel)] text-[color:var(--rm-text)] enabled:hover:bg-[var(--rm-choice-hover)]";
 const ICON_BUTTON_CLASS = `flex h-12 w-12 shrink-0 items-center justify-center ${CONTROL_CLASS}`;
 const ACTION_CLASS = `button-md inline-flex items-center justify-center gap-2 px-4 py-2 ${CONTROL_CLASS}`;
 const SETTINGS_CHOICE_CLASS = `button-sm flex flex-1 items-center justify-center px-2 py-2 ${CONTROL_CLASS}`;

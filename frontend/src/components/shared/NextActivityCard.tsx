@@ -37,10 +37,10 @@ export default function NextActivityCard({
         className={`flex flex-col items-center gap-2 rounded-3xl bg-mint-50 p-6 text-center ${className}`}
       >
         <Trophy className="h-8 w-8 text-mint-500" aria-hidden="true" />
-        <p className="heading-6 text-ink-fixed">
+        <p className="heading-6 text-ink">
           {t("home.next.done.title")}
         </p>
-        <p className="body-6 text-ink-fixed/70">
+        <p className="body-6 text-ink/70">
           {t("home.next.done.body")}
         </p>
       </section>

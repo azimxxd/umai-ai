@@ -110,7 +110,7 @@ export default function MobileHome() {
             </div>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-2">
-            <span className="button-sm flex items-center gap-1 rounded-full bg-sunny-100 px-3 py-1 text-ink-fixed">
+            <span className="button-sm flex items-center gap-1 rounded-full bg-sunny-100 px-3 py-1 text-ink">
               <Star className="h-4 w-4 text-sunny-500" aria-hidden="true" />
               {t("home.level", { level })}
             </span>

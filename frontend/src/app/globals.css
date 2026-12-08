@@ -55,7 +55,7 @@ body {
   background-color: rgba(255, 255, 255, 0.78);
 }
 .theme-dark .card-art-scrim {
-  background-color: rgba(255, 255, 255, 0.78);
+  background-color: rgba(39, 39, 39, 0.82);
 }
 
 /* Legibility scrim for the desktop home hero banner (strong left fade so the
@@ -64,7 +64,7 @@ body {
   background-color: rgba(255, 255, 255, 0.86);
 }
 .theme-dark .hero-scrim {
-  background-color: rgba(255, 255, 255, 0.86);
+  background-color: rgba(39, 39, 39, 0.86);
 }
 
 /* Translucent panel sitting over art (expanded action row). */
@@ -278,6 +278,81 @@ body {
 }
 .theme-dark .hover\:bg-slate-200:hover {
   background-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+/* Redesign neutrals: paper surfaces, hairline borders, dividers, rings,
+ * toggles and placeholders. Without these, bg-paper pages stay light under
+ * light text and slate borders glow on the dark surfaces. */
+.theme-dark .bg-paper {
+  background-color: #1f1f1f !important;
+}
+.theme-dark .hover\:bg-paper:hover,
+.theme-dark .hover\:bg-slate-100:hover,
+.theme-dark .hover\:bg-ink\/5:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+.theme-dark .bg-slate-200\/70,
+.theme-dark .disabled\:bg-slate-200:disabled {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+}
+.theme-dark .bg-slate-300 {
+  background-color: rgba(255, 255, 255, 0.24) !important;
+}
+.theme-dark .border-slate-100 {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+.theme-dark .border-slate-200 {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+.theme-dark .border-slate-300,
+.theme-dark .hover\:border-slate-300:hover {
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+.theme-dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+.theme-dark .ring-slate-200 {
+  --tw-ring-color: rgba(255, 255, 255, 0.12) !important;
+}
+.theme-dark .ring-slate-300 {
+  --tw-ring-color: rgba(255, 255, 255, 0.24) !important;
+}
+.theme-dark .border-brand-200,
+.theme-dark .hover\:border-brand-200:hover {
+  border-color: rgba(157, 136, 222, 0.45) !important;
+}
+.theme-dark .border-brand-300,
+.theme-dark .hover\:border-brand-300:hover {
+  border-color: rgba(157, 136, 222, 0.6) !important;
+}
+.theme-dark .border-coral-300 {
+  border-color: rgba(244, 63, 94, 0.45) !important;
+}
+.theme-dark .ring-brand-100,
+.theme-dark .focus\:ring-brand-100:focus {
+  --tw-ring-color: rgba(110, 86, 184, 0.4) !important;
+}
+.theme-dark .text-slate-400 {
+  color: rgba(243, 240, 255, 0.4) !important;
+}
+.theme-dark .text-slate-600 {
+  color: rgba(243, 240, 255, 0.7) !important;
+}
+.theme-dark .hover\:text-ink:hover {
+  color: #f3f0ff !important;
+}
+.theme-dark .hover\:text-ink\/70:hover {
+  color: rgba(243, 240, 255, 0.7) !important;
+}
+.theme-dark .disabled\:text-ink\/40:disabled {
+  color: rgba(243, 240, 255, 0.4) !important;
+}
+.theme-dark .fill-ink\/80 {
+  fill: rgba(243, 240, 255, 0.8) !important;
+}
+.theme-dark .placeholder\:text-ink\/30::placeholder,
+.theme-dark .placeholder-ink\/40::placeholder {
+  color: rgba(243, 240, 255, 0.35) !important;
 }
 
 /* Disabled brand-gradient buttons fall back to slate-300→400 (light);

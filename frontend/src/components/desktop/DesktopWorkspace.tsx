@@ -280,8 +280,8 @@ export default function DesktopWorkspace() {
               <>
                 <ResultTabs
                   result={result}
-                  dictionaryGridClass="grid gap-4 md:grid-cols-3 2xl:grid-cols-4"
-                  cardsGridClass="grid gap-6 md:grid-cols-2 2xl:grid-cols-3"
+                  dictionaryGridClass="grid gap-4 xl:grid-cols-2 2xl:grid-cols-3"
+                  cardsGridClass="grid gap-6 xl:grid-cols-2"
                 />
                 {result.audio_url && <AudioBar audioUrl={result.audio_url} />}
               </>

@@ -6,6 +6,7 @@ import {
   findMatchingKeyTerm,
   getReadingSettings,
   normalizeDisplayText,
+  normalizeQuizOption,
   splitReadableParagraphs,
 } from "./reading";
 
@@ -131,5 +132,14 @@ describe("buildWords alignment", () => {
     });
     expect(nonSpace.find((w) => w.text === "году")?.start).toBe(1450);
     expect(nonSpace.find((w) => w.text === "урок.")?.start).toBe(2150);
+  });
+});
+
+describe("normalizeQuizOption", () => {
+  it("ignores outer punctuation, quotes, casing, and ё/е differences", () => {
+    expect(normalizeQuizOption(" «Ботай.» ")).toBe("ботай");
+    expect(normalizeQuizOption("Ботай")).toBe("ботай");
+    expect(normalizeQuizOption("Жёлтый (цвет)! ")).toBe("желтый (цвет");
+    expect(normalizeQuizOption("Желтый   (цвет)")).toBe("желтый   (цвет".replace(/\s+/g, " "));
   });
 });

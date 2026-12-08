@@ -774,3 +774,19 @@ export async function fetchTimingsSidecar(
     return [];
   }
 }
+
+const QUIZ_OPT_TRIM_RE = /^[\s.,;:!?«»"'()]+|[\s.,;:!?«»"'()]+$/g;
+
+/**
+ * Normalize MCQ option/answer text to match backend validation `_norm_option`:
+ * trims outer punctuation/quotes, folds ё->е, lowercases, collapses spaces.
+ */
+export function normalizeQuizOption(value: string): string {
+  return value
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(QUIZ_OPT_TRIM_RE, "")
+    .trim()
+    .toLowerCase()
+    .replace(/ё/g, "е");
+}

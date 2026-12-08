@@ -37,6 +37,7 @@ body {
 }
 
 .theme-dark .text-ink\/50,
+.theme-dark .text-ink\/55,
 .theme-dark .text-ink\/60,
 .theme-dark .text-ink\/70,
 .theme-dark .text-ink\/75,
@@ -44,6 +45,7 @@ body {
   color: rgba(243, 240, 255, 0.7) !important;
 }
 
+.theme-dark .text-ink\/85,
 .theme-dark .text-ink\/90 {
   color: rgba(243, 240, 255, 0.88) !important;
 }
@@ -294,6 +296,9 @@ body {
  * light text and slate borders glow on the dark surfaces. */
 .theme-dark .bg-paper {
   background-color: #1f1f1f !important;
+}
+.theme-dark .bg-paper\/70 {
+  background-color: rgba(39, 39, 39, 0.72) !important;
 }
 .theme-dark .hover\:bg-paper:hover,
 .theme-dark .hover\:bg-slate-100:hover,
@@ -621,6 +626,49 @@ p { text-wrap: pretty; }
     line-height: 1.6;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  .theme-dark .bg-white,
+  .theme-dark .bg-paper,
+  .theme-dark .umai-print-sheet .bg-white {
+    background-color: #ffffff !important;
+  }
+
+  .theme-dark .umai-print-sheet .bg-slate-50 {
+    background-color: #f8fafc !important;
+  }
+
+  .theme-dark .umai-print-sheet .border-slate-100 {
+    border-color: #f1f5f9 !important;
+  }
+
+  .theme-dark .umai-print-sheet .border-slate-200,
+  .theme-dark .umai-print-sheet .border-slate-300 {
+    border-color: #e2e8f0 !important;
+  }
+
+  .theme-dark .umai-print-sheet .text-slate-800 {
+    color: #1e293b !important;
+  }
+
+  .theme-dark .umai-print-sheet .text-slate-700 {
+    color: #334155 !important;
+  }
+
+  .theme-dark .umai-print-sheet .text-slate-600 {
+    color: #475569 !important;
+  }
+
+  .theme-dark .umai-print-sheet .text-slate-500 {
+    color: #64748b !important;
+  }
+
+  .theme-dark .umai-print-sheet .text-slate-400 {
+    color: #94a3b8 !important;
+  }
+
+  .umai-print-sheet .text-white {
+    color: #ffffff !important;
   }
 
   .umai-print-reading p {

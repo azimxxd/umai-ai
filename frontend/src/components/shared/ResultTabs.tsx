@@ -35,6 +35,7 @@ import {
   cleanWordToken,
   findMatchingKeyTerm,
   normalizeDisplayText,
+  normalizeQuizOption,
   postWordTTS,
   splitReadableParagraphs,
   splitSyllables,
@@ -71,7 +72,9 @@ function QuestionCard({
   const [hintOpen, setHintOpen] = useState(false);
   const [answerOpen, setAnswerOpen] = useState(false);
 
-  const isCorrectChoice = choice !== null && choice === question.answer;
+  const normalizedAnswer = normalizeQuizOption(question.answer);
+  const isCorrectChoice =
+    choice !== null && normalizeQuizOption(choice) === normalizedAnswer;
 
   return (
     <div className="rounded-2xl bg-white p-6 shadow-clay-soft">
@@ -90,7 +93,7 @@ function QuestionCard({
               "bg-slate-50 text-ink/80 hover:bg-brand-50 focus-visible:ring-4 focus-visible:ring-brand-300";
             if (isChosen) {
               stateClass =
-                option === question.answer
+                normalizeQuizOption(option) === normalizedAnswer
                   ? "qcard-pulse-correct bg-mint-100 text-ink ring-2 ring-mint-500"
                   : "qcard-shake bg-coral-50 text-ink ring-2 ring-coral-400";
             }
@@ -108,7 +111,7 @@ function QuestionCard({
           {choice !== null && (
             <p
               className={`text-sm font-bold ${
-                isCorrectChoice ? "text-mint-600" : "text-coral-500"
+                isCorrectChoice ? "text-mint-700" : "text-coral-500"
               }`}
             >
               {isCorrectChoice ? t("result.q.correct") : t("result.q.tryAgain")}
@@ -389,9 +392,14 @@ export default function ResultTabs({
   const answeredMcqCount = mcqIndices.filter(
     (idx) => typeof answers[idx] === "string",
   ).length;
-  const correctMcqCount = mcqIndices.filter(
-    (idx) => answers[idx] === result.questions?.[idx]?.answer,
-  ).length;
+  const correctMcqCount = mcqIndices.filter((idx) => {
+    const answer = answers[idx];
+    const expected = result.questions?.[idx]?.answer ?? "";
+    return (
+      typeof answer === "string" &&
+      normalizeQuizOption(answer) === normalizeQuizOption(expected)
+    );
+  }).length;
   const answeredTfCount = trueFalseItems.filter(
     (_, idx) => typeof tfAnswers[idx] === "boolean",
   ).length;
@@ -1010,7 +1018,7 @@ export default function ResultTabs({
                             aria-hidden="true"
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                               checked
-                                ? "border-mint-600 bg-mint-600 text-white"
+                                ? "border-mint-500 bg-mint-500 text-white"
                                 : "border-brand-300 bg-white"
                             }`}
                           >

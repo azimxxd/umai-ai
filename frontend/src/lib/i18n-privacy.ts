@@ -1,5 +1,5 @@
-/** Strings for consent at sign-up, the privacy page and account deletion
- * (keys prefixed "privacy." and "account."). */
+/** Strings for consent at sign-up, the privacy page, account deletion and the
+ * example lesson (keys prefixed "privacy.", "account.", "demo."). */
 
 export const PRIVACY_STRINGS: Record<"ru" | "kk", Record<string, string>> = {
   ru: {
@@ -30,6 +30,8 @@ export const PRIVACY_STRINGS: Record<"ru" | "kk", Record<string, string>> = {
     "account.delete.busy": "Удаляем…",
     "account.delete.done": "Аккаунт удалён",
     "account.delete.error": "Не получилось удалить. Попробуйте ещё раз.",
+    "demo.open": "Посмотреть пример урока",
+    "demo.hint": "Готовый урок про круговорот воды: без фото и регистрации.",
   },
   kk: {
     "privacy.consent.label": "Мен ата-ана немесе мұғаліммін және Umai оқушының деректерін сақтауына келісемін",
@@ -59,5 +61,7 @@ export const PRIVACY_STRINGS: Record<"ru" | "kk", Record<string, string>> = {
     "account.delete.busy": "Өшіріп жатырмыз…",
     "account.delete.done": "Аккаунт өшірілді",
     "account.delete.error": "Өшіру сәтсіз болды. Қайталап көріңіз.",
+    "demo.open": "Сабақ үлгісін көру",
+    "demo.hint": "Судың айналымы туралы дайын сабақ: суретсіз, тіркелусіз.",
   },
 };

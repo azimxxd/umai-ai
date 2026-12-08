@@ -160,6 +160,15 @@ export default function MobileHome() {
               </span>
             </span>
           </Link>
+          {history !== null && history.length === 0 && (
+            <Link
+              href="/dashboard?action=demo"
+              className="mt-3 flex min-h-12 flex-col justify-center gap-0.5 rounded-2xl border border-slate-200 bg-white px-5 py-3 transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            >
+              <span className="button-sm text-brand-700">{t("demo.open")}</span>
+              <span className="caption-5 text-ink/60">{t("demo.hint")}</span>
+            </Link>
+          )}
         </section>
 
 

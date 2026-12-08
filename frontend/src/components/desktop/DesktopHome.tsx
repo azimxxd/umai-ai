@@ -151,6 +151,12 @@ export default function DesktopHome() {
                 <div className="flex flex-col gap-1">
                   <p className="body-1 text-ink">{t("home.recent.empty.title")}</p>
                   <p className="body-6 text-ink/60">{t("home.recent.empty.body")}</p>
+                  <Link
+                    href="/dashboard?action=demo"
+                    className="body-4 mt-1 w-fit font-semibold text-brand-600 underline underline-offset-2"
+                  >
+                    {t("demo.open")}
+                  </Link>
                 </div>
               </div>
             ) : (

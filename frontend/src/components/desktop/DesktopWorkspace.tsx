@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
@@ -101,10 +101,22 @@ export default function DesktopWorkspace() {
     confirmReview,
     reset,
     restore,
+    openDemo,
   } = useAdaptation();
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<AdaptMode>(getAdaptMode);
-  const { t } = useLang();
+  const { lang, t } = useLang();
+  const demoRequested = useRef(false);
+
+  // /dashboard?action=demo (from the home screen) opens the example lesson once.
+  useEffect(() => {
+    if (demoRequested.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("action") !== "demo") return;
+    demoRequested.current = true;
+    window.history.replaceState(null, "", "/dashboard");
+    void openDemo(lang);
+  }, [lang, openDemo]);
 
   const handleModeChange = (m: AdaptMode) => {
     setAdaptMode(m);
@@ -309,6 +321,13 @@ export default function DesktopWorkspace() {
                 <img src="/tutorial/umai-mascot-deck-transparent.png" alt="" className="h-32 w-auto" />
                 <p className="heading-6 text-ink">{t("workspace.empty.title")}</p>
                 <p className="body-6 max-w-sm text-ink/60">{t("workspace.empty.body")}</p>
+                <button
+                  type="button"
+                  onClick={() => void openDemo(lang)}
+                  className="button-sm mt-2 min-h-12 rounded-2xl border border-slate-200 bg-white px-5 text-brand-700 transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  {t("demo.open")}
+                </button>
               </div>
             )}
           </div>

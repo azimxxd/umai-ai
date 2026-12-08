@@ -13,7 +13,8 @@ import {
   type RecognitionResponse,
 } from "@/lib/api";
 import { getToken } from "@/lib/auth";
-import { useLang } from "@/lib/i18n";
+import { useLang, type Lang } from "@/lib/i18n";
+import { loadDemo } from "@/lib/demo";
 import {
   getHistory,
   recordAdaptation,
@@ -72,10 +73,6 @@ export function useAdaptation() {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
-
-  useEffect(() => {
-    return () => { requestId.current += 1; };
-  }, []);
 
   const acceptFile = useCallback(
     (candidate: File | undefined) => {
@@ -157,6 +154,27 @@ export function useAdaptation() {
     ));
   }
 
+  /** Show the example lesson without recording it as the child's own page. */
+  const openDemo = useCallback(async (lang: Lang) => {
+    const id = ++requestId.current;
+    setStatus("loading");
+    setReview(null);
+    setResult(null);
+    setError("");
+    try {
+      const data = await loadDemo(lang);
+      if (id !== requestId.current) return;
+      setFile(null);
+      setPreviewUrl(null);
+      setResult(data);
+      setStatus("success");
+    } catch {
+      if (id !== requestId.current) return;
+      setError(t("review.error.unknown"));
+      setStatus("error");
+    }
+  }, [t]);
+
   const reset = useCallback(() => {
     requestId.current += 1;
     setFile(null);
@@ -190,5 +208,6 @@ export function useAdaptation() {
     confirmReview,
     reset,
     restore,
+    openDemo,
   };
 }

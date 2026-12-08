@@ -148,6 +148,7 @@ function MobileWorkspaceInner() {
     confirmReview,
     reset,
     restore,
+    openDemo,
   } = useAdaptation();
 
   const router = useRouter();
@@ -181,6 +182,8 @@ function MobileWorkspaceInner() {
 
     if (action === "pick") {
       setAutoPick(true);
+    } else if (action === "demo") {
+      void openDemo(lang);
     } else if (action === "capture" && isNative()) {
       void (async () => {
         const photo = await takePhoto();
@@ -189,7 +192,7 @@ function MobileWorkspaceInner() {
     }
 
     router.replace("/dashboard");
-  }, [action, acceptFile, router]);
+  }, [action, acceptFile, openDemo, lang, router]);
 
   return (
     <>
@@ -246,6 +249,16 @@ function MobileWorkspaceInner() {
               />
 
               <AdaptModeSwitch mode={mode} onChange={handleModeChange} t={t} />
+
+              {!file && status === "idle" && (
+                <button
+                  type="button"
+                  onClick={() => void openDemo(lang)}
+                  className="button-sm min-h-12 rounded-2xl border border-slate-200 bg-white px-5 text-brand-700 transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  {t("demo.open")}
+                </button>
+              )}
 
               {file && (
                 <div className="flex gap-3">

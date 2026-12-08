@@ -13,7 +13,6 @@ import {
   History,
   Loader2,
   RotateCcw,
-  Sparkles,
   type AppIcon,
 } from "@/components/icons";
 import { useAdaptation, getAdaptMode, setAdaptMode } from "@/lib/useAdaptation";
@@ -31,7 +30,7 @@ import AdaptModeSwitch from "@/components/shared/AdaptModeSwitch";
 // useSearchParams needs a Suspense boundary under static export.
 export default function MobileWorkspace() {
   return (
-    <Suspense fallback={<div className="bg-confetti min-h-screen" aria-busy="true" />}>
+    <Suspense fallback={<div className="min-h-screen bg-paper" aria-busy="true" />}>
       <MobileWorkspaceInner />
     </Suspense>
   );
@@ -46,40 +45,34 @@ function WorkspaceStepper({
 }) {
   const steps: { number: number; label: string; icon: AppIcon }[] = [
     { number: 1, label: t("workspace.step.photo"), icon: Camera },
-    { number: 2, label: t("workspace.step.adapt"), icon: Sparkles },
+    { number: 2, label: t("workspace.step.adapt"), icon: BookOpen },
     { number: 3, label: t("workspace.step.read"), icon: Headphones },
   ];
 
   return (
-    <nav
-      aria-label={t("workspace.step.aria")}
-      className="mx-4 mt-4 rounded-blob bg-white p-3 shadow-clay-soft"
-    >
-      <ol className="grid grid-cols-3 gap-2">
+    <nav aria-label={t("workspace.step.aria")} className="px-4 pt-4">
+      <ol className="flex items-center gap-2">
         {steps.map(({ number, label, icon: Icon }) => {
           const done = currentStep > number;
           const active = currentStep === number;
           return (
-            <li key={number}>
+            <li key={number} className="min-w-0 flex-1">
               <div
-                className={`flex min-h-[4.75rem] flex-col items-center justify-center gap-1 rounded-2xl px-2 py-3 text-center transition ${
+                className={`flex min-h-10 items-center justify-center gap-1 rounded-full px-2 text-xs font-bold transition ${
                   active
-                    ? "bg-brand-400 text-white shadow-clay"
+                    ? "bg-brand-500 text-white"
                     : done
-                      ? "bg-mint-100 text-mint-500"
-                      : "bg-slate-50 text-ink/60"
+                      ? "bg-mint-50 text-mint-700"
+                      : "bg-white text-ink/60 ring-1 ring-inset ring-slate-200"
                 }`}
                 aria-current={active ? "step" : undefined}
               >
-                <span className="flex items-center gap-1 text-sm font-bold">
-                  {done ? (
-                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    number
-                  )}
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <span className="text-xs font-bold ">{label}</span>
+                {done ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                <span className="truncate">{label}</span>
               </div>
             </li>
           );
@@ -105,10 +98,10 @@ function RecentList({
   return (
     <section
       aria-label={t("workspace.history.title")}
-      className="rounded-blob bg-white p-6 shadow-clay-soft"
+      className="rounded-3xl bg-white p-4 shadow-clay-soft"
     >
-      <p className="mb-3 flex items-center gap-2 font-bold text-ink">
-        <History className="h-5 w-5 text-brand-500" aria-hidden="true" />
+      <p className="heading-6 mb-3 flex items-center gap-2 text-ink">
+        <History className="h-5 w-5 text-ink/60" aria-hidden="true" />
         {t("workspace.history.title")}
       </p>
       <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto">
@@ -117,18 +110,18 @@ function RecentList({
             <button
               type="button"
               onClick={() => restore(h)}
-              className="w-full rounded-2xl bg-brand-50 px-4 py-3 text-left transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-left transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
-              <span className="mb-0.5 flex items-center justify-between gap-3 text-xs font-bold text-ink/60">
+              <span className="mb-1 flex items-center justify-between gap-3 text-xs font-bold text-ink/60">
                 {new Date(h.date).toLocaleDateString(locale, {
                   day: "numeric",
                   month: "long",
                 })}
-                <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-brand-600">
+                <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">
                   {t(h.language === "kk" ? "workspace.history.lang.kk" : "workspace.history.lang.ru")}
                 </span>
               </span>
-              <span className="line-clamp-2 text-sm font-semibold text-ink/80">
+              <span className="line-clamp-2 text-sm font-medium text-ink/80">
                 {h.preview}...
               </span>
             </button>
@@ -193,25 +186,23 @@ function MobileWorkspaceInner() {
 
   return (
     <>
-      <div className="bg-confetti flex min-h-screen flex-col">
-        <header className="mx-4 mt-4 flex items-center justify-between rounded-blob bg-white px-6 py-4 shadow-clay-soft">
-          <div className="flex items-center gap-3">
+      <div className="flex min-h-screen flex-col bg-paper pb-24">
+        <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Link
               href="/"
-              className="rounded-2xl bg-brand-50 p-2 text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink/70 transition hover:bg-slate-100 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               aria-label={t("workspace.backHome")}
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </Link>
-            <div>
-              <h1 className="text-lg font-bold text-ink">{t("workspace.title")}</h1>
-              <p className="text-xs font-semibold text-ink/60">
-                {t("workspace.subtitle")}
-              </p>
+            <div className="min-w-0">
+              <h1 className="heading-6 truncate text-ink">{t("workspace.title")}</h1>
+              <p className="caption-5 truncate text-ink/60">{t("workspace.subtitle")}</p>
             </div>
           </div>
           {result && (
-            <span className="rounded-full bg-sunny-400 px-4 py-2 text-sm font-bold text-ink-fixed shadow-clay-sunny">
+            <span className="shrink-0 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
               {t(result.language === "kk" ? "workspace.language.kk" : "workspace.language.ru")}
             </span>
           )}
@@ -219,15 +210,20 @@ function MobileWorkspaceInner() {
 
         <WorkspaceStepper currentStep={currentStep} t={t} />
 
-        <main className="grid flex-1 gap-6 p-4 sm:p-6 lg:grid-cols-2">
-          <section aria-label={t("workspace.upload.aria")} className="flex flex-col gap-4">
-            <Link
-              href={captureHref}
-              className="flex items-center justify-center gap-3 rounded-2xl bg-brand-400 px-6 py-4 text-base font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-            >
-              <Camera className="h-5 w-5" aria-hidden="true" />
-              {t("workspace.captureCta")}
-            </Link>
+        <main className="grid flex-1 content-start gap-6 p-4 sm:p-6 lg:grid-cols-2">
+          <section
+            aria-label={t("workspace.upload.aria")}
+            className={`flex flex-col gap-4 ${status === "idle" ? "" : "order-2 lg:order-none"}`}
+          >
+            {!file && (
+              <Link
+                href={captureHref}
+                className="button-lg flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              >
+                <Camera className="h-5 w-5" aria-hidden="true" />
+                {t("workspace.captureCta")}
+              </Link>
+            )}
 
             <UploadZone
               key={file ? "has-file" : "empty"}
@@ -235,87 +231,76 @@ function MobileWorkspaceInner() {
               onFile={acceptFile}
               disabled={status === "loading"}
               autoOpenPick={autoPick && !file}
+              compact
             />
 
             <AdaptModeSwitch mode={mode} onChange={handleModeChange} t={t} />
 
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={adapt}
-                disabled={!file || status === "loading"}
-                className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-400 px-6 py-4 text-lg font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
-              >
-                {status === "loading" ? (
-                  <>
-                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                    {t("workspace.action.adapting")}
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-5 w-5" aria-hidden="true" />
-                    {t("workspace.action.adapt")}
-                  </>
-                )}
-              </button>
-              {file && (
+            {file && (
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={adapt}
+                  disabled={status === "loading"}
+                  className="button-lg flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-ink/40"
+                >
+                  {status === "loading" ? (
+                    <>
+                      <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                      {t("workspace.action.adapting")}
+                    </>
+                  ) : (
+                    <>
+                      <BookOpen className="h-5 w-5" aria-hidden="true" />
+                      {t("workspace.action.adapt")}
+                    </>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={reset}
-                  className="flex items-center gap-2 rounded-2xl bg-white px-6 py-4 font-bold text-ink/60 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  aria-label={t("workspace.action.reset")}
+                  className="flex min-h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-white text-ink/70 transition hover:bg-slate-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  {t("workspace.action.reset")}
+                  <RotateCcw className="h-5 w-5" aria-hidden="true" />
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </section>
 
-          <div className="flex flex-col gap-4">
-            <section
-              aria-label={t("workspace.result.aria")}
-              className="flex min-h-[26rem] flex-col rounded-blob bg-white shadow-clay-soft"
-            >
-              {status === "loading" && <ResultSkeleton />}
+          <div className={`flex flex-col gap-4 ${status === "idle" ? "" : "order-1 lg:order-none"}`}>
+            {status !== "idle" && (
+              <section
+                aria-label={t("workspace.result.aria")}
+                className="flex min-h-[20rem] flex-col rounded-3xl bg-white shadow-clay-soft"
+              >
+                {status === "loading" && <ResultSkeleton />}
 
-              {status === "error" && (
-                <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                  <div className="rounded-blob bg-red-100 p-6">
-                    <AlertCircle className="h-9 w-9 text-red-500" aria-hidden="true" />
+                {status === "error" && (
+                  <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+                    <div className="rounded-2xl bg-coral-50 p-4">
+                      <AlertCircle className="h-8 w-8 text-coral-500" aria-hidden="true" />
+                    </div>
+                    <p className="max-w-md font-semibold text-ink/70">{error}</p>
+                    <button
+                      type="button"
+                      onClick={adapt}
+                      disabled={!file}
+                      className="button-md min-h-12 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-200"
+                    >
+                      {t("workspace.error.retry")}
+                    </button>
                   </div>
-                  <p className="max-w-md font-semibold text-ink/70">{error}</p>
-                  <button
-                    type="button"
-                    onClick={adapt}
-                    disabled={!file}
-                    className="rounded-2xl bg-brand-400 px-6 py-3 font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:bg-slate-300 disabled:shadow-none"
-                  >
-                    {t("workspace.error.retry")}
-                  </button>
-                </div>
-              )}
+                )}
 
-              {status === "success" && result && (
-                <>
-                  <ResultTabs result={result} />
-                  {result.audio_url && <AudioBar audioUrl={result.audio_url} />}
-                </>
-              )}
-
-              {status === "idle" && (
-                <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                  <div className="animate-float rounded-blob bg-sunny-400 p-6 shadow-clay-sunny">
-                    <BookOpen className="h-9 w-9 text-ink" aria-hidden="true" />
-                  </div>
-                  <p className="text-lg font-bold text-ink/80">
-                    {t("workspace.empty.title")}
-                  </p>
-                  <p className="max-w-sm text-sm font-semibold text-ink/60">
-                    {t("workspace.empty.body")}
-                  </p>
-                </div>
-              )}
-            </section>
+                {status === "success" && result && (
+                  <>
+                    <ResultTabs result={result} />
+                    {result.audio_url && <AudioBar audioUrl={result.audio_url} />}
+                  </>
+                )}
+              </section>
+            )}
 
             <RecentList
               history={history}

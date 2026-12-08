@@ -98,7 +98,6 @@ export default function DesktopWorkspace() {
     acceptFile,
     recognize,
     setReviewText,
-    setReviewLanguage,
     confirmReview,
     reset,
     restore,
@@ -361,7 +360,6 @@ export default function DesktopWorkspace() {
                 previewUrl={previewUrl}
                 error={error}
                 onTextChange={setReviewText}
-                onLanguageChange={setReviewLanguage}
                 onConfirm={confirmReview}
                 onRetake={reset}
               />

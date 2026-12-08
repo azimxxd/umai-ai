@@ -304,6 +304,10 @@ async def _transcribe_vision_page(
                 logger.warning("Vision OCR hitting provider OTPM cap; retrying page with max_tokens=900")
                 req_kwargs["max_tokens"] = 900
                 continue
+            if _ < 2:
+                logger.warning("Vision OCR rate-limited (429); waiting 4.0s before retry")
+                await asyncio.sleep(4.0)
+                continue
             raise
     if response is None:
         raise RuntimeError("Vision OCR returned no response")
@@ -510,6 +514,7 @@ async def extract_text_with_confidence(image_bytes: bytes) -> tuple[str, list[st
     back to single-pass Tesseract in 'auto' mode.
     """
     cfg = get_settings()
+    vision_error: Exception | None = None
     if cfg.ocr_provider in ("auto", "vision") and _resolve_vision_config(cfg) is not None:
         try:
             text = await _extract_text_vision(image_bytes)
@@ -521,21 +526,33 @@ async def extract_text_with_confidence(image_bytes: bytes) -> tuple[str, list[st
                     status_code=422,
                     detail="Текст на изображении не распознан. Попробуйте более чёткий скан.",
                 )
-        except HTTPException:
+        except HTTPException as exc:
             if cfg.ocr_provider == "vision":
                 raise
+            vision_error = exc
             logger.warning("Vision OCR HTTP failure; falling back to Tesseract")
         except Exception as exc:
             if cfg.ocr_provider == "vision":
                 logger.warning("Vision OCR failed in strict mode: %s", exc)
                 raise HTTPException(
                     status_code=502,
-                    detail="Не удалось распознать страницу. Попробуйте ещё раз.",
+                    detail="Не удалось распознать страницу. Попробуйте ещё раз через пару секунд.",
                 ) from exc
+            vision_error = exc
             logger.warning("Vision OCR failed (%s); falling back to Tesseract", exc)
 
     loop = asyncio.get_running_loop()
-    text, suspicious = await loop.run_in_executor(None, _run_ocr_with_confidence, image_bytes)
+    try:
+        text, suspicious = await loop.run_in_executor(None, _run_ocr_with_confidence, image_bytes)
+    except HTTPException as exc:
+        if vision_error is not None and exc.status_code == 500:
+            # Vision OCR failed transiently and Tesseract isn't installed locally:
+            # surface a clean retryable 502 instead of a confusing Tesseract setup error.
+            raise HTTPException(
+                status_code=502,
+                detail="Сервис распознавания временно перегружен. Попробуйте ещё раз через несколько секунд.",
+            ) from vision_error
+        raise
     text = text.strip()
 
     if not text:

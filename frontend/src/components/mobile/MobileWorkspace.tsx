@@ -143,7 +143,6 @@ function MobileWorkspaceInner() {
     acceptFile,
     recognize,
     setReviewText,
-    setReviewLanguage,
     confirmReview,
     reset,
     restore,
@@ -356,7 +355,6 @@ function MobileWorkspaceInner() {
                     previewUrl={previewUrl}
                     error={error}
                     onTextChange={setReviewText}
-                    onLanguageChange={setReviewLanguage}
                     onConfirm={confirmReview}
                     onRetake={reset}
                   />

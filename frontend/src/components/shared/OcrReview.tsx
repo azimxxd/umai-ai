@@ -2,11 +2,10 @@
 
 import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { Search } from "@/components/icons";
-import { ADAPT_TEXT_LIMIT, type PageLanguage, type RecognitionResponse } from "@/lib/api";
+import { ADAPT_TEXT_LIMIT, type RecognitionResponse } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import { trimTextToLimit } from "@/lib/trimText";
 
-const languages: PageLanguage[] = ["ru", "kk"];
 const controlClass =
   "min-h-12 transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] enabled:active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none";
 
@@ -31,7 +30,6 @@ export default function OcrReview({
   previewUrl,
   error,
   onTextChange,
-  onLanguageChange,
   onConfirm,
   onRetake,
 }: {
@@ -39,7 +37,6 @@ export default function OcrReview({
   previewUrl: string | null;
   error: string;
   onTextChange: (text: string) => void;
-  onLanguageChange: (language: PageLanguage) => void;
   onConfirm: () => void;
   onRetake: () => void;
 }) {
@@ -99,28 +96,6 @@ export default function OcrReview({
       </div>
 
       {error && <p role="alert" className="body-4 rounded-xl border border-slate-200 bg-paper p-3 text-ink">{error}</p>}
-
-      <fieldset className="min-w-0">
-        <legend className="title-4 mb-2 text-ink">{t("review.language")}</legend>
-        <div className="inline-flex max-w-full gap-1 rounded-2xl border border-slate-200 bg-paper p-1">
-          {languages.map((option) => (
-            <button
-              key={option}
-              type="button"
-              lang={option}
-              aria-pressed={language === option}
-              onClick={() => onLanguageChange(option)}
-              className={`${controlClass} button-sm rounded-xl border px-3 py-2 text-ink ${
-                language === option
-                  ? "border-brand-300 bg-brand-50 hover:bg-brand-100"
-                  : "border-transparent hover:bg-brand-50"
-              }`}
-            >
-              {t(`workspace.language.${option}`)}
-            </button>
-          ))}
-        </div>
-      </fieldset>
 
       <div className="flex flex-wrap items-start gap-3">
         {previewUrl && (

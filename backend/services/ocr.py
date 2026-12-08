@@ -354,7 +354,7 @@ async def _transcribe_vision_page(
 
 
 async def _extract_text_vision(image_bytes: bytes) -> str:
-    from openai import APIStatusError, AsyncOpenAI, RateLimitError
+    from openai import APIConnectionError, APIStatusError, APITimeoutError, AsyncOpenAI, RateLimitError
 
     cfg = _resolve_vision_config()
     if cfg is None:
@@ -381,7 +381,7 @@ async def _extract_text_vision(image_bytes: bytes) -> str:
     client = AsyncOpenAI(
         api_key=api_key,
         base_url=base_url,
-        timeout=45.0,
+        timeout=25.0 if len(model_candidates) > 1 else 45.0,
         max_retries=0,
     )
     try:
@@ -406,9 +406,12 @@ async def _extract_text_vision(image_bytes: bytes) -> str:
                     )
                     last_exc = None
                     break
-                except (RateLimitError, APIStatusError) as exc:
+                except (RateLimitError, APIStatusError, APITimeoutError, APIConnectionError) as exc:
                     status = getattr(exc, "status_code", 0)
-                    retryable = isinstance(exc, RateLimitError) or status in (429, 500, 502, 503, 504)
+                    retryable = (
+                        isinstance(exc, (RateLimitError, APITimeoutError, APIConnectionError))
+                        or status in (429, 500, 502, 503, 504)
+                    )
                     last_exc = exc
                     if retryable and m_idx < len(model_candidates) - 1:
                         logger.warning(

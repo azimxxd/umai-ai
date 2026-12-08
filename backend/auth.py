@@ -390,3 +390,17 @@ def note_stt_attempt(request: Request) -> None:
         _TTS_WINDOW_SECONDS,
         _TTS_WINDOW_SECONDS,
     )
+
+
+def ensure_word_tts_not_limited(request: Request) -> None:
+    """429 if this IP exceeded the hourly short-word TTS quota."""
+    _ensure_not_locked(f"wordtts:ip:{_client_ip(request)}")
+
+
+def note_word_tts_attempt(request: Request) -> None:
+    _note_failure(
+        f"wordtts:ip:{_client_ip(request)}",
+        120,
+        _TTS_WINDOW_SECONDS,
+        _TTS_WINDOW_SECONDS,
+    )

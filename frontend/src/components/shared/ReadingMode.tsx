@@ -40,8 +40,10 @@ import {
   findActive,
   findMatchingKeyTerm,
   getReadingSettings,
+  normalizeDisplayText,
   postReadingSession,
   postTTS,
+  postWordTTS,
   saveReadingSettings,
   splitSyllables,
   type ReadingSession,
@@ -208,8 +210,13 @@ export default function ReadingMode({
   // very_easy is only selectable when the backend actually sent it — older
   // history entries (pre-v2) have no `levels` at all.
   const hasVeryEasy = Boolean(levels?.very_easy);
-  const activeText =
-    (activeLevel === "very_easy" ? levels?.very_easy : levels?.easy) ?? text;
+  const activeText = useMemo(
+    () =>
+      normalizeDisplayText(
+        (activeLevel === "very_easy" ? levels?.very_easy : levels?.easy) ?? text,
+      ),
+    [activeLevel, levels?.easy, levels?.very_easy, text],
+  );
 
   const [resolvedAudioUrl, setResolvedAudioUrl] = useState<string>("");
   const [resolvedTimings, setResolvedTimings] = useState<WordTiming[]>([]);
@@ -323,72 +330,74 @@ export default function ReadingMode({
       const token = ++wordAudioTokenRef.current;
 
       const langPrefix = language === "kk" ? "kk" : "ru";
-      const playBackendTts = async () => {
-        if (!getToken()) {
-          if (wordAudioTokenRef.current === token) setWordAudioState("unavailable");
-          return;
-        }
-        const cacheKey = `${language}:${target.toLowerCase()}`;
-        try {
-          setWordAudioState("loading");
-          let url = wordAudioCacheRef.current.get(cacheKey);
-          if (!url) {
-            const res = await postTTS(target, language);
-            if (wordAudioTokenRef.current !== token) return;
-            url = res.audio_url;
-            wordAudioCacheRef.current.set(cacheKey, url);
+      const playSpeechFallback = () => {
+        if (
+          typeof window !== "undefined" &&
+          "speechSynthesis" in window &&
+          typeof SpeechSynthesisUtterance !== "undefined"
+        ) {
+          const voices = window.speechSynthesis.getVoices();
+          const hasVoice = voices.some((v) =>
+            v.lang.toLowerCase().startsWith(langPrefix),
+          );
+          if (hasVoice) {
+            try {
+              const utterance = new SpeechSynthesisUtterance(target);
+              utterance.lang = language === "kk" ? "kk-KZ" : "ru-RU";
+              utterance.rate = 0.78;
+              utterance.onend = () => {
+                if (wordAudioTokenRef.current === token) setWordAudioState("idle");
+              };
+              utterance.onerror = (ev) => {
+                if (wordAudioTokenRef.current !== token) return;
+                setWordAudioState(
+                  ev.error === "canceled" || ev.error === "interrupted"
+                    ? "idle"
+                    : "unavailable",
+                );
+              };
+              setWordAudioState("playing");
+              window.speechSynthesis.speak(utterance);
+              return true;
+            } catch {
+              return false;
+            }
           }
+        }
+        return false;
+      };
+
+      // Prefer cached neural word TTS (consistent voice, works for Kazakh & guests).
+      const cacheKey = `${language}:${target.toLowerCase()}`;
+      try {
+        setWordAudioState("loading");
+        let url = wordAudioCacheRef.current.get(cacheKey);
+        if (!url) {
+          url = await postWordTTS(target, language);
+          if (wordAudioTokenRef.current !== token) return;
+          if (url) wordAudioCacheRef.current.set(cacheKey, url);
+        }
+        if (url) {
           const el = new Audio(`${API_URL}${url}`);
           wordAudioElRef.current = el;
           el.onended = () => {
             if (wordAudioTokenRef.current === token) setWordAudioState("idle");
           };
           el.onerror = () => {
-            if (wordAudioTokenRef.current === token) setWordAudioState("unavailable");
+            if (wordAudioTokenRef.current !== token) return;
+            if (!playSpeechFallback()) setWordAudioState("unavailable");
           };
           setWordAudioState("playing");
           await el.play();
-        } catch {
-          if (wordAudioTokenRef.current === token) setWordAudioState("unavailable");
+          return;
         }
-      };
-
-      // Prefer Web Speech API only when a voice for this language actually exists.
-      if (
-        typeof window !== "undefined" &&
-        "speechSynthesis" in window &&
-        typeof SpeechSynthesisUtterance !== "undefined"
-      ) {
-        const voices = window.speechSynthesis.getVoices();
-        const hasVoice = voices.some((v) =>
-          v.lang.toLowerCase().startsWith(langPrefix),
-        );
-        if (hasVoice) {
-          try {
-            const utterance = new SpeechSynthesisUtterance(target);
-            utterance.lang = language === "kk" ? "kk-KZ" : "ru-RU";
-            utterance.rate = 0.75;
-            utterance.onend = () => {
-              if (wordAudioTokenRef.current === token) setWordAudioState("idle");
-            };
-            utterance.onerror = (ev) => {
-              if (wordAudioTokenRef.current !== token) return;
-              if (ev.error === "canceled" || ev.error === "interrupted") {
-                setWordAudioState("idle");
-                return;
-              }
-              void playBackendTts();
-            };
-            setWordAudioState("playing");
-            window.speechSynthesis.speak(utterance);
-            return;
-          } catch {
-            // Fall through to backend TTS if available.
-          }
-        }
+      } catch {
+        if (wordAudioTokenRef.current !== token) return;
       }
 
-      await playBackendTts();
+      if (!playSpeechFallback() && wordAudioTokenRef.current === token) {
+        setWordAudioState("unavailable");
+      }
     },
     [language, stopWordAudio],
   );
@@ -576,9 +585,11 @@ export default function ReadingMode({
   }, [activeText, adaptationId, closeSelectedWord]);
 
   const searchableWords = useMemo(() => {
-    const withIndex: { start_ms: number; wordIndex: number }[] = [];
+    const withIndex: { start_ms: number; end_ms: number; wordIndex: number }[] = [];
     words.forEach((w, i) => {
-      if (!w.isSpace) withIndex.push({ start_ms: w.start, wordIndex: i });
+      if (!w.isSpace && w.start >= 0) {
+        withIndex.push({ start_ms: w.start, end_ms: w.end, wordIndex: i });
+      }
     });
     return withIndex;
   }, [words]);
@@ -709,12 +720,10 @@ export default function ReadingMode({
     const tick = () => {
       const tMs = audio.currentTime * 1000;
       let i: number;
-      if (resolvedTimings.length > 0) {
-        const idx = findActive(
-          searchableWords.map((w) => ({ start_ms: w.start_ms })),
-          tMs,
-        );
-        i = idx >= 0 ? searchableWords[idx].wordIndex : -1;
+      if (resolvedTimings.length > 0 && searchableWords.length > 0) {
+        const idx = findActive(searchableWords, tMs);
+        const match = idx >= 0 ? searchableWords[idx] : null;
+        i = match && tMs <= match.end_ms + 700 ? match.wordIndex : -1;
       } else if (sentenceFallback.length > 0) {
         const sIdx = findActive(sentenceFallback, tMs);
         i = sIdx >= 0 ? -1000 - sIdx : -1; // encode sentence index (see render)

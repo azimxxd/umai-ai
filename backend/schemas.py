@@ -139,6 +139,11 @@ class TTSRequest(BaseModel):
     language: str = Field(default="ru")  # "kk" | "ru"; anything != "kk" -> ru voice
 
 
+class WordTTSRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=80)
+    language: str = Field(default="ru")  # "kk" | "ru"; anything != "kk" -> ru voice
+
+
 class TTSResponse(BaseModel):
     audio_url: str
     timings: list[WordTiming] = Field(default_factory=list)

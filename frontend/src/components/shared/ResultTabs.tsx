@@ -23,6 +23,11 @@ import {
   saveLessonProgress,
   type LessonProgress,
 } from "@/lib/lessonProgress";
+import {
+  normalizeDisplayText,
+  splitReadableParagraphs,
+  splitSyllables,
+} from "@/lib/reading";
 import Celebration from "@/components/shared/Celebration";
 import FlipCard from "@/components/shared/FlipCard";
 import ReadingMode from "@/components/shared/ReadingMode";
@@ -209,7 +214,51 @@ export default function ResultTabs({
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [revealedOpen, setRevealedOpen] = useState<Record<number, boolean>>({});
   const [drillFinished, setDrillFinished] = useState(false);
-  const levels = result.levels;
+
+  const cleanSimplifiedText = useMemo(
+    () => normalizeDisplayText(result.simplified_text),
+    [result.simplified_text],
+  );
+  const cleanSourceText = useMemo(
+    () => normalizeDisplayText(result.corrected_source ?? ""),
+    [result.corrected_source],
+  );
+  const readableParagraphs = useMemo(
+    () => splitReadableParagraphs(cleanSimplifiedText),
+    [cleanSimplifiedText],
+  );
+  const sourceParagraphs = useMemo(
+    () => splitReadableParagraphs(cleanSourceText),
+    [cleanSourceText],
+  );
+  const levels = useMemo(() => {
+    if (!result.levels) return result.levels;
+    return {
+      easy: normalizeDisplayText(result.levels.easy),
+      very_easy: normalizeDisplayText(result.levels.very_easy),
+    };
+  }, [result.levels]);
+  const printWordCount = useMemo(() => {
+    const matches = cleanSimplifiedText.match(/[\p{L}\p{N}]+/gu);
+    return matches ? matches.length : 0;
+  }, [cleanSimplifiedText]);
+  const printReadMinutes = Math.max(1, Math.round(printWordCount / 65));
+  const printQuestions = useMemo(() => {
+    if (result.questions && result.questions.length > 0) {
+      return result.questions.map((q) => ({
+        question: normalizeDisplayText(q.question),
+        answer: normalizeDisplayText(q.answer),
+        type: q.type as QuestionType | null,
+        options: q.options?.map((o) => normalizeDisplayText(o)).filter(Boolean) ?? [],
+      }));
+    }
+    return result.flashcards.map((card) => ({
+      question: normalizeDisplayText(card.question),
+      answer: normalizeDisplayText(card.answer),
+      type: null as QuestionType | null,
+      options: [] as string[],
+    }));
+  }, [result.flashcards, result.questions]);
 
   const hasDrill = result.quality_status !== "source_only";
   const hasQuestions =
@@ -307,7 +356,7 @@ export default function ResultTabs({
 
     if (isAuthed()) {
       const firstLine =
-        result.simplified_text
+        cleanSimplifiedText
           .split(/\n+/)
           .map((line) => line.trim())
           .find(Boolean) ?? t("workspace.result.title");
@@ -452,13 +501,13 @@ export default function ResultTabs({
               {t("result.step.tapWordHint")}
             </p>
 
-            {result.simplified_text.split(/\n+/).map((para, i) => (
-              <p key={i} className="mb-6 text-read-base font-medium text-ink">
+            {readableParagraphs.map((para, i) => (
+              <p key={i} className="mb-5 text-read-base font-medium leading-relaxed text-ink">
                 {para}
               </p>
             ))}
 
-            {result.corrected_source && result.corrected_source.trim() !== "" && (
+            {sourceParagraphs.length > 0 && (
               <details className="group mt-6 rounded-2xl bg-paper p-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-bold text-ink/60 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 [&::-webkit-details-marker]:hidden">
                   <span>{t("result.source.title")}</span>
@@ -471,7 +520,7 @@ export default function ResultTabs({
                   {t("result.source.hint")}
                 </p>
                 <div className="mt-3 rounded-lg bg-white p-3">
-                  {result.corrected_source.split(/\n+/).map((para, i) => (
+                  {sourceParagraphs.map((para, i) => (
                     <p
                       key={i}
                       className="mb-3 text-sm font-medium text-ink/60 last:mb-0"
@@ -513,7 +562,7 @@ export default function ResultTabs({
           <div className="mx-auto flex max-w-prose flex-col gap-5">
             <WordDrill
               adaptationId={result.id}
-              text={result.simplified_text}
+              text={cleanSimplifiedText}
               language={result.language}
               keyTerms={result.key_terms}
               onStartReading={() => openReading(true)}
@@ -661,57 +710,220 @@ export default function ResultTabs({
 
       {/* Print-only A4 dyslexia-friendly worksheet */}
       <section className="umai-print-sheet hidden print:block">
-        <header className="mb-6 flex items-baseline justify-between border-b border-slate-300 pb-3">
-          <h1 className="text-2xl font-semibold">Umai.AI</h1>
-          <span className="text-sm">
-            {t(result.language === "kk" ? "workspace.language.kk" : "workspace.language.ru")}
-          </span>
+        {/* Top brand bar & student fill-in row */}
+        <header className="umai-print-block mb-6 rounded-xl border border-[#DDD6F3] bg-[#F7F4FC] px-5 py-4">
+          <div className="flex items-start justify-between gap-4 border-b border-[#E3DCF5] pb-3">
+            <div className="flex items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="inline-block h-9 w-1.5 rounded-full bg-[#6E56B8]"
+              />
+              <div>
+                <p className="text-[17pt] font-bold leading-tight tracking-tight text-[#1E1B2E]">
+                  Umai<span className="text-[#6E56B8]">.AI</span>
+                </p>
+                <p className="text-[9.5pt] font-medium text-[#524A6E]">
+                  {t("result.print.subtitle")}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-1.5 text-[8.5pt] font-semibold">
+              <span className="rounded-full border border-[#C9BCEE] bg-white px-2.5 py-0.5 text-[#513B96]">
+                {t(result.language === "kk" ? "workspace.language.kk" : "workspace.language.ru")}
+              </span>
+              {printWordCount > 0 && (
+                <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-slate-600">
+                  {t("result.print.wordsCount", { n: printWordCount })} ·{" "}
+                  {t("result.print.readTime", { n: printReadMinutes })}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-3 grid grid-cols-[1fr_11rem] gap-6 text-[9.5pt] font-medium text-[#3F3A52]">
+            <div className="flex items-end gap-2">
+              <span className="shrink-0">{t("result.print.student")}:</span>
+              <span className="mb-0.5 flex-1 border-b border-[#9F96BD]" />
+            </div>
+            <div className="flex items-end gap-2">
+              <span className="shrink-0">{t("result.print.date")}:</span>
+              <span className="mb-0.5 flex-1 border-b border-[#9F96BD]" />
+            </div>
+          </div>
         </header>
 
-        <div className="space-y-4 text-lg leading-loose">
-          {result.simplified_text.split(/\n+/).map((para, i) => (
-            <p key={i}>{para}</p>
-          ))}
+        {/* Section 1: Reading passage */}
+        <div className="mb-6">
+          <div className="umai-print-heading mb-2.5">
+            <h2 className="text-[12pt] font-bold tracking-tight text-[#1E1B2E]">
+              {t("result.print.readTitle")}
+            </h2>
+            <p className="text-[8.8pt] text-slate-500">
+              {t("result.print.readHint")}
+            </p>
+          </div>
+          <div className="umai-print-reading space-y-3.5 rounded-xl border border-[#E6E1DC] border-l-[3.5px] border-l-[#6E56B8] bg-[#FAF8F5] px-5 py-4 text-[#18181B]">
+            {readableParagraphs.map((para, i) => (
+              <p key={i}>{para}</p>
+            ))}
+          </div>
         </div>
 
+        {/* Section 2: Key vocabulary with syllable breakdown */}
         {result.key_terms.length > 0 && (
-          <div className="mt-8 border-t border-slate-300 pt-4">
-            <h2 className="mb-3 text-lg font-semibold">{t("result.print.terms")}</h2>
-            <ul className="space-y-2 text-base">
-              {result.key_terms.map((kt) => (
-                <li key={kt.term}>
-                  <strong>{kt.term}:</strong> {kt.explanation}
-                </li>
-              ))}
-            </ul>
+          <div className="mb-6">
+            <div className="umai-print-heading mb-2.5">
+              <h2 className="text-[12pt] font-bold tracking-tight text-[#1E1B2E]">
+                {t("result.print.termsTitle")}
+              </h2>
+              <p className="text-[8.8pt] text-slate-500">
+                {t("result.print.termsHint")}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {result.key_terms.map((kt) => {
+                const termText = normalizeDisplayText(kt.term);
+                const firstWord = termText.split(/\s+/)[0] ?? termText;
+                const syllables = splitSyllables(
+                  firstWord.replace(/[^А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі-]/g, ""),
+                  result.language,
+                );
+                const explanation = normalizeDisplayText(kt.explanation);
+                const example = normalizeDisplayText(kt.example ?? "");
+                return (
+                  <div
+                    key={termText}
+                    className="umai-print-block rounded-xl border border-slate-200 bg-white px-3.5 py-2.5"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-[10.5pt] font-bold text-[#1E1B2E]">
+                        {termText}
+                      </span>
+                      {syllables.length >= 2 && (
+                        <span className="rounded-md bg-[#F2EDFC] px-1.5 py-0.5 text-[8pt] font-semibold tracking-wide text-[#513B96]">
+                          {syllables.join(" · ")}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[9.3pt] leading-snug text-slate-700">
+                      {explanation}
+                    </p>
+                    {example && example !== explanation && (
+                      <p className="mt-1 text-[8.3pt] leading-snug text-slate-500">
+                        <span className="font-semibold">{t("result.term.example")}:</span>{" "}
+                        {example}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
-        {(result.questions?.length ?? 0) > 0 && (
-          <div className="mt-8 border-t border-slate-300 pt-4">
-            <h2 className="mb-4 text-lg font-semibold">{t("result.print.questions")}</h2>
-            <ol className="space-y-5 text-base">
-              {result.questions!.map((q, i) => (
-                <li key={i} className="umai-print-block">
-                  <p className="font-semibold">
-                    {i + 1}. {q.question}
-                  </p>
-                  {q.options && q.options.length > 0 ? (
-                    <ul className="mt-2 space-y-1 pl-4">
+        {/* Section 3: Comprehension questions (heading glued to first question so it never orphans) */}
+        {printQuestions.length > 0 && (
+          <div className="mb-6 space-y-2.5">
+            {printQuestions.map((q, i) => {
+              const card = (
+                <div className="umai-print-block rounded-xl border border-slate-200 bg-white px-4 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#6E56B8] text-[8.5pt] font-bold text-white">
+                        {i + 1}
+                      </span>
+                      <p className="text-[10.2pt] font-semibold leading-snug text-[#1E1B2E]">
+                        {q.question}
+                      </p>
+                    </div>
+                    {q.type && (
+                      <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[7.5pt] font-semibold text-slate-600">
+                        {t(`result.q.type.${q.type}`)}
+                      </span>
+                    )}
+                  </div>
+
+                  {q.options.length > 0 ? (
+                    <ul className="mt-2.5 space-y-1.5 pl-7">
                       {q.options.map((opt) => (
-                        <li key={opt}>[ ] {opt}</li>
+                        <li
+                          key={opt}
+                          className="flex items-start gap-2.5 text-[9.6pt] leading-snug text-slate-800"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="mt-0.5 inline-block h-3.5 w-3.5 shrink-0 rounded-[3px] border-[1.5px] border-[#6E56B8]"
+                          />
+                          <span>{opt}</span>
+                        </li>
                       ))}
                     </ul>
                   ) : (
-                    <div className="mt-3 space-y-3">
-                      <p className="text-xs text-slate-600">{t("result.print.answerLine")}</p>
-                      <div className="h-5 border-b border-slate-400" />
-                      <div className="h-5 border-b border-slate-400" />
+                    <div className="mt-2.5 space-y-2.5 pl-7">
+                      <p className="text-[8pt] font-medium text-slate-400">
+                        {t("result.print.answerLine")}
+                      </p>
+                      <div className="h-5 border-b border-dashed border-slate-400" />
+                      <div className="h-5 border-b border-dashed border-slate-400" />
                     </div>
                   )}
-                </li>
-              ))}
-            </ol>
+                </div>
+              );
+
+              if (i === 0) {
+                return (
+                  <div key={i} className="umai-print-block space-y-2.5">
+                    <div className="umai-print-heading">
+                      <h2 className="text-[12pt] font-bold tracking-tight text-[#1E1B2E]">
+                        {t("result.print.questionsTitle")}
+                      </h2>
+                      <p className="text-[8.8pt] text-slate-500">
+                        {t("result.print.questionsHint")}
+                      </p>
+                    </div>
+                    {card}
+                  </div>
+                );
+              }
+              return <div key={i}>{card}</div>;
+            })}
+          </div>
+        )}
+
+        {/* Section 4: Child self-check strip */}
+        <footer className="umai-print-block rounded-xl border border-[#D4E9DC] bg-[#F3FAF6] px-4 py-3">
+          <p className="text-[9pt] font-bold text-[#1E5637]">
+            {t("result.print.checkTitle")}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1.5 text-[9pt] font-medium text-[#1F3A2B]">
+            {[
+              t("result.print.checkRead"),
+              ...(result.key_terms.length > 0 ? [t("result.print.checkTerms")] : []),
+              ...(printQuestions.length > 0 ? [t("result.print.checkQuestions")] : []),
+            ].map((label) => (
+              <span key={label} className="inline-flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-3.5 w-3.5 rounded-[3px] border-[1.5px] border-[#2E7D52] bg-white"
+                />
+                {label}
+              </span>
+            ))}
+          </div>
+        </footer>
+
+        {/* Tear-off answer key for parent / teacher */}
+        {printQuestions.some((q) => q.answer) && (
+          <div className="umai-print-block mt-5 border-t border-dashed border-slate-300 pt-2.5 text-[7.8pt] leading-relaxed text-slate-500">
+            <p className="mb-1 font-semibold uppercase tracking-wide text-slate-400">
+              {t("result.print.answerKey")}
+            </p>
+            <p>
+              {printQuestions
+                .map((q, i) => (q.answer ? `${i + 1}) ${q.answer}` : ""))
+                .filter(Boolean)
+                .join("  ·  ")}
+            </p>
           </div>
         )}
       </section>
@@ -719,7 +931,7 @@ export default function ResultTabs({
       <ReadingMode
         open={readingOpen}
         onClose={handleCloseReading}
-        text={result.simplified_text}
+        text={cleanSimplifiedText}
         language={result.language}
         audioUrl={result.audio_url || undefined}
         timings={result.timings}

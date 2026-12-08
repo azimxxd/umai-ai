@@ -72,44 +72,266 @@ export function saveReadingSettings(settings: ReadingSettings): void {
   }
 }
 
-// ---------- word-timing helpers ----------
+// ---------- text normalization & word-timing helpers ----------
 
-/** Positional word model built once per `text` (see spec §3.3). */
-export interface Word {
-  text: string;
-  isSpace: boolean;
-  start: number; // ms
-  end: number; // ms
+/**
+ * Convert double-escaped JSON newlines (`\\n`, `\\r\\n`) and tabs (`\\t`) into
+ * real whitespace so both fresh and previously saved lessons render cleanly.
+ */
+export function normalizeDisplayText(raw: string): string {
+  if (!raw) return "";
+  return raw
+    .replace(/\\r\\n|\\n|\\r/g, "\n")
+    .replace(/\\t/g, " ")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /**
- * Tokenize text by whitespace runs (kept, non-highlightable) and assign the
- * k-th non-space word `timings[k]` positionally. Words beyond the last
- * timing get the last timing's end as both start/end (never light up
- * individually — acceptable tail per spec §3.3).
+ * Split normalized text into reader-friendly paragraphs.
+ * If an older lesson placed every single sentence on its own `\n` line (6+
+ * short sentence lines with no blank-line breaks), groups them into airy
+ * 3-sentence paragraphs so reading cards and printed A4 sheets stay readable.
+ */
+export function splitReadableParagraphs(raw: string, sentencesPerGroup = 3): string[] {
+  const normalized = normalizeDisplayText(raw);
+  if (!normalized) return [];
+
+  if (normalized.includes("\n\n")) {
+    return normalized
+      .split(/\n{2,}/)
+      .map((block) => block.replace(/\s*\n+\s*/g, " ").trim())
+      .filter(Boolean);
+  }
+
+  const lines = normalized
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const looksLikeOneSentencePerLine =
+    lines.length >= 6 &&
+    lines.every((line) => line.length <= 160) &&
+    lines.filter((line) => /[.!?…»"]$/.test(line)).length >= Math.ceil(lines.length * 0.8);
+
+  if (!looksLikeOneSentencePerLine) {
+    return lines;
+  }
+
+  const grouped: string[] = [];
+  for (let i = 0; i < lines.length; i += sentencesPerGroup) {
+    grouped.push(lines.slice(i, i + sentencesPerGroup).join(" "));
+  }
+  return grouped;
+}
+
+/** Word model built once per `text` for karaoke highlighting. */
+export interface Word {
+  text: string;
+  isSpace: boolean;
+  start: number; // ms (-1 when non-highlightable or unaligned)
+  end: number; // ms (-1 when non-highlightable or unaligned)
+}
+
+const WORD_PART_RE = /[\p{L}\p{N}]+/gu;
+
+function extractWordParts(token: string): string[] {
+  return token.toLowerCase().replace(/ё/g, "е").match(WORD_PART_RE) ?? [];
+}
+
+function timingMatchesPart(timingNorm: string, part: string): boolean {
+  if (!timingNorm || !part) return false;
+  if (timingNorm === part) return true;
+  const minLen = Math.min(timingNorm.length, part.length);
+  return minLen >= 3 && (timingNorm.startsWith(part) || part.startsWith(timingNorm));
+}
+
+interface PreparedTiming {
+  start: number;
+  end: number;
+  joined: string;
+  parts: string[];
+}
+
+function findTimingMatch(
+  prepared: PreparedTiming[],
+  from: number,
+  parts: string[],
+  nextParts: string[] | null,
+  maxWindow = 12,
+): { startIdx: number; endIdx: number } | null {
+  if (parts.length === 0 || from >= prepared.length) return null;
+  const joined = parts.join("");
+  const limit = Math.min(prepared.length, from + maxWindow);
+  let nonEmptySeen = 0;
+
+  for (let j = from; j < limit; j++) {
+    const t = prepared[j];
+    if (!t.joined) continue;
+
+    const wholeMatch = timingMatchesPart(t.joined, joined);
+    const firstMatch = wholeMatch || timingMatchesPart(t.joined, parts[0]);
+    if (firstMatch) {
+      let endIdx = j;
+      if (!wholeMatch && parts.length > 1) {
+        let search = j + 1;
+        for (let p = 1; p < parts.length; p++) {
+          let found = -1;
+          for (let k = search; k < Math.min(prepared.length, search + 3); k++) {
+            if (!prepared[k].joined) continue;
+            if (timingMatchesPart(prepared[k].joined, parts[p])) {
+              found = k;
+              break;
+            }
+            break;
+          }
+          if (found !== -1) {
+            endIdx = found;
+            search = found + 1;
+          }
+        }
+      }
+
+      // Guard against jumping far ahead on short 1-3 char words ("и", "в", "ол")
+      // unless confirmed by the immediately following display word.
+      if (nonEmptySeen > 3 && joined.length < 4) {
+        const confirmed =
+          nextParts !== null &&
+          nextParts.length > 0 &&
+          findTimingMatch(prepared, endIdx + 1, nextParts, null, 3) !== null;
+        if (!confirmed) {
+          nonEmptySeen += 1;
+          continue;
+        }
+      }
+
+      return { startIdx: j, endIdx };
+    }
+
+    nonEmptySeen += 1;
+  }
+
+  return null;
+}
+
+/**
+ * Tokenize normalized text by whitespace runs (kept, non-highlightable) and
+ * align display tokens against edge-tts WordBoundary timings using monotone
+ * bounded lookahead. Handles standalone punctuation (em-dashes), quotes,
+ * hyphenated compounds (e.g. `ер-тұрман`), spoken numbers, and phantom tokens
+ * (such as stray `"n"` events from legacy saved lessons with literal `\\n`).
  */
 export function buildWords(text: string, timings: WordTiming[]): Word[] {
-  const tokens = text.split(/(\s+)/);
-  const words: Word[] = [];
-  let wordIndex = 0;
-  const lastEnd = timings.length > 0 ? timings[timings.length - 1].end_ms : 0;
+  const normalized = normalizeDisplayText(text);
+  const tokens = normalized.split(/(\s+)/).filter((token) => token !== "");
 
-  for (const token of tokens) {
-    if (token === "") continue;
+  if (timings.length === 0) {
+    return tokens.map((token) => ({
+      text: token,
+      isSpace: /^\s+$/.test(token),
+      start: -1,
+      end: -1,
+    }));
+  }
+
+  const prepared: PreparedTiming[] = timings.map((t) => {
+    const parts = extractWordParts(t.word);
+    return {
+      start: t.start_ms,
+      end: Math.max(t.start_ms, t.end_ms),
+      parts,
+      joined: parts.join(""),
+    };
+  });
+
+  const tokenMeta = tokens.map((token) => {
     const isSpace = /^\s+$/.test(token);
+    return {
+      token,
+      isSpace,
+      parts: isSpace ? [] : extractWordParts(token),
+    };
+  });
+
+  const nextWordPartsAt = (index: number): string[] | null => {
+    for (let k = index + 1; k < tokenMeta.length; k++) {
+      if (!tokenMeta[k].isSpace && tokenMeta[k].parts.length > 0) {
+        return tokenMeta[k].parts;
+      }
+    }
+    return null;
+  };
+
+  const words: Word[] = [];
+  let cursor = 0;
+  let prevStart = 0;
+
+  for (let i = 0; i < tokenMeta.length; i++) {
+    const { token, isSpace, parts } = tokenMeta[i];
     if (isSpace) {
       words.push({ text: token, isSpace: true, start: -1, end: -1 });
       continue;
     }
-    const timing = timings[wordIndex];
-    words.push({
-      text: token,
-      isSpace: false,
-      start: timing ? timing.start_ms : lastEnd,
-      end: timing ? timing.end_ms : lastEnd,
-    });
-    wordIndex += 1;
+
+    // Standalone punctuation (e.g. "—", "–", "•") never consumes a WordBoundary.
+    if (parts.length === 0) {
+      words.push({ text: token, isSpace: false, start: -1, end: -1 });
+      continue;
+    }
+
+    // Advance past pure-punctuation timing events emitted by some TTS voices.
+    while (cursor < prepared.length && prepared[cursor].joined === "") {
+      cursor += 1;
+    }
+
+    if (cursor >= prepared.length) {
+      words.push({ text: token, isSpace: false, start: -1, end: -1 });
+      continue;
+    }
+
+    const nextParts = nextWordPartsAt(i);
+    const match = findTimingMatch(prepared, cursor, parts, nextParts);
+    if (match) {
+      const start = Math.max(prevStart, prepared[match.startIdx].start);
+      const end = Math.max(start, prepared[match.endIdx].end);
+      prevStart = start;
+      cursor = match.endIdx + 1;
+      words.push({ text: token, isSpace: false, start, end });
+      continue;
+    }
+
+    // No textual match (e.g. number "1991" spoken as words, or silent symbol).
+    // Check where the next display word lands so we preserve alignment.
+    const nextMatch = nextParts
+      ? findTimingMatch(prepared, cursor, nextParts, null, 10)
+      : null;
+
+    if (nextMatch) {
+      if (nextMatch.startIdx === cursor) {
+        // TTS skipped speaking this token completely — don't advance cursor.
+        words.push({ text: token, isSpace: false, start: -1, end: -1 });
+      } else {
+        const start = Math.max(prevStart, prepared[cursor].start);
+        const end = Math.max(start, prepared[nextMatch.startIdx - 1].end);
+        prevStart = start;
+        cursor = nextMatch.startIdx;
+        words.push({ text: token, isSpace: false, start, end });
+      }
+      continue;
+    }
+
+    // Final fallback (e.g. synthetic mock timings or last spoken number).
+    const fallback = prepared[cursor];
+    const start = Math.max(prevStart, fallback.start);
+    const end = Math.max(start, fallback.end);
+    prevStart = start;
+    cursor += 1;
+    words.push({ text: token, isSpace: false, start, end });
   }
+
   return words;
 }
 
@@ -397,6 +619,66 @@ export async function postTTS(
   }
 
   return (await response.json()) as TTSResult;
+}
+
+const wordTtsCache = new Map<string, string>();
+const wordTtsInflight = new Map<string, Promise<string>>();
+
+/**
+ * Fetch cached neural audio URL for a single short word/phrase (max 80 chars).
+ * Works in guest mode as well as signed-in sessions; memoized per session.
+ */
+export async function postWordTTS(
+  word: string,
+  language: string,
+): Promise<string> {
+  const cleaned = word.trim().slice(0, 80);
+  if (!cleaned) return "";
+
+  const lang = language === "kk" ? "kk" : "ru";
+  const cacheKey = `${lang}:${cleaned.toLowerCase()}`;
+  const cached = wordTtsCache.get(cacheKey);
+  if (cached) return cached;
+
+  const inflight = wordTtsInflight.get(cacheKey);
+  if (inflight) return inflight;
+
+  const req = (async () => {
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/api/tts/word`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: cleaned, language: lang }),
+      });
+    } catch {
+      throw new ApiError(getNetworkErrorMessage(), 0);
+    }
+
+    if (!response.ok) {
+      let detail = getServerErrorMessage(response.status);
+      try {
+        const body = (await response.json()) as { detail?: string };
+        if (body.detail) detail = body.detail;
+      } catch {
+        // non-JSON error body
+      }
+      throw new ApiError(detail, response.status);
+    }
+
+    const data = (await response.json()) as TTSResult;
+    if (data.audio_url) {
+      wordTtsCache.set(cacheKey, data.audio_url);
+    }
+    return data.audio_url;
+  })();
+
+  wordTtsInflight.set(cacheKey, req);
+  try {
+    return await req;
+  } finally {
+    wordTtsInflight.delete(cacheKey);
+  }
 }
 
 export async function postWordDrill(

@@ -53,6 +53,7 @@ from schemas import (
     ReadingSessionOut,
     TTSRequest,
     TTSResponse,
+    WordTTSRequest,
     TwistersRequest,
     TwistersResponse,
     WordDrillRequest,
@@ -414,6 +415,29 @@ async def tts_endpoint(
         # TTS backend failed (network/edge-tts). Surface as 502 so client can fall back.
         raise HTTPException(status_code=502, detail="Не удалось озвучить текст. Попробуйте позже.")
     return TTSResponse(audio_url=audio_url, timings=timings)
+
+
+@app.post(
+    "/api/tts/word",
+    response_model=TTSResponse,
+    responses={422: {"model": ErrorResponse}, 429: {"model": ErrorResponse}, 502: {"model": ErrorResponse}},
+)
+async def word_tts_endpoint(
+    payload: WordTTSRequest,
+    request: Request,
+) -> TTSResponse:
+    """Short cached word/phrase neural audio (available in guest mode too)."""
+    auth.ensure_word_tts_not_limited(request)
+    auth.note_word_tts_attempt(request)
+
+    cleaned = payload.text.strip()
+    if not cleaned:
+        raise HTTPException(status_code=422, detail="Слово не должно быть пустым.")
+
+    audio_url = await tts.synthesize_word_cached(cleaned, payload.language)
+    if not audio_url:
+        raise HTTPException(status_code=502, detail="Не удалось озвучить слово. Попробуйте позже.")
+    return TTSResponse(audio_url=audio_url, timings=[])
 
 
 @app.post(

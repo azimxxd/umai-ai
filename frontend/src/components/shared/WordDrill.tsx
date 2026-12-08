@@ -7,7 +7,9 @@ import { API_URL, ApiError, type KeyTerm } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { useLang } from "@/lib/i18n";
 import {
+  normalizeDisplayText,
   postWordDrill,
+  postWordTTS,
   splitSyllables,
   type WordDrillResult,
   type WordDrillWord,
@@ -92,7 +94,8 @@ function buildLocalWordDrill(
   language: string,
   keyTerms: KeyTerm[],
 ): WordDrillResult {
-  const sentences = text
+  const normalizedText = normalizeDisplayText(text);
+  const sentences = normalizedText
     .split(/(?<=[.!?…])\s+|\n+/)
     .map((s) => s.trim())
     .filter(Boolean);
@@ -114,7 +117,7 @@ function buildLocalWordDrill(
   }
 
   if (picked.length < 5) {
-    const matches = Array.from(text.matchAll(CYRILLIC_WORD_RE), (m) => m[0]);
+    const matches = Array.from(normalizedText.matchAll(CYRILLIC_WORD_RE), (m) => m[0]);
     matches.sort((a, b) => b.length - a.length);
     for (const raw of matches) {
       const syllables = splitSyllables(raw, language);
@@ -130,7 +133,7 @@ function buildLocalWordDrill(
   const words: WordDrillWord[] = picked.map(({ word, term }) => {
     const norm = normalize(word);
     const context =
-      term?.context_sentence?.trim() ||
+      normalizeDisplayText(term?.context_sentence ?? "") ||
       sentences.find((s) => normalize(s).includes(norm)) ||
       (language === "kk" ? `Мәтінде «${word}» сөзі бар.` : `В тексте есть слово «${word}».`);
 
@@ -202,8 +205,11 @@ export default function WordDrill({
   const [usedSyllableIds, setUsedSyllableIds] = useState<number[]>([]);
   const [shake, setShake] = useState(false);
   const [errorKey, setErrorKey] = useState("result.drill.error");
-  const [audioUnavailable, setAudioUnavailable] = useState(false);
+  const [audioLoading, setAudioLoading] = useState(false);
+  const [listenNotice, setListenNotice] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const wordUrlCacheRef = useRef<Map<string, string>>(new Map());
+  const playTokenRef = useRef(0);
 
   const current = words[index];
   const finished = state === "ready" && words.length > 0 && index >= words.length;
@@ -217,11 +223,14 @@ export default function WordDrill({
   );
 
   const resetProgress = useCallback(() => {
+    playTokenRef.current += 1;
+    audioRef.current?.pause();
     setIndex(0);
     setActiveSyllable(null);
     setBuildProgress(0);
     setUsedSyllableIds([]);
-    setAudioUnavailable(false);
+    setAudioLoading(false);
+    setListenNotice(false);
   }, []);
 
   const load = useCallback(async () => {
@@ -262,17 +271,48 @@ export default function WordDrill({
     void load();
   }, [load]);
 
-  useEffect(() => () => audioRef.current?.pause(), []);
+  useEffect(
+    () => () => {
+      playTokenRef.current += 1;
+      audioRef.current?.pause();
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {
+          // ignore cancellation issues
+        }
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!current) return;
-    const canSpeak = Boolean(current.audio_url) || hasSpeechVoiceFor(language);
-    setStep(canSpeak ? "listen" : "syllables");
+    playTokenRef.current += 1;
+    audioRef.current?.pause();
+    setStep("listen");
     setActiveSyllable(null);
     setBuildProgress(0);
     setUsedSyllableIds([]);
     setShake(false);
-    setAudioUnavailable(!canSpeak);
+    setAudioLoading(false);
+    setListenNotice(false);
+
+    // Silently prefetch neural audio for the current word so Listen feels instant.
+    const key = `${language}:${current.word.toLowerCase()}`;
+    if (!current.audio_url && !wordUrlCacheRef.current.has(key)) {
+      let cancelled = false;
+      void postWordTTS(current.word, language)
+        .then((url) => {
+          if (!cancelled && url) wordUrlCacheRef.current.set(key, url);
+        })
+        .catch(() => {
+          // Silent prefetch: never surface an error before the child taps Listen.
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
   }, [current, language]);
 
   useEffect(() => {
@@ -303,41 +343,93 @@ export default function WordDrill({
     total: Math.max(words.length, 1),
   });
 
-  const playCurrent = useCallback(() => {
-    if (!current) return;
-    if (!current.audio_url) {
-      if (hasSpeechVoiceFor(language)) {
+  const playWordAudio = useCallback(
+    async (advanceAfter: boolean) => {
+      if (!current) return;
+      const token = ++playTokenRef.current;
+      setListenNotice(false);
+
+      const finish = () => {
+        if (playTokenRef.current !== token) return;
+        setAudioLoading(false);
+        if (advanceAfter) setStep("syllables");
+      };
+
+      const speakFallback = (): boolean => {
+        if (!hasSpeechVoiceFor(language)) return false;
         try {
           window.speechSynthesis.cancel();
           const utterance = new SpeechSynthesisUtterance(current.word);
           utterance.lang = language === "kk" ? "kk-KZ" : "ru-RU";
           utterance.rate = 0.78;
-          utterance.onend = () => setStep("syllables");
-          utterance.onerror = () => setStep("syllables");
+          utterance.onend = finish;
+          utterance.onerror = () => {
+            if (playTokenRef.current !== token) return;
+            setAudioLoading(false);
+            if (advanceAfter) setStep("syllables");
+          };
+          setAudioLoading(false);
           window.speechSynthesis.speak(utterance);
-          return;
+          return true;
         } catch {
-          // Fall through directly to syllable breakdown
+          return false;
+        }
+      };
+
+      const key = `${language}:${current.word.toLowerCase()}`;
+      let url = current.audio_url || wordUrlCacheRef.current.get(key) || "";
+      if (!url) {
+        setAudioLoading(true);
+        try {
+          url = await postWordTTS(current.word, language);
+          if (playTokenRef.current !== token) return;
+          if (url) wordUrlCacheRef.current.set(key, url);
+        } catch {
+          if (playTokenRef.current !== token) return;
+          url = "";
         }
       }
-      setStep("syllables");
-      return;
-    }
-    const audio = audioRef.current ?? new Audio();
-    audioRef.current = audio;
-    audio.pause();
-    audio.currentTime = 0;
-    audio.src = audioSrc(current.audio_url);
-    audio.onended = () => setStep("syllables");
-    audio.onerror = () => {
-      setAudioUnavailable(true);
-      setStep("syllables");
-    };
-    void audio.play().catch(() => {
-      setAudioUnavailable(true);
-      setStep("syllables");
-    });
-  }, [current, language]);
+
+      if (url) {
+        try {
+          const audio = audioRef.current ?? new Audio();
+          audioRef.current = audio;
+          audio.pause();
+          audio.currentTime = 0;
+          audio.src = audioSrc(url);
+          audio.onended = finish;
+          audio.onerror = () => {
+            if (playTokenRef.current !== token) return;
+            if (!speakFallback()) {
+              setAudioLoading(false);
+              if (advanceAfter) {
+                setListenNotice(true);
+                window.setTimeout(() => {
+                  if (playTokenRef.current === token) setStep("syllables");
+                }, 900);
+              }
+            }
+          };
+          setAudioLoading(false);
+          await audio.play();
+          return;
+        } catch {
+          if (playTokenRef.current !== token) return;
+        }
+      }
+
+      if (!speakFallback()) {
+        setAudioLoading(false);
+        if (advanceAfter) {
+          setListenNotice(true);
+          window.setTimeout(() => {
+            if (playTokenRef.current === token) setStep("syllables");
+          }, 900);
+        }
+      }
+    },
+    [current, language],
+  );
 
   function chooseSyllable(id: number, text: string) {
     if (shake || usedSyllableIds.includes(id)) return;
@@ -423,13 +515,36 @@ export default function WordDrill({
         <Celebration active={step === "celebrate"} />
 
         {step === "listen" && (
-          <div className="flex min-h-48 flex-col items-center justify-center gap-6 text-center">
+          <div className="flex min-h-48 flex-col items-center justify-center gap-5 text-center">
             <p className="title-3 text-brand-700">{t("result.drill.stepListen")}</p>
             <p className="heading-3 w-full break-words text-ink">{current.word}</p>
-            <button type="button" onClick={playCurrent} className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-brand-500 px-8 heading-6 text-white shadow-clay motion-safe:transition-transform hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98] hover:bg-brand-600">
+            <button
+              type="button"
+              disabled={audioLoading}
+              onClick={() => void playWordAudio(true)}
+              className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-brand-500 px-8 heading-6 text-white shadow-clay motion-safe:transition-transform hover:bg-brand-600 disabled:opacity-70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
+            >
               <Volume2 className="h-6 w-6" aria-hidden="true" />
-              {t("result.drill.listen")}
+              {audioLoading ? t("result.drill.loadingAudio") : t("result.drill.listen")}
             </button>
+            {listenNotice ? (
+              <p role="status" className="caption-2 text-ink/60">
+                {t("result.drill.audioUnavailable")}
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  playTokenRef.current += 1;
+                  audioRef.current?.pause();
+                  setStep("syllables");
+                }}
+                className="caption-1 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 py-1.5 text-ink/55 transition hover:bg-brand-50 hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              >
+                {t("result.drill.skipAudio")}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
 
@@ -455,7 +570,7 @@ export default function WordDrill({
         {step === "phrase" && (
           <div className="flex min-h-48 flex-col items-center justify-center gap-6 text-center">
             <p className="title-3 text-brand-700">{t("result.drill.stepPhrase")}</p>
-            <p className="heading-6 leading-relaxed text-ink/75">{phraseParts(current.phrase, current.word).map((part, i) => part.match ? <mark key={i} className="rounded-lg bg-brand-100 px-1 text-ink">{part.text}</mark> : <span key={i}>{part.text}</span>)}</p>
+            <p className="heading-6 leading-relaxed text-ink/75">{phraseParts(normalizeDisplayText(current.phrase), current.word).map((part, i) => part.match ? <mark key={i} className="rounded-lg bg-brand-100 px-1 text-ink">{part.text}</mark> : <span key={i}>{part.text}</span>)}</p>
             <button type="button" onClick={() => setStep(meaningOptions.length >= 2 && current.correct_meaning ? "meaning" : "celebrate")} className="flex min-h-12 items-center gap-2 rounded-2xl bg-brand-500 px-4 button-md text-white shadow-clay-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:transition-transform motion-safe:active:scale-[0.98] hover:opacity-90">{t("result.drill.continue")}<ArrowRight className="h-5 w-5" aria-hidden="true" /></button>
           </div>
         )}
@@ -463,7 +578,18 @@ export default function WordDrill({
         {step === "meaning" && (
           <div className="flex min-h-48 flex-col items-center justify-center gap-4 text-center">
             <p className="title-3 text-brand-700">{t("result.drill.stepMeaning")}</p>
-            <p className="heading-4 w-full break-words text-ink">{current.word}</p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <p className="heading-4 break-words text-ink">{current.word}</p>
+              <button
+                type="button"
+                disabled={audioLoading}
+                onClick={() => void playWordAudio(false)}
+                aria-label={t("result.drill.replayWord")}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 transition hover:bg-brand-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              >
+                <Volume2 className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
             <div className={`flex w-full flex-col gap-3 rounded-xl p-2 ${shake ? "bg-coral-50" : ""}`}>{meaningOptions.map((option) => <button key={option} type="button" onClick={() => chooseMeaning(option)} className="min-h-12 rounded-xl bg-brand-50 px-4 py-3 text-left button-md text-ink/80 shadow-clay-soft motion-safe:transition-transform hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]">{option}</button>)}</div>
           </div>
         )}
@@ -476,8 +602,6 @@ export default function WordDrill({
           </div>
         )}
       </section>
-
-      {audioUnavailable && <p className="rounded-xl bg-sky-50 px-3 py-2 text-center body-4 text-ink/70">{t("result.drill.audioUnavailable")}</p>}
 
       <p role="status" className="sr-only">{shake ? t("result.q.tryAgain") : ""}</p>
     </div>

@@ -1,8 +1,10 @@
 """Neural TTS via edge-tts. Saves mp3 + word-timing sidecar into static/, returns URL + timings."""
 import asyncio
+import hashlib
 import json
 import logging
-from uuid import UUID
+import re
+from uuid import UUID, uuid4
 
 import edge_tts
 
@@ -14,6 +16,15 @@ logger = logging.getLogger(__name__)
 _TICKS_PER_MS = 10_000  # edge-tts offsets are 100-ns ticks
 _TTS_MAX_ATTEMPTS = 3
 _TTS_RETRY_BASE_SEC = 0.8
+_ESCAPED_NL_RE = re.compile(r"\\r\\n|\\n|\\r")
+
+
+def sanitize_tts_text(text: str) -> str:
+    """Replace literal escaped '\\n'/'\\t' sequences before handing text to edge-tts."""
+    cleaned = _ESCAPED_NL_RE.sub("\n", text or "")
+    cleaned = cleaned.replace("\\t", " ")
+    cleaned = cleaned.replace("\r\n", "\n").replace("\r", "\n")
+    return cleaned.strip()
 
 
 def _cleanup_files(*paths) -> None:
@@ -45,6 +56,9 @@ async def synthesize_with_timings(
     """
     settings = get_settings()
     voice = _voice_for(language)
+    text = sanitize_tts_text(text)
+    if not text:
+        return "", []
     settings.audio_dir.mkdir(parents=True, exist_ok=True)
     mp3_path = settings.audio_dir / f"{file_id}.mp3"
     tmp_mp3_path = settings.audio_dir / f"{file_id}.mp3.tmp"
@@ -126,3 +140,66 @@ async def synthesize(text: str, language: str, file_id: UUID) -> str:
     """
     audio_url, _ = await synthesize_with_timings(text, language, file_id)
     return audio_url
+
+
+async def synthesize_word_cached(text: str, language: str) -> str:
+    """Synthesize a short word/phrase with deterministic disk caching.
+
+    Repeated requests for the same (voice, normalized text) return immediately
+    without hitting edge-tts.
+    """
+    cleaned = " ".join(sanitize_tts_text(text).split())
+    if not cleaned:
+        return ""
+
+    settings = get_settings()
+    voice = _voice_for(language)
+    words_dir = settings.audio_dir / "words"
+    words_dir.mkdir(parents=True, exist_ok=True)
+
+    digest = hashlib.sha256(f"{voice}:{cleaned.lower()}".encode("utf-8")).hexdigest()[:24]
+    mp3_path = words_dir / f"{digest}.mp3"
+    if mp3_path.exists() and mp3_path.stat().st_size > 0:
+        return f"/static/audio/words/{digest}.mp3"
+
+    tmp_mp3_path = words_dir / f"{digest}.{uuid4().hex[:8]}.tmp"
+    succeeded = False
+    for attempt in range(1, _TTS_MAX_ATTEMPTS + 1):
+        _cleanup_files(tmp_mp3_path)
+        try:
+            communicate = edge_tts.Communicate(cleaned, voice)
+            with open(tmp_mp3_path, "wb") as audio_file:
+                async for chunk in communicate.stream():
+                    if chunk["type"] == "audio":
+                        audio_file.write(chunk["data"])
+            if tmp_mp3_path.exists() and tmp_mp3_path.stat().st_size > 0:
+                succeeded = True
+                break
+            raise RuntimeError("Word TTS produced empty audio stream")
+        except Exception as exc:
+            _cleanup_files(tmp_mp3_path)
+            if attempt < _TTS_MAX_ATTEMPTS:
+                delay = _TTS_RETRY_BASE_SEC * (2 ** (attempt - 1))
+                logger.warning(
+                    "Word TTS attempt %d/%d failed (voice=%s): %s — retrying in %.1fs",
+                    attempt,
+                    _TTS_MAX_ATTEMPTS,
+                    voice,
+                    exc,
+                    delay,
+                )
+                await asyncio.sleep(delay)
+            else:
+                logger.warning("Word TTS failed after %d attempts (voice=%s)", _TTS_MAX_ATTEMPTS, voice, exc_info=True)
+
+    if not succeeded or not tmp_mp3_path.exists() or tmp_mp3_path.stat().st_size == 0:
+        _cleanup_files(tmp_mp3_path)
+        return ""
+
+    try:
+        tmp_mp3_path.replace(mp3_path)
+    except OSError:
+        _cleanup_files(tmp_mp3_path)
+        if not (mp3_path.exists() and mp3_path.stat().st_size > 0):
+            return ""
+    return f"/static/audio/words/{digest}.mp3"

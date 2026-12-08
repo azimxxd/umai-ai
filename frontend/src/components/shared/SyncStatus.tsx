@@ -14,7 +14,7 @@ export default function SyncStatus() {
   }, []);
   if (state === "saved") return null;
   return <p role={state === "error" ? "alert" : "status"}
-    className="bg-sunny-100 px-4 py-3 text-center text-sm font-semibold text-ink">
+    className="bg-sunny-100 px-4 py-3 text-center text-sm font-semibold text-ink print:hidden">
     {t(state === "pending" ? "sync.pending" : "sync.error")}
     {state === "pending" && !getToken() && (
       <a href="/login" className="ml-2 font-bold underline">{t("sync.signIn")}</a>

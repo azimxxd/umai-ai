@@ -57,7 +57,7 @@ export default function PinPad({
                 onClick={() => press(key)}
                 disabled={disabled || value.length === 0}
                 aria-label="Стереть последнюю цифру"
-                className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-40 disabled:hover:scale-100 sm:h-16 sm:w-16"
+                className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-ink shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-40 disabled:hover:scale-100 sm:h-16 sm:w-16"
               >
                 <Delete className="h-6 w-6" aria-hidden="true" />
               </button>
@@ -70,7 +70,7 @@ export default function PinPad({
               onClick={() => press(key)}
               disabled={disabled}
               aria-label={`Цифра ${key}`}
-              className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-400 text-xl font-bold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-40 disabled:hover:scale-100 sm:h-16 sm:w-16 sm:text-2xl"
+              className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-400 text-xl font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-40 disabled:hover:scale-100 sm:h-16 sm:w-16 sm:text-2xl"
             >
               {key}
             </button>

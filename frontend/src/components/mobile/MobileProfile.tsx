@@ -142,7 +142,7 @@ export default function MobileProfile() {
 
   return (
     <>
-      <main className="bg-confetti mx-auto flex min-h-screen max-w-2xl flex-col gap-5 p-6">
+      <main className="bg-confetti mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-6">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-bold text-ink">{t("profile.title")}</h1>
           <LangSwitch />
@@ -223,7 +223,7 @@ export default function MobileProfile() {
         >
           <div className="mb-3 flex items-center justify-between">
             <p className="font-bold text-white">{t("profile.level.title")}</p>
-            <p className="flex items-center gap-1.5 font-bold text-sunny-400">
+            <p className="flex items-center gap-2 font-bold text-sunny-400">
               <Star className="h-5 w-5 fill-sunny-400" aria-hidden="true" />
               {t("home.level", { level })}
             </p>
@@ -262,7 +262,7 @@ export default function MobileProfile() {
               return (
                 <div
                   key={b.id}
-                  className={`flex flex-col items-center gap-1.5 rounded-2xl p-3 text-center ${
+                  className={`flex flex-col items-center gap-2 rounded-2xl p-3 text-center ${
                     earned ? "bg-white/20" : "bg-black/20 opacity-50"
                   }`}
                   aria-label={`${b.label}: ${
@@ -273,7 +273,7 @@ export default function MobileProfile() {
                     className={`h-7 w-7 ${earned ? "text-sunny-300" : "text-white/90"}`}
                     aria-hidden="true"
                   />
-                  <span className="text-utility font-bold leading-tight text-white">
+                  <span className="text-utility font-bold text-white">
                     {b.label}
                   </span>
                 </div>
@@ -290,7 +290,7 @@ export default function MobileProfile() {
           {PROGRESS_ROWS.map(({ key, label, icon: Icon, className, unit }) => (
             <div
               key={key}
-              className={`flex items-center justify-between rounded-blob px-5 py-4 shadow-clay-soft ${className}`}
+              className={`flex items-center justify-between rounded-blob px-6 py-4 shadow-clay-soft ${className}`}
             >
               <div className="flex items-center gap-3">
                 <div className="rounded-2xl bg-white/30 p-2">
@@ -320,7 +320,7 @@ export default function MobileProfile() {
 
           {/* Voice rate */}
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-ink/70">
+            <p className="mb-2 flex items-center gap-2 text-sm font-bold text-ink/70">
               <Volume2 className="h-4 w-4" aria-hidden="true" />
               {t("settings.rate.title")}
             </p>
@@ -336,7 +336,7 @@ export default function MobileProfile() {
                   role="radio"
                   aria-checked={readingSettings.rate === rate}
                   onClick={() => updateRate(rate)}
-                  className={`min-h-11 rounded-2xl px-3 py-2.5 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                  className={`min-h-11 rounded-2xl px-3 py-2 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                     readingSettings.rate === rate
                       ? "bg-brand-500 text-white shadow-clay-soft"
                       : "bg-brand-50 text-ink/60 hover:bg-brand-100"
@@ -373,7 +373,7 @@ export default function MobileProfile() {
 
           {/* Dark theme */}
           <div className="flex items-center justify-between gap-3">
-            <p className="flex items-center gap-1.5 text-sm font-bold text-ink/70">
+            <p className="flex items-center gap-2 text-sm font-bold text-ink/70">
               <Moon className="h-4 w-4" aria-hidden="true" />
               {t("settings.darkTheme")}
             </p>
@@ -397,7 +397,7 @@ export default function MobileProfile() {
 
           {/* App font size */}
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-ink/70">
+            <p className="mb-2 flex items-center gap-2 text-sm font-bold text-ink/70">
               <Type className="h-4 w-4" aria-hidden="true" />
               {t("settings.fontSize.title")}
             </p>
@@ -413,7 +413,7 @@ export default function MobileProfile() {
                   role="radio"
                   aria-checked={appSettings.appFontSize === size}
                   onClick={() => updateAppSettings({ appFontSize: size })}
-                  className={`min-h-11 rounded-2xl px-3 py-2.5 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                  className={`min-h-11 rounded-2xl px-3 py-2 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                     appSettings.appFontSize === size
                       ? "bg-brand-500 text-white shadow-clay-soft"
                       : "bg-brand-50 text-ink/60 hover:bg-brand-100"
@@ -434,7 +434,7 @@ export default function MobileProfile() {
               startTutorial();
               router.push("/");
             }}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-brand-50 px-4 py-2 text-sm font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
             {t("tutorial.replay")}

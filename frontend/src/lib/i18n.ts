@@ -62,6 +62,8 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "lang.switch": "Язык",
 
     // Nav (BottomNav / DesktopShell sidebar)
+    "cards.open": "Открыть",
+    "cards.hide": "Свернуть",
     "nav.home": "Главная",
     "nav.read": "Сканировать",
     "nav.play": "Занятия",
@@ -540,6 +542,8 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "lang.switch": "Тіл",
 
     // Nav
+    "cards.open": "Ашу",
+    "cards.hide": "Жабу",
     "nav.home": "Басты бет",
     "nav.read": "Жаңа бет",
     "nav.play": "Жаттығулар",

@@ -53,13 +53,13 @@ function QuestionCard({ question }: { question: Question }) {
   const isCorrectChoice = choice !== null && choice === question.answer;
 
   return (
-    <div className="rounded-2xl bg-white p-5 shadow-clay-soft">
+    <div className="rounded-2xl bg-white p-6 shadow-clay-soft">
       <span
         className={`inline-block rounded-full px-3 py-1 text-xs font-bold tracking-wide ${QUESTION_TYPE_STYLES[question.type]}`}
       >
         {t(`result.q.type.${question.type}`)}
       </span>
-      <p className="mt-3 text-lg font-bold leading-snug text-ink">
+      <p className="mt-3 text-lg font-bold text-ink">
         {question.question}
       </p>
 
@@ -80,7 +80,7 @@ function QuestionCard({ question }: { question: Question }) {
                 key={option}
                 type="button"
                 onClick={() => setChoice(option)}
-                className={`rounded-2xl px-4 py-3 text-left text-base font-bold leading-snug shadow-clay-soft transition focus:outline-none ${stateClass}`}
+                className={`rounded-2xl px-4 py-3 text-left text-base font-bold  shadow-clay-soft transition focus:outline-none ${stateClass}`}
               >
                 {option}
               </button>
@@ -103,7 +103,7 @@ function QuestionCard({ question }: { question: Question }) {
           <button
             type="button"
             onClick={() => setHintOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sunny-100 px-3 py-2 text-xs font-bold text-ink/70 transition hover:bg-sunny-300/60 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="inline-flex items-center gap-2 rounded-xl bg-sunny-100 px-3 py-2 text-xs font-bold text-ink/70 transition hover:bg-sunny-300/60 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
             {t("result.q.showHint")}
@@ -112,7 +112,7 @@ function QuestionCard({ question }: { question: Question }) {
         <button
           type="button"
           onClick={() => setAnswerOpen((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-brand-50 px-3 py-2 text-xs font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="inline-flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-xs font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
           {t("result.q.showAnswer")}
@@ -129,7 +129,7 @@ function QuestionCard({ question }: { question: Question }) {
         <div className="mt-3 rounded-xl bg-mint-50 p-3">
           <p className="text-sm font-bold text-ink">{question.answer}</p>
           {question.evidence && (
-            <p className="mt-2 text-sm italic leading-relaxed text-ink/60">
+            <p className="mt-2 text-sm text-ink/60">
               <span className="font-bold not-italic">{t("result.q.evidence")}:</span>{" "}
               «{question.evidence}»
             </p>
@@ -139,7 +139,7 @@ function QuestionCard({ question }: { question: Question }) {
 
       <style jsx>{`
         .qcard-shake {
-          animation: qcard-shake-kf 420ms ease-in-out;
+          animation: qcard-shake-kf 420ms ;
         }
         @keyframes qcard-shake-kf {
           0%,
@@ -160,7 +160,7 @@ function QuestionCard({ question }: { question: Question }) {
           }
         }
         .qcard-pulse-correct {
-          animation: qcard-pulse-kf 420ms ease-in-out;
+          animation: qcard-pulse-kf 420ms ;
         }
         @keyframes qcard-pulse-kf {
           0% {
@@ -216,7 +216,7 @@ export default function ResultTabs({
     <div className="flex flex-1 flex-col animate-fade-in">
       <div className="flex-1 overflow-y-auto px-6 py-6">
         {result.quality_status && result.quality_status !== "ready" && (
-          <p role="status" className="mb-5 rounded-2xl bg-sunny-100 p-4 text-sm font-semibold text-ink">
+          <p role="status" className="mb-6 rounded-2xl bg-sunny-100 p-4 text-sm font-semibold text-ink">
             {t(result.quality_status === "source_only" ? "quality.sourceOnly" : "quality.review")}
           </p>
         )}
@@ -225,14 +225,14 @@ export default function ResultTabs({
             <button
               type="button"
               onClick={() => openReading(false)}
-              className="mb-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-mint-400 px-5 py-4 text-lg font-bold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="mb-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-mint-400 px-6 py-4 text-lg font-bold text-white shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
               <Headphones className="h-5 w-5" aria-hidden="true" />
               {t("result.textListen")}
             </button>
 
             {result.simplified_text.split(/\n+/).map((para, i) => (
-              <p key={i} className="mb-5 text-read-base font-semibold text-ink/90">
+              <p key={i} className="mb-6 text-read-base font-semibold text-ink/90">
                 {para}
               </p>
             ))}
@@ -253,7 +253,7 @@ export default function ResultTabs({
                   {result.corrected_source.split(/\n+/).map((para, i) => (
                     <p
                       key={i}
-                      className="mb-3 text-sm font-medium leading-relaxed text-ink/60 last:mb-0"
+                      className="mb-3 text-sm font-medium text-ink/60 last:mb-0"
                     >
                       {para}
                     </p>
@@ -269,7 +269,7 @@ export default function ResultTabs({
               <button
                 type="button"
                 onClick={() => setActiveView("drill")}
-                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-brand-400 px-5 py-4 text-lg font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-brand-400 px-6 py-4 text-lg font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 <Dumbbell className="h-6 w-6" aria-hidden="true" />
                 {t("result.training")}
@@ -277,7 +277,7 @@ export default function ResultTabs({
               <button
                 type="button"
                 onClick={() => setActiveView("dictionary")}
-                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-sunny-400 px-5 py-4 text-lg font-bold text-ink-fixed shadow-clay-sunny transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-sunny-400 px-6 py-4 text-lg font-bold text-ink-fixed shadow-clay-sunny transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 <Sparkles className="h-6 w-6" aria-hidden="true" />
                 {t("result.dictionary")}
@@ -285,7 +285,7 @@ export default function ResultTabs({
               <button
                 type="button"
                 onClick={() => setActiveView("cards")}
-                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-mint-400 px-5 py-4 text-lg font-bold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="flex min-h-20 items-center justify-center gap-3 rounded-2xl bg-mint-400 px-6 py-4 text-lg font-bold text-white shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 <Layers className="h-6 w-6" aria-hidden="true" />
                 {t("result.cards")}
@@ -299,7 +299,7 @@ export default function ResultTabs({
             <button
               type="button"
               onClick={() => setActiveView("text")}
-              className="inline-flex w-fit items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="inline-flex w-fit items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2 text-sm font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
               <BookOpen className="h-4 w-4" aria-hidden="true" />
               {t("result.backToText")}
@@ -319,7 +319,7 @@ export default function ResultTabs({
             <button
               type="button"
               onClick={() => setActiveView("text")}
-              className="inline-flex w-fit items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="inline-flex w-fit items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2 text-sm font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
               <BookOpen className="h-4 w-4" aria-hidden="true" />
               {t("result.backToText")}
@@ -328,16 +328,16 @@ export default function ResultTabs({
               {result.key_terms.map((kt, i) => (
                 <div
                   key={kt.term}
-                  className={`rounded-blob p-5 shadow-clay-soft ${
+                  className={`rounded-blob p-6 shadow-clay-soft ${
                     TERM_CARD_STYLES[i % TERM_CARD_STYLES.length]
                   }`}
                 >
                   <p className="mb-1 text-lg font-bold">{kt.term}</p>
-                  <p className="font-semibold leading-relaxed text-ink/70">
+                  <p className="font-semibold text-ink/70">
                     {kt.explanation}
                   </p>
                   {kt.context_sentence && (
-                    <p className="mt-2 text-sm italic leading-relaxed text-ink/60">
+                    <p className="mt-2 text-sm text-ink/60">
                       «{kt.context_sentence}»
                     </p>
                   )}
@@ -363,7 +363,7 @@ export default function ResultTabs({
             <button
               type="button"
               onClick={() => setActiveView("text")}
-              className="inline-flex w-fit items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="inline-flex w-fit items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2 text-sm font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
               <BookOpen className="h-4 w-4" aria-hidden="true" />
               {t("result.backToText")}

@@ -79,7 +79,7 @@ function WorkspaceStepper({
                   )}
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="text-xs font-bold leading-tight">{label}</span>
+                <span className="text-xs font-bold ">{label}</span>
               </div>
             </li>
           );
@@ -105,7 +105,7 @@ function RecentList({
   return (
     <section
       aria-label={t("workspace.history.title")}
-      className="rounded-blob bg-white p-5 shadow-clay-soft"
+      className="rounded-blob bg-white p-6 shadow-clay-soft"
     >
       <p className="mb-3 flex items-center gap-2 font-bold text-ink">
         <History className="h-5 w-5 text-brand-500" aria-hidden="true" />
@@ -198,7 +198,7 @@ function MobileWorkspaceInner() {
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="rounded-2xl bg-brand-50 p-2.5 text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="rounded-2xl bg-brand-50 p-2 text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               aria-label={t("workspace.backHome")}
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
@@ -211,7 +211,7 @@ function MobileWorkspaceInner() {
             </div>
           </div>
           {result && (
-            <span className="rounded-full bg-sunny-400 px-4 py-1.5 text-sm font-bold text-ink-fixed shadow-clay-sunny">
+            <span className="rounded-full bg-sunny-400 px-4 py-2 text-sm font-bold text-ink-fixed shadow-clay-sunny">
               {t(result.language === "kk" ? "workspace.language.kk" : "workspace.language.ru")}
             </span>
           )}
@@ -223,7 +223,7 @@ function MobileWorkspaceInner() {
           <section aria-label={t("workspace.upload.aria")} className="flex flex-col gap-4">
             <Link
               href={captureHref}
-              className="flex items-center justify-center gap-3 rounded-2xl bg-brand-400 px-5 py-4 text-base font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              className="flex items-center justify-center gap-3 rounded-2xl bg-brand-400 px-6 py-4 text-base font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
               <Camera className="h-5 w-5" aria-hidden="true" />
               {t("workspace.captureCta")}
@@ -244,7 +244,7 @@ function MobileWorkspaceInner() {
                 type="button"
                 onClick={adapt}
                 disabled={!file || status === "loading"}
-                className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-400 px-5 py-4 text-lg font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+                className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-400 px-6 py-4 text-lg font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
               >
                 {status === "loading" ? (
                   <>
@@ -262,7 +262,7 @@ function MobileWorkspaceInner() {
                 <button
                   type="button"
                   onClick={reset}
-                  className="flex items-center gap-2 rounded-2xl bg-white px-5 py-4 font-bold text-ink/60 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="flex items-center gap-2 rounded-2xl bg-white px-6 py-4 font-bold text-ink/60 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   {t("workspace.action.reset")}
@@ -280,7 +280,7 @@ function MobileWorkspaceInner() {
 
               {status === "error" && (
                 <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                  <div className="rounded-blob bg-red-100 p-5">
+                  <div className="rounded-blob bg-red-100 p-6">
                     <AlertCircle className="h-9 w-9 text-red-500" aria-hidden="true" />
                   </div>
                   <p className="max-w-md font-semibold text-ink/70">{error}</p>
@@ -288,7 +288,7 @@ function MobileWorkspaceInner() {
                     type="button"
                     onClick={adapt}
                     disabled={!file}
-                    className="rounded-2xl bg-brand-400 px-6 py-3 font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:bg-slate-300 disabled:shadow-none"
+                    className="rounded-2xl bg-brand-400 px-6 py-3 font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:bg-slate-300 disabled:shadow-none"
                   >
                     {t("workspace.error.retry")}
                   </button>
@@ -304,7 +304,7 @@ function MobileWorkspaceInner() {
 
               {status === "idle" && (
                 <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                  <div className="animate-float rounded-blob bg-sunny-400 p-5 shadow-clay-sunny">
+                  <div className="animate-float rounded-blob bg-sunny-400 p-6 shadow-clay-sunny">
                     <BookOpen className="h-9 w-9 text-ink" aria-hidden="true" />
                   </div>
                   <p className="text-lg font-bold text-ink/80">

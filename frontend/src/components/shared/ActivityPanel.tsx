@@ -75,7 +75,7 @@ export function ActivityAction({
   return (
     <Link
       href={href}
-      className={`tap-press relative flex min-w-0 items-center gap-2 overflow-hidden rounded-2xl px-3 py-2.5 text-sm font-bold leading-tight shadow-clay-soft transition duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 ${
+      className={`tap-press relative flex min-w-0 items-center gap-2 overflow-hidden rounded-2xl px-3 py-2 text-sm font-bold  shadow-clay-soft transition duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 ${
         art ? "min-h-[4.5rem]" : "min-h-12"
       } ${TONE[tone].action}`}
     >
@@ -116,13 +116,13 @@ export function ActivityPanel({
 }) {
   const header = (
     <div className="flex items-start gap-3">
-      <span className={`inline-flex rounded-2xl p-2.5 ${TONE[tone].icon}`}>
+      <span className={`inline-flex rounded-2xl p-2 ${TONE[tone].icon}`}>
         <Icon className="h-5 w-5" aria-hidden="true" />
       </span>
       <div className="min-w-0">
         <h2 className="text-heading font-bold text-ink">{title}</h2>
         {subtitle && (
-          <p className="mt-1 text-sm font-semibold leading-snug text-ink/60">
+          <p className="mt-1 text-sm font-semibold text-ink/60">
             {subtitle}
           </p>
         )}
@@ -158,7 +158,7 @@ export function ActivityPanel({
           aria-hidden="true"
           className="absolute inset-0 bg-white/75"
         />
-        <div className="relative z-10 flex min-h-[13.25rem] min-w-0 flex-col justify-between gap-4 p-5">
+        <div className="relative z-10 flex min-h-[13.25rem] min-w-0 flex-col justify-between gap-4 p-6">
           {header}
           <div className="max-w-[13rem]">{children}</div>
         </div>
@@ -169,7 +169,7 @@ export function ActivityPanel({
   return (
     <article className={`overflow-hidden rounded-blob bg-white shadow-clay-soft ${className}`}>
       <div className="grid sm:grid-cols-[minmax(0,1fr)_12.5rem]">
-        <div className="flex min-w-0 flex-col gap-4 p-5">
+        <div className="flex min-w-0 flex-col gap-4 p-6">
           {header}
           {children}
         </div>

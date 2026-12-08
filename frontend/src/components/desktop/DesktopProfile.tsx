@@ -147,7 +147,7 @@ export default function DesktopProfile() {
           {/* ============ Left: avatar card ============ */}
           <section
             aria-label={t("profile.avatar.aria")}
-            className="flex flex-col items-center gap-5 rounded-blob bg-brand-400 p-8 shadow-clay"
+            className="flex flex-col items-center gap-6 rounded-blob bg-brand-400 p-8 shadow-clay"
           >
             <div
               className="animate-float flex h-28 w-28 items-center justify-center rounded-full bg-sunny-400 text-6xl shadow-clay-sunny"
@@ -190,7 +190,7 @@ export default function DesktopProfile() {
             <div
               role="radiogroup"
               aria-label={t("login.avatar.aria")}
-              className="flex flex-wrap justify-center gap-2.5"
+              className="flex flex-wrap justify-center gap-2"
             >
               {AVATARS.map((a) => (
                 <button
@@ -221,7 +221,7 @@ export default function DesktopProfile() {
             >
               <div className="mb-3 flex items-center justify-between">
                 <p className="text-lg font-bold text-white">{t("profile.level.title")}</p>
-                <p className="flex items-center gap-1.5 text-lg font-bold text-sunny-400">
+                <p className="flex items-center gap-2 text-lg font-bold text-sunny-400">
                   <Star
                     className="h-5 w-5 fill-sunny-400"
                     aria-hidden="true"
@@ -274,7 +274,7 @@ export default function DesktopProfile() {
                         className={`h-8 w-8 ${earned ? "text-sunny-300" : "text-white/90"}`}
                         aria-hidden="true"
                       />
-                      <span className="text-xs font-bold leading-tight text-white">
+                      <span className="text-xs font-bold text-white">
                         {b.label}
                       </span>
                     </div>
@@ -295,7 +295,7 @@ export default function DesktopProfile() {
                 ({ key, label, icon: Icon, className, unit }) => (
                   <div
                     key={key}
-                    className={`flex items-center justify-between rounded-blob px-5 py-4 shadow-clay-soft ${className}`}
+                    className={`flex items-center justify-between rounded-blob px-6 py-4 shadow-clay-soft ${className}`}
                   >
                     <div className="flex items-center gap-3">
                       <div className="rounded-2xl bg-white/30 p-2">
@@ -324,7 +324,7 @@ export default function DesktopProfile() {
           aria-label={t("settings.aria")}
           className="mt-6 rounded-blob bg-white p-6 shadow-clay-soft"
         >
-          <p className="mb-5 flex items-center gap-2 text-lg font-bold text-ink">
+          <p className="mb-6 flex items-center gap-2 text-lg font-bold text-ink">
             <Settings2 className="h-5 w-5 text-brand-500" aria-hidden="true" />
             {t("settings.title")}
           </p>
@@ -332,7 +332,7 @@ export default function DesktopProfile() {
           <div className="grid gap-6 sm:grid-cols-4">
             {/* Voice rate */}
             <div>
-              <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-ink/70">
+              <p className="mb-2 flex items-center gap-2 text-sm font-bold text-ink/70">
                 <Volume2 className="h-4 w-4" aria-hidden="true" />
                 {t("settings.rate.title")}
               </p>
@@ -348,7 +348,7 @@ export default function DesktopProfile() {
                     role="radio"
                     aria-checked={readingSettings.rate === rate}
                     onClick={() => updateRate(rate)}
-                    className={`min-h-11 rounded-2xl px-3 py-2.5 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                    className={`min-h-11 rounded-2xl px-3 py-2 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                       readingSettings.rate === rate
                         ? "bg-brand-500 text-white shadow-clay-soft"
                         : "bg-brand-50 text-ink/60 hover:bg-brand-100"
@@ -387,7 +387,7 @@ export default function DesktopProfile() {
 
             {/* Dark theme */}
             <div>
-              <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-ink/70">
+              <p className="mb-2 flex items-center gap-2 text-sm font-bold text-ink/70">
                 <Moon className="h-4 w-4" aria-hidden="true" />
                 {t("settings.darkTheme")}
               </p>
@@ -413,7 +413,7 @@ export default function DesktopProfile() {
 
             {/* App font size */}
             <div>
-              <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-ink/70">
+              <p className="mb-2 flex items-center gap-2 text-sm font-bold text-ink/70">
                 <Type className="h-4 w-4" aria-hidden="true" />
                 {t("settings.fontSize.title")}
               </p>
@@ -429,7 +429,7 @@ export default function DesktopProfile() {
                     role="radio"
                     aria-checked={appSettings.appFontSize === size}
                     onClick={() => updateAppSettings({ appFontSize: size })}
-                    className={`min-h-11 rounded-2xl px-3 py-2.5 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                    className={`min-h-11 rounded-2xl px-3 py-2 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                       appSettings.appFontSize === size
                         ? "bg-brand-500 text-white shadow-clay-soft"
                         : "bg-brand-50 text-ink/60 hover:bg-brand-100"

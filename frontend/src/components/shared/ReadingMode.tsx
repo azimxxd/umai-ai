@@ -951,7 +951,7 @@ export default function ReadingMode({
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2 rounded-full bg-white/70 px-3 py-1.5 text-xs font-bold tracking-wide text-ink/70 shadow-clay-soft">
+        <div className="flex items-center gap-2 rounded-full bg-white/70 px-3 py-2 text-xs font-bold tracking-wide text-ink/70 shadow-clay-soft">
           <Volume2 className="h-4 w-4" aria-hidden="true" />
           {language === "kk" ? "Қазақша" : "Русский"}
         </div>
@@ -961,7 +961,7 @@ export default function ReadingMode({
             onClick={() => setSettingsOpen((s) => !s)}
             aria-label="Настройки чтения"
             aria-expanded={settingsOpen}
-            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-ink shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <Settings className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -969,7 +969,7 @@ export default function ReadingMode({
             type="button"
             onClick={handleClose}
             aria-label="Закрыть режим чтения"
-            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 text-ink shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -1256,7 +1256,7 @@ export default function ReadingMode({
 
       {/* Notice (guest/quota/failure) */}
       {notice && (
-        <div className="mx-4 mb-2 rounded-2xl bg-sunny-100 px-4 py-2.5 text-center text-sm font-bold text-ink/70 sm:mx-6">
+        <div className="mx-4 mb-2 rounded-2xl bg-sunny-100 px-4 py-2 text-center text-sm font-bold text-ink/70 sm:mx-6">
           {notice}
         </div>
       )}
@@ -1399,7 +1399,7 @@ export default function ReadingMode({
                     Потренируем эти слова:
                   </p>
                   {speechResult.missedWords.length > 0 ? (
-                    <p className="mt-1 text-sm font-bold leading-relaxed text-ink/70">
+                    <p className="mt-1 text-sm font-bold text-ink/70">
                       {speechResult.missedWords.join(", ")}
                     </p>
                   ) : (
@@ -1471,7 +1471,7 @@ export default function ReadingMode({
                   type="button"
                   onClick={handleRestart}
                   aria-label="Начать сначала"
-                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-ink shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   <RotateCcw className="h-6 w-6" aria-hidden="true" />
                 </button>
@@ -1479,7 +1479,7 @@ export default function ReadingMode({
                   type="button"
                   onClick={handlePlayPause}
                   aria-label={isPlaying ? "Пауза" : "Слушать"}
-                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-400 text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand-400 text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   {isPlaying ? (
                     <Pause className="h-7 w-7" aria-hidden="true" />
@@ -1508,11 +1508,11 @@ export default function ReadingMode({
               </p>
             )}
             {hasSpeechTargets && (
-              <div className="mx-auto mt-3 flex max-w-3xl flex-col items-center gap-1.5">
+              <div className="mx-auto mt-3 flex max-w-3xl flex-col items-center gap-2">
                 <button
                   type="button"
                   onClick={beginSpeech}
-                  className="h-12 rounded-xl bg-mint-400 px-5 text-sm font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  className="h-12 rounded-xl bg-mint-400 px-6 text-sm font-bold text-white shadow-clay-soft focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
                   {micSupported ? "Теперь ты! 🎤" : "Теперь ты! 📖"}
                 </button>

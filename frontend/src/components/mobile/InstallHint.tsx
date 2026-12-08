@@ -99,7 +99,7 @@ export default function InstallHint() {
         <Download className="h-5 w-5" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold leading-snug text-ink">
+        <p className="text-sm font-bold text-ink">
           Установи Umai.AI на телефон
         </p>
         {iosHint ? (
@@ -121,7 +121,7 @@ export default function InstallHint() {
         type="button"
         onClick={handleDismiss}
         aria-label="Скрыть подсказку"
-        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-2.5 text-ink/60 transition hover:bg-ink/5 hover:text-ink/70"
+        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-2 text-ink/60 transition hover:bg-ink/5 hover:text-ink/70"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>

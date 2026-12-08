@@ -106,13 +106,13 @@ export default function DesktopLogin() {
         </div>
 
         <div
-          className={`flex w-full flex-col gap-5 rounded-blob bg-white p-8 shadow-clay-soft ${
+          className={`flex w-full flex-col gap-6 rounded-blob bg-white p-8 shadow-clay-soft ${
             shake ? "animate-wiggle" : ""
           }`}
         >
           {/* Nick */}
           <label className="flex flex-col gap-2">
-            <span className="flex items-center gap-1.5 text-sm font-bold text-ink/60">
+            <span className="flex items-center gap-2 text-sm font-bold text-ink/60">
               <UserRound className="h-4 w-4" aria-hidden="true" />
               {t("login.nick.label")}
             </span>
@@ -149,7 +149,7 @@ export default function DesktopLogin() {
               <div
                 role="radiogroup"
                 aria-label={t("login.avatar.aria")}
-                className="flex flex-wrap justify-center gap-2.5"
+                className="flex flex-wrap justify-center gap-2"
               >
                 {AVATARS.map((a) => (
                   <button
@@ -193,7 +193,7 @@ export default function DesktopLogin() {
 
           {mode === "recover" && (
             <label className="flex flex-col gap-2">
-              <span className="flex items-center gap-1.5 text-sm font-bold text-ink/60">
+              <span className="flex items-center gap-2 text-sm font-bold text-ink/60">
                 <KeyRound className="h-4 w-4" aria-hidden="true" />
                 {t("login.parentCode.recover.label")}
               </span>
@@ -271,7 +271,7 @@ export default function DesktopLogin() {
             setGuest();
             router.push("/");
           }}
-          className="rounded-2xl bg-white/70 px-5 py-2.5 text-sm font-bold text-ink/60 shadow-clay-soft transition hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="rounded-2xl bg-white/70 px-6 py-2 text-sm font-bold text-ink/60 shadow-clay-soft transition hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           {t("login.guest")}
         </button>

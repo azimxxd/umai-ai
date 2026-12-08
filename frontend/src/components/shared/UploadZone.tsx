@@ -48,7 +48,7 @@ export default function UploadZone({
           />
         ) : (
           <div className="flex flex-col items-center gap-3">
-            <div className="animate-float rounded-blob bg-brand-400 p-5 shadow-clay">
+            <div className="animate-float rounded-blob bg-brand-400 p-6 shadow-clay">
               <Upload className="h-9 w-9 text-white" aria-hidden="true" />
             </div>
             <p className="text-lg font-bold text-ink">
@@ -69,7 +69,7 @@ export default function UploadZone({
               const photo = await takePhoto();
               if (photo) onFile(photo);
             }}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-400 px-4 py-3 text-sm font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-400 px-4 py-3 text-sm font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Camera className="h-4 w-4" aria-hidden="true" />
             Сфотографировать
@@ -130,7 +130,7 @@ export default function UploadZone({
         />
       ) : (
         <div className="flex flex-col items-center gap-3">
-          <div className="animate-float rounded-blob bg-brand-400 p-5 shadow-clay">
+          <div className="animate-float rounded-blob bg-brand-400 p-6 shadow-clay">
             <Upload className="h-9 w-9 text-white" aria-hidden="true" />
           </div>
           <p className="text-lg font-bold text-ink">

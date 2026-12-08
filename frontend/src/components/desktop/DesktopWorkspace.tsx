@@ -137,7 +137,7 @@ export default function DesktopWorkspace() {
               type="button"
               onClick={adapt}
               disabled={!file || status === "loading"}
-              className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-400 px-5 py-4 text-lg font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+              className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-400 px-6 py-4 text-lg font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
             >
               {status === "loading" ? (
                 <>
@@ -156,7 +156,7 @@ export default function DesktopWorkspace() {
                 type="button"
                 onClick={reset}
                 aria-label="Сбросить загруженный файл"
-                className="flex items-center gap-2 rounded-2xl bg-white px-5 py-4 font-bold text-ink/60 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="flex items-center gap-2 rounded-2xl bg-white px-6 py-4 font-bold text-ink/60 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 Сбросить
@@ -165,7 +165,7 @@ export default function DesktopWorkspace() {
           </div>
 
           {/* Recent history */}
-          <div className="flex min-h-0 flex-1 flex-col rounded-blob bg-white p-5 shadow-clay-soft">
+          <div className="flex min-h-0 flex-1 flex-col rounded-blob bg-white p-6 shadow-clay-soft">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-ink">
               <History className="h-4 w-4 text-brand-500" aria-hidden="true" />
               Недавние
@@ -182,7 +182,7 @@ export default function DesktopWorkspace() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Поиск по истории"
                 aria-label="Поиск по истории"
-                className="w-full rounded-2xl bg-slate-100 py-2.5 pl-9 pr-3 text-sm font-semibold text-ink placeholder-ink/40 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="w-full rounded-2xl bg-slate-100 py-2 pl-9 pr-3 text-sm font-semibold text-ink placeholder-ink/40 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               />
             </div>
 
@@ -205,7 +205,7 @@ export default function DesktopWorkspace() {
                       type="button"
                       onClick={() => restore(h)}
                       aria-label={`Открыть адаптацию от ${formatDate(h.date)}`}
-                      className={`flex w-full flex-col gap-1.5 rounded-2xl border-2 p-3 text-left transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                      className={`flex w-full flex-col gap-2 rounded-2xl border-2 p-3 text-left transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                         active
                           ? "border-brand-300 bg-brand-50"
                           : "border-transparent bg-slate-50 hover:bg-brand-50/60"
@@ -221,7 +221,7 @@ export default function DesktopWorkspace() {
                           {chip.label}
                         </span>
                       </div>
-                      <p className="line-clamp-2 text-xs font-semibold leading-snug text-ink/70">
+                      <p className="line-clamp-2 text-xs font-semibold text-ink/70">
                         {h.preview || "Адаптированная страница"}
                       </p>
                     </button>
@@ -256,7 +256,7 @@ export default function DesktopWorkspace() {
 
             {status === "error" && (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                <div className="rounded-blob bg-red-100 p-5">
+                <div className="rounded-blob bg-red-100 p-6">
                   <AlertCircle
                     className="h-9 w-9 text-red-500"
                     aria-hidden="true"
@@ -267,7 +267,7 @@ export default function DesktopWorkspace() {
                   type="button"
                   onClick={adapt}
                   disabled={!file}
-                  className="rounded-2xl bg-brand-400 px-6 py-3 font-bold text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+                  className="rounded-2xl bg-brand-400 px-6 py-3 font-bold text-white shadow-clay transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
                 >
                   Попробовать снова
                 </button>
@@ -279,7 +279,7 @@ export default function DesktopWorkspace() {
                 <ResultTabs
                   result={result}
                   dictionaryGridClass="grid gap-4 md:grid-cols-3 2xl:grid-cols-4"
-                  cardsGridClass="grid gap-5 md:grid-cols-2 2xl:grid-cols-3"
+                  cardsGridClass="grid gap-6 md:grid-cols-2 2xl:grid-cols-3"
                 />
                 {result.audio_url && <AudioBar audioUrl={result.audio_url} />}
               </>
@@ -287,7 +287,7 @@ export default function DesktopWorkspace() {
 
             {status === "idle" && (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-                <div className="animate-float rounded-blob bg-brand-400 p-5 shadow-clay">
+                <div className="animate-float rounded-blob bg-brand-400 p-6 shadow-clay">
                   <Sparkles className="h-9 w-9 text-white" aria-hidden="true" />
                 </div>
                 <p className="text-lg font-bold text-ink/80">

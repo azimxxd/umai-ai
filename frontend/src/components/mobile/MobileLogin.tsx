@@ -105,13 +105,13 @@ export default function MobileLogin() {
       </div>
 
       <div
-        className={`flex w-full max-w-sm flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft ${
+        className={`flex w-full max-w-sm flex-col gap-6 rounded-blob bg-white p-6 shadow-clay-soft ${
           shake ? "animate-wiggle" : ""
         }`}
       >
         {/* Nick */}
         <label className="flex flex-col gap-2">
-          <span className="flex items-center gap-1.5 text-sm font-bold text-ink/60">
+          <span className="flex items-center gap-2 text-sm font-bold text-ink/60">
             <UserRound className="h-4 w-4" aria-hidden="true" />
             {t("login.nick.label")}
           </span>
@@ -192,7 +192,7 @@ export default function MobileLogin() {
 
         {mode === "recover" && (
           <label className="flex flex-col gap-2">
-            <span className="flex items-center gap-1.5 text-sm font-bold text-ink/60">
+            <span className="flex items-center gap-2 text-sm font-bold text-ink/60">
               <KeyRound className="h-4 w-4" aria-hidden="true" />
               {t("login.parentCode.recover.label")}
             </span>
@@ -270,7 +270,7 @@ export default function MobileLogin() {
           setGuest();
           router.push("/");
         }}
-        className="mt-2 rounded-2xl bg-white/70 px-5 py-2.5 text-sm font-bold text-ink/60 shadow-clay-soft transition hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        className="mt-2 rounded-2xl bg-white/70 px-6 py-2 text-sm font-bold text-ink/60 shadow-clay-soft transition hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
       >
         {t("login.guest")}
       </button>

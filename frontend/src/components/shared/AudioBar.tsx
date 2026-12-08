@@ -13,7 +13,7 @@ export default function AudioBar({ audioUrl }: { audioUrl: string }) {
   }, [audioUrl]);
 
   return (
-    <div className="m-4 flex items-center gap-3 rounded-blob bg-brand-500 px-5 py-4 shadow-clay">
+    <div className="m-4 flex items-center gap-3 rounded-blob bg-brand-500 px-6 py-4 shadow-clay">
       <div className="animate-wiggle rounded-2xl bg-white/25 p-2">
         <Volume2 className="h-5 w-5 text-white" aria-hidden="true" />
       </div>

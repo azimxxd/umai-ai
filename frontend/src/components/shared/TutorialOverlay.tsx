@@ -167,7 +167,7 @@ export default function TutorialOverlay() {
 
         <div className="flex flex-col gap-3 p-6">
           <h2 className="text-title font-bold text-ink">{t(slide.titleKey)}</h2>
-          <p className="text-sm font-semibold leading-relaxed text-ink/70">
+          <p className="text-sm font-semibold text-ink/70">
             {t(slide.bodyKey)}
           </p>
 
@@ -212,7 +212,7 @@ export default function TutorialOverlay() {
                 ref={primaryRef}
                 type="button"
                 onClick={isLast ? finish : next}
-                className="min-h-11 rounded-2xl bg-brand-400 px-5 py-2 text-sm font-bold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="min-h-11 rounded-2xl bg-brand-400 px-6 py-2 text-sm font-bold text-white shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 {isLast ? t("tutorial.start") : t("tutorial.next")}
               </button>

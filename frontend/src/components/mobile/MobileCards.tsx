@@ -105,63 +105,60 @@ function HubSectionCard({
   expanded: boolean;
   onToggle: () => void;
 }) {
+  const { t } = useLang();
   const Icon = section.icon;
   const style = SECTION_STYLE[section.tone];
   const panelId = `activity-panel-${section.id}`;
 
   return (
     <article
-      className={`group relative overflow-hidden rounded-blob bg-white shadow-clay-soft transition duration-300 hover:-translate-y-0.5 hover:shadow-clay ${
+      className={`group relative overflow-hidden rounded-3xl bg-white shadow-clay-soft transition duration-300 hover:-translate-y-0.5 hover:shadow-clay ${
         expanded ? `ring-4 ${style.ring}` : ""
       } ${expanded && section.actions.length > 2 ? "lg:col-span-2" : ""}`}
     >
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105"
-        style={{ backgroundImage: `url(${ACTIVITY_ART[section.art]})` }}
-      />
-      <span aria-hidden="true" className="card-art-scrim absolute inset-0" />
       <button
         type="button"
         aria-expanded={expanded}
         aria-controls={panelId}
         onClick={onToggle}
-        className="relative z-10 flex min-h-[11rem] w-full flex-col justify-between p-5 text-left transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        className="flex min-h-44 w-full items-stretch gap-4 p-4 text-left transition active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-brand-300"
       >
-        <span className="flex items-start justify-between gap-4">
-          <span className="flex min-w-0 items-start gap-3">
-            <span className={`inline-flex rounded-2xl p-2.5 ${style.icon}`}>
+        <span className="flex min-w-0 flex-1 flex-col justify-between gap-4 p-2">
+          <span className="flex min-w-0 flex-col gap-3">
+            <span className={`inline-flex w-fit rounded-xl p-2 ${style.icon}`}>
               <Icon className="h-5 w-5" aria-hidden="true" />
             </span>
-            <span className="min-w-0">
-              <span className="block text-heading font-bold text-ink">
-                {section.title}
-              </span>
-              <span className="mt-1 block max-w-[13rem] text-sm font-semibold leading-snug text-ink/70">
-                {section.description}
-              </span>
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="heading-6 block text-ink">{section.title}</span>
+              <span className="body-6 block text-ink/60">{section.description}</span>
             </span>
           </span>
-          <ChevronDown
-            className={`h-5 w-5 shrink-0 ${style.text} transition ${
-              expanded ? "rotate-180" : ""
-            }`}
-            aria-hidden="true"
-          />
+          <span className={`button-sm inline-flex items-center gap-1 ${style.text}`}>
+            {expanded ? t("cards.hide") : t("cards.open")}
+            <ChevronDown
+              className={`h-4 w-4 transition-transform duration-300 ${expanded ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            />
+          </span>
         </span>
+        <span
+          aria-hidden="true"
+          className="w-32 shrink-0 rounded-lg bg-paper bg-cover bg-center transition-transform duration-500 group-hover:-translate-y-0.5 sm:w-44"
+          style={{ backgroundImage: `url(${ACTIVITY_ART[section.art]})` }}
+        />
       </button>
 
       <div
         id={panelId}
         aria-hidden={!expanded}
-        className={`relative z-10 grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${
+        className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none ${
           expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
         }`}
       >
         <div
           className={`overflow-hidden ${expanded ? "" : "pointer-events-none"}`}
         >
-          <div className="card-art-panel border-t p-4 backdrop-blur-md">
+          <div className="m-4 mt-0 rounded-lg bg-paper p-3">
             {section.id === "speech" ? (
               <SpeechSoundControl>
                 <ActionGrid section={section} />
@@ -266,17 +263,17 @@ export default function MobileCards({ hideNav = false }: { hideNav?: boolean }) 
 
   return (
     <>
-      <main className="bg-confetti mx-auto flex min-h-screen max-w-5xl flex-col gap-5 p-6">
-        <header className="flex items-center gap-3 rounded-blob bg-white px-5 py-4 shadow-clay-soft">
+      <main id="main" className="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 p-4 sm:p-8">
+        <header className="flex items-center gap-3">
           <Link
             href="/"
-            className="rounded-2xl bg-brand-50 p-2.5 text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-ink shadow-clay-soft transition hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             aria-label={t("cards.backHome")}
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </Link>
           <div>
-            <h1 className="text-lg font-bold text-ink">{t("cards.title")}</h1>
+            <h1 className="heading-4 text-ink">{t("cards.title")}</h1>
           </div>
         </header>
 

@@ -46,7 +46,7 @@ export default function AdaptModeSwitch({
             aria-checked={mode === value}
             title={t(value === "understand" ? "workspace.mode.understandHint" : "workspace.mode.learnHint")}
             onClick={() => onChange(value)}
-            className={`flex-1 rounded-full px-3 py-1.5 text-sm font-bold tracking-wide transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+            className={`flex-1 rounded-full px-3 py-2 text-sm font-bold tracking-wide transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
               mode === value
                 ? "bg-brand-500 text-white shadow-clay-soft"
                 : "text-ink/60 hover:bg-brand-100"
@@ -56,7 +56,7 @@ export default function AdaptModeSwitch({
           </button>
         ))}
       </div>
-      <p className="mt-1.5 px-1 text-xs font-semibold text-ink/50">
+      <p className="mt-2 px-1 text-xs font-semibold text-ink/50">
         {t(mode === "understand" ? "workspace.mode.understandHint" : "workspace.mode.learnHint")}
       </p>
     </div>

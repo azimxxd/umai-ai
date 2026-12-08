@@ -53,15 +53,15 @@ export default function ProgressPath({
           }}
         />
         {showLevel && !compact && (
-          <span className="flex items-center gap-1.5 rounded-full bg-sunny-400 px-3 py-1 text-xs font-bold text-ink-fixed shadow-clay-sunny">
+          <span className="flex items-center gap-2 rounded-full bg-sunny-400 px-3 py-1 text-xs font-bold text-ink-fixed shadow-clay-sunny">
             <Star className="h-3.5 w-3.5 fill-ink/80" aria-hidden="true" />
             {t("home.level", { level })}
           </span>
         )}
       </div>
 
-      <div className={`flex flex-1 flex-col gap-1.5 ${compact ? "" : "items-center"}`}>
-        <div className="flex items-center gap-1.5">
+      <div className={`flex flex-1 flex-col gap-2 ${compact ? "" : "items-center"}`}>
+        <div className="flex items-center gap-2">
           {Array.from({ length: PAGES_PER_LEVEL }, (_, i) => {
             const filled = i < stepsCompleted;
             const isNext = i === stepsCompleted;

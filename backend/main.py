@@ -63,6 +63,7 @@ from services import llm, ocr, reading_profile, retention, stt, tts, word_drill
 from services.validation import (
     apply_faith_fixes,
     drop_unanswerable_questions,
+    drop_ungrounded_items,
     format_crit_hint,
     format_faith_hint,
     validate_adaptation,
@@ -315,6 +316,11 @@ async def adapt(
     if faith_issues:
         pedagogy = drop_unanswerable_questions(pedagogy)
         issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
+    if fallback_reason is None:
+        cleaned_ped = drop_ungrounded_items(corrected_source, pedagogy)
+        if cleaned_ped is not pedagogy:
+            pedagogy = cleaned_ped
+            issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
     retried = retry_hint is not None
     crit_count = sum(1 for issue in issues if issue.severity == "crit")
     logger.info(

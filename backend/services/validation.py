@@ -41,8 +41,8 @@ def _normalize_number_token(token: str) -> str:
 
 
 def _normalize_search_text(text: str) -> str:
-    """lower + strip punctuation + collapse whitespace, for substring checks."""
-    text = text.lower()
+    """lower + ё->е + strip punctuation + collapse whitespace, for substring checks."""
+    text = text.lower().replace("ё", "е")
     text = _PUNCT_RE.sub(" ", text)
     return re.sub(r"\s+", " ", text).strip()
 
@@ -171,6 +171,19 @@ def _normalize_kz_stem(word: str) -> str:
     return w
 
 
+def _term_matches_source(source_words: list[str], term: str) -> bool:
+    term_words = _WORD_RE.findall(term.lower())
+    stems = []
+    for word in term_words:
+        norm = _normalize_kz_stem(word)
+        stem_len = max(3, min(len(norm) - 1, 5)) if len(norm) >= 4 else len(norm)
+        stems.append(norm[:stem_len])
+    return bool(stems) and any(
+        all(word.startswith(stem) for word, stem in zip(source_words[i:i + len(stems)], stems))
+        for i in range(len(source_words) - len(stems) + 1)
+    )
+
+
 def _check_term_not_in_source(corrected_source: str, key_terms: list) -> Issue | None:
     source_words = [_normalize_kz_stem(w) for w in _WORD_RE.findall(corrected_source.lower())]
     bad = []
@@ -178,16 +191,7 @@ def _check_term_not_in_source(corrected_source: str, key_terms: list) -> Issue |
         term = getattr(item, "term", None)
         if not term:
             continue
-        term_words = _WORD_RE.findall(term.lower())
-        stems = []
-        for word in term_words:
-            norm = _normalize_kz_stem(word)
-            stem_len = max(3, min(len(norm) - 1, 5)) if len(norm) >= 4 else len(norm)
-            stems.append(norm[:stem_len])
-        if not stems or not any(
-            all(word.startswith(stem) for word, stem in zip(source_words[i:i + len(stems)], stems))
-            for i in range(len(source_words) - len(stems) + 1)
-        ):
+        if not _term_matches_source(source_words, term):
             bad.append(term)
     if not bad:
         return None
@@ -222,6 +226,30 @@ def drop_unanswerable_questions(ped):
     if len(kept) == len(questions):
         return ped
     return ped.model_copy(update={"questions": kept})
+
+
+def drop_ungrounded_items(corrected_source: str, ped: LLMPedagogy) -> LLMPedagogy:
+    """After retry, drop only questions with bad evidence or ungrounded terms
+    instead of discarding the whole simplified lesson."""
+    source_norm = _normalize_search_text(corrected_source or "")
+    source_words = [_normalize_kz_stem(w) for w in _WORD_RE.findall((corrected_source or "").lower())]
+
+    questions = getattr(ped, "questions", None) or []
+    kept_questions = [
+        q for q in questions
+        if not getattr(q, "evidence", None)
+        or _normalize_search_text(q.evidence or "") in source_norm
+    ]
+
+    key_terms = getattr(ped, "key_terms", None) or []
+    kept_terms = [
+        t for t in key_terms
+        if not getattr(t, "term", None) or _term_matches_source(source_words, t.term)
+    ]
+
+    if len(kept_questions) == len(questions) and len(kept_terms) == len(key_terms):
+        return ped
+    return ped.model_copy(update={"questions": kept_questions, "key_terms": kept_terms})
 
 
 def _check_options_missing_answer(questions: list) -> Issue | None:

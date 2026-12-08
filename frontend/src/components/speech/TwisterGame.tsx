@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { Mic, Square, ThumbsUp, RotateCcw, Sparkles, Star, Volume2 } from "@/components/icons";
+import { Mic, Square, ThumbsUp, RotateCcw, Sparkles, Volume2 } from "@/components/icons";
 import { API_URL, ApiError } from "@/lib/api";
 import { getReadingSettings, postTTS } from "@/lib/reading";
 import { getToken } from "@/lib/auth";
@@ -21,14 +20,16 @@ import {
   saveSpeechSettings,
 } from "@/lib/speechSettings";
 import { useLang } from "@/lib/i18n";
+import GameResult from "@/components/shared/GameResult";
+import SpeechProgress from "./SpeechProgress";
 import SoundPicker from "@/components/speech/SoundPicker";
 
 const SESSION_SIZE = 5;
 const MAX_ATTEMPTS = 3;
 const FONT_SIZE_CLASS: Record<1 | 2 | 3, string> = {
-  1: "text-2xl",
-  2: "text-3xl",
-  3: "text-4xl",
+  1: "heading-5",
+  2: "heading-4",
+  3: "heading-3",
 };
 
 /** Fisher-Yates shuffle, returns a new array. */
@@ -61,65 +62,6 @@ function starsFor(avgAccuracy: number): 1 | 2 | 3 {
   if (avgAccuracy >= 0.8) return 3;
   if (avgAccuracy >= 0.6) return 2;
   return 1;
-}
-
-/** Lightweight CSS/emoji confetti burst — mirrors QuizGame's inline version. */
-function ConfettiBurst() {
-  const pieces = useMemo(
-    () =>
-      Array.from({ length: 16 }, (_, i) => ({
-        id: i,
-        left: Math.round(Math.random() * 100),
-        delay: Math.round(Math.random() * 300),
-        duration: 1300 + Math.round(Math.random() * 800),
-        emoji: ["🎉", "⭐", "✨", "🎊"][i % 4],
-        size: 15 + Math.round(Math.random() * 12),
-      })),
-    [],
-  );
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      {pieces.map((p) => (
-        <span
-          key={p.id}
-          className="twister-confetti-piece"
-          style={{
-            left: `${p.left}%`,
-            fontSize: `${p.size}px`,
-            animationDelay: `${p.delay}ms`,
-            animationDuration: `${p.duration}ms`,
-          }}
-        >
-          {p.emoji}
-        </span>
-      ))}
-      <style jsx>{`
-        .twister-confetti-piece {
-          position: absolute;
-          top: -10%;
-          animation-name: twister-confetti-fall;
-          animation-timing-function: ease-in;
-          animation-fill-mode: forwards;
-        }
-        @keyframes twister-confetti-fall {
-          0% {
-            transform: translateY(0) rotate(0deg);
-            opacity: 1;
-          }
-          100% {
-            transform: translateY(420px) rotate(340deg);
-            opacity: 0;
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .twister-confetti-piece {
-            animation: none;
-            opacity: 0;
-          }
-        }
-      `}</style>
-    </div>
-  );
 }
 
 export default function TwisterGame() {
@@ -324,7 +266,7 @@ export default function TwisterGame() {
         body: JSON.stringify({ sound, language: lang }),
       });
       if (res.status === 429) {
-        setMoreError(t("twister.aiBusy"));
+        setMoreError(t("twister.aiFailed"));
         return;
       }
       if (!res.ok) {
@@ -358,9 +300,11 @@ export default function TwisterGame() {
     return (
       <section
         aria-busy="true"
-        className="flex flex-1 items-center justify-center rounded-blob bg-white p-10 shadow-clay-soft"
+        className="space-y-4 rounded-blob bg-white p-6 shadow-clay-soft"
       >
-        <div className="h-16 w-16 animate-pulse rounded-blob bg-brand-100" />
+        <div aria-hidden="true" className="h-3 w-24 rounded bg-brand-100" />
+        <div aria-hidden="true" className="h-24 rounded-2xl bg-brand-50" />
+        <div aria-hidden="true" className="h-12 rounded-xl bg-brand-100" />
       </section>
     );
   }
@@ -383,12 +327,12 @@ export default function TwisterGame() {
     return (
       <section
         aria-label={t("twister.empty.aria")}
-        className="flex flex-1 flex-col items-center justify-center gap-4 rounded-blob bg-white p-10 text-center shadow-clay-soft"
+        className="flex flex-col items-center justify-center gap-4 rounded-blob bg-white p-6 sm:p-10 text-center shadow-clay-soft"
       >
-        <p className="text-lg font-bold text-ink/80">
+        <p className="heading-6 text-ink/80">
           {t("twister.empty.title")}
         </p>
-        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
+        <p className="max-w-xs body-3 text-ink/60">
           {t("twister.empty.body")}
         </p>
         <button
@@ -398,7 +342,7 @@ export default function TwisterGame() {
             setQueue([]);
             setNeedsSoundPicker(true);
           }}
-          className="inline-flex items-center gap-2 rounded-2xl bg-coral-400 px-6 py-3 text-base font-bold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+          className="min-h-12 inline-flex items-center gap-2 rounded-2xl bg-brand-500 px-6 py-3 button-md text-white shadow-clay-soft motion-safe:transition-transform hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
         >
           {t("twister.empty.select")}
         </button>
@@ -414,61 +358,26 @@ export default function TwisterGame() {
         : 0;
     const stars = starsFor(avg);
     return (
-      <section
-        aria-label={t("twister.result.aria")}
-        className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
-      >
-        {stars >= 2 && <ConfettiBurst />}
-        <div className="rounded-blob bg-coral-400 p-5 shadow-clay-coral">
-          <Sparkles className="h-10 w-10 text-white" aria-hidden="true" />
-        </div>
-        <div className="flex items-center gap-2" role="img" aria-label={t("twister.stars.aria", { stars })}>
-          {[1, 2, 3].map((n) => (
-            <Star
-              key={n}
-              className={`h-10 w-10 ${
-                n <= stars ? "fill-sunny-400 text-sunny-500" : "fill-slate-200 text-slate-200"
-              }`}
-              aria-hidden="true"
-            />
-          ))}
-        </div>
-        <p className="text-lg font-bold text-ink/80">
-          {stars === 3
-            ? t("twister.result.3")
-            : stars === 2
-              ? t("twister.result.2")
-              : t("twister.result.1")}
-        </p>
-        {moreError && (
-          <p className="max-w-xs text-sm font-semibold text-ink/60">{moreError}</p>
-        )}
-        <div className="flex w-full flex-col gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={restart}
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
-          >
-            <RotateCcw className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
-            {t("speech.common.again")}
-          </button>
-          <button
-            type="button"
-            onClick={fetchMore}
-            disabled={fetchingMore}
-            className="flex-1 rounded-2xl bg-coral-400 px-6 py-3 text-base font-bold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
-          >
-            <Sparkles className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
-            {fetchingMore ? t("twister.more.loading") : t("twister.more")}
-          </button>
-          <Link
-            href="/cards"
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
-          >
-            {t("speech.common.back")}
-          </Link>
-        </div>
-      </section>
+      <GameResult
+        stars={stars}
+        onRepeat={restart}
+        exitHref="/cards"
+        labels={{ title: t(`twister.result.${stars}`), again: t("speech.common.again") }}
+        primaryAction={
+          <>
+            {moreError && <p role="status" className="body-4 text-coral-600">{moreError}</p>}
+            <button
+              type="button"
+              onClick={fetchMore}
+              disabled={fetchingMore}
+              className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2 button-md text-white transition-transform hover:bg-brand-600 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100"
+            >
+              <Sparkles className="h-4 w-4" />
+              {fetchingMore ? t("twister.more.loading") : t("twister.more")}
+            </button>
+          </>
+        }
+      />
     );
   }
 
@@ -476,25 +385,19 @@ export default function TwisterGame() {
   return (
     <section
       aria-label={t("twister.aria")}
-      className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
+      className="flex flex-col gap-6 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6"
     >
-      <div className="flex flex-col gap-1 text-sm font-bold text-ink/70">
-        <span>{t("twister.status", { current: index + 1, total: queue.length })}</span>
-        {attempt > 1 && (
-          <span className="text-utility font-bold text-ink/60">
-            {t("twister.gentleAttempt", { attempt, max: MAX_ATTEMPTS })}
-          </span>
-        )}
-      </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
-        <div
-          className="h-full rounded-full bg-coral-400 transition-all duration-300"
-          style={{ width: `${Math.round((index / queue.length) * 100)}%` }}
-        />
-      </div>
+      <SpeechProgress
+        label={t("twister.status", { current: index + 1, total: queue.length })}
+        completed={index}
+        total={queue.length}
+      />
+      {attempt > 1 && (
+        <p className="caption-2 text-ink/70">{t("twister.gentleAttempt", { attempt, max: MAX_ATTEMPTS })}</p>
+      )}
 
-      <div className="flex flex-col items-center gap-3 rounded-blob bg-coral-50 px-6 py-8 text-center shadow-clay-soft">
-        <p className={`${FONT_SIZE_CLASS[fontSize]} font-bold leading-snug text-ink`}>
+      <div className="flex flex-col items-center gap-3 rounded-2xl bg-brand-50 px-4 py-8 text-center shadow-clay-soft">
+        <p className={`${FONT_SIZE_CLASS[fontSize]} text-ink`}>
           {targetWords.map((w, i) => (
             <span
               key={i}
@@ -507,18 +410,18 @@ export default function TwisterGame() {
       </div>
 
       {feedback && (
-        <p className="text-center text-base font-bold text-coral-600">{feedback}</p>
+        <p role="status" className="text-center body-1 text-ink">{feedback}</p>
       )}
       {micError && (
-        <p className="text-center text-sm font-semibold text-ink/60">{micError}</p>
+        <p className="text-center body-4 text-ink/60">{micError}</p>
       )}
       {voiceState === "guest" && (
-        <p className="text-center text-sm font-semibold text-ink/60">
+        <p className="text-center body-4 text-ink/60">
           {t("twister.guest")}
         </p>
       )}
       {voiceState === "error" && (
-        <p className="text-center text-sm font-semibold text-ink/60">
+        <p className="text-center body-4 text-ink/60">
           {t("twister.voiceError")}
         </p>
       )}
@@ -528,7 +431,7 @@ export default function TwisterGame() {
           type="button"
           onClick={() => playReference()}
           disabled={voiceState === "loading"}
-          className="flex-1 rounded-2xl bg-coral-50 px-6 py-4 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+          className="min-h-12 flex-1 rounded-2xl bg-sky-50 px-4 py-3 button-md text-ink motion-safe:transition-transform hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-60 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100"
         >
           <Volume2 className="mr-2 inline h-5 w-5" aria-hidden="true" />
           {voiceState === "loading" ? t("twister.listen.loading") : t("twister.listen")}
@@ -539,7 +442,7 @@ export default function TwisterGame() {
             <button
               type="button"
               onClick={stopListening}
-              className="flex-1 rounded-2xl bg-coral-100 px-6 py-4 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="min-h-12 flex-1 rounded-2xl bg-brand-100 px-6 py-4 button-md text-brand-700 motion-safe:transition-transform hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
             >
               <Square className="mr-2 inline h-5 w-5" aria-hidden="true" />
               {t("twister.stop")}
@@ -548,7 +451,7 @@ export default function TwisterGame() {
             <button
               type="button"
               onClick={startListening}
-              className="flex-1 rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="min-h-12 flex-1 rounded-2xl bg-brand-500 px-6 py-4 button-md text-white shadow-clay-soft motion-safe:transition-transform hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
             >
               <Mic className="mr-2 inline h-5 w-5" aria-hidden="true" />
               {t("twister.try")}
@@ -560,21 +463,21 @@ export default function TwisterGame() {
               <button
                 type="button"
                 onClick={() => selfAssess(true)}
-                className="flex-1 rounded-2xl bg-coral-400 px-4 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+                className="min-h-12 flex-1 rounded-2xl bg-brand-500 px-4 py-4 button-md text-white shadow-clay-soft motion-safe:transition-transform hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
               >
-                <ThumbsUp className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
+                <ThumbsUp className="mr-2 inline h-4 w-4" aria-hidden="true" />
                 {t("twister.self.good")}
               </button>
               <button
                 type="button"
                 onClick={() => selfAssess(false)}
-                className="flex-1 rounded-2xl bg-slate-100 px-4 py-4 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+                className="min-h-12 flex-1 rounded-2xl bg-brand-50 px-4 py-4 button-md text-ink/70 motion-safe:transition-transform hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
               >
-                <RotateCcw className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
+                <RotateCcw className="mr-2 inline h-4 w-4" aria-hidden="true" />
                 {t("twister.self.retry")}
               </button>
             </div>
-            <p className="text-center text-utility font-semibold text-ink/60">
+            <p className="text-center caption-3 text-ink/60">
               {t("twister.noMic")}
             </p>
           </div>

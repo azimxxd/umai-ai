@@ -1,56 +1,49 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Repeat } from "@/components/icons";
 import type { Flashcard } from "@/lib/api";
 import { recordFlip } from "@/lib/profile";
 
-export default function FlipCard({
+export function FlipCardButton({
   card,
-  index,
+  flipped,
+  onFlip,
 }: {
   card: Flashcard;
-  index: number;
+  flipped: boolean;
+  onFlip: () => void;
 }) {
-  const [flipped, setFlipped] = useState(false);
-  const countedRef = useRef(false);
   return (
     <button
       type="button"
       aria-pressed={flipped}
-      aria-label={`Карточка ${index + 1}: ${flipped ? "ответ" : "вопрос"}. Нажмите, чтобы перевернуть.`}
-      onClick={() => {
-        if (!countedRef.current) {
-          countedRef.current = true;
-          recordFlip();
-        }
-        setFlipped((f) => !f);
-      }}
-      className={`flip-card h-48 w-full text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-        flipped ? "flipped" : ""
-      }`}
+      onClick={onFlip}
+      className={`flex min-h-48 w-full flex-col justify-between gap-4 rounded-2xl p-4 text-left motion-safe:transition-transform motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 sm:p-6 ${flipped ? "bg-brand-50 hover:bg-brand-100" : "bg-white hover:bg-brand-50"}`}
     >
-      <div className="flip-card-inner relative h-full w-full">
-        <div className="flip-card-face absolute inset-0 flex flex-col justify-between rounded-blob bg-brand-400 p-5 shadow-clay">
-          <p className="text-xs font-bold uppercase tracking-widest text-white/90">
-            Вопрос
-          </p>
-          <p className="text-lg font-bold leading-snug text-white">
-            {card.question}
-          </p>
-          <p className="text-xs font-bold text-white/90">
-            Нажми, чтобы увидеть ответ
-          </p>
-        </div>
-        <div className="flip-card-face flip-card-back absolute inset-0 flex flex-col justify-between rounded-blob bg-sunny-400 p-5 shadow-clay-sunny">
-          <p className="text-xs font-bold uppercase tracking-widest text-ink-fixed/60">
-            Ответ
-          </p>
-          <p className="text-lg font-bold leading-snug text-ink-fixed">
-            {card.answer}
-          </p>
-          <p className="text-xs font-bold text-ink-fixed/60">Нажми, чтобы вернуться</p>
-        </div>
-      </div>
+      <span className="caption-1 text-brand-700">{flipped ? "Ответ" : "Вопрос"}</span>
+      <span className="heading-6 block w-full break-words text-ink" aria-live="polite">
+        {flipped ? card.answer : card.question}
+      </span>
+      <span className="flex items-center gap-2 caption-2 text-ink/70">
+        <Repeat className="h-4 w-4 shrink-0" />
+        {flipped ? "Нажми, чтобы вернуться" : "Нажми, чтобы увидеть ответ"}
+      </span>
     </button>
   );
+}
+
+export default function FlipCard({ card }: { card: Flashcard; index: number }) {
+  const [flipped, setFlipped] = useState(false);
+  const countedRef = useRef(false);
+
+  function handleFlip() {
+    if (!countedRef.current) {
+      countedRef.current = true;
+      recordFlip();
+    }
+    setFlipped((value) => !value);
+  }
+
+  return <FlipCardButton card={card} flipped={flipped} onFlip={handleFlip} />;
 }

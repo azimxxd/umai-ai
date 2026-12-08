@@ -6,11 +6,19 @@ import DesktopShell from "@/components/desktop/DesktopShell";
 
 export default function Page() {
   const device = useDevice();
-  if (!device) return <div className="min-h-screen" aria-busy="true" />;
+  if (!device) {
+    return (
+      <main aria-busy="true" className="mx-auto max-w-5xl space-y-4 px-4 py-6 sm:px-6">
+        <div aria-hidden="true" className="h-8 w-24 rounded-lg bg-brand-100" />
+        <div aria-hidden="true" className="grid gap-4 sm:grid-cols-2">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="h-24 rounded-2xl bg-white" />
+          ))}
+        </div>
+      </main>
+    );
+  }
   if (device === "mobile") return <MobileCards />;
-  // Desktop variant of this screen isn't in this phase — reuse the activity
-  // hub inside the desktop chrome (sidebar nav instead of the
-  // mobile BottomNav, which would otherwise float over desktop content).
   return (
     <DesktopShell>
       <div className="mx-auto max-w-6xl">

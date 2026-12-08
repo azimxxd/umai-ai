@@ -23,6 +23,7 @@ import { PICTURES } from "@/data/speech/pictures";
 import PictureCard from "@/components/shared/PictureCard";
 import TileTray from "@/components/shared/TileTray";
 import GameResult from "@/components/shared/GameResult";
+import SpeechProgress from "./SpeechProgress";
 
 const SESSION_SIZE = 5;
 
@@ -172,10 +173,10 @@ export default function LettersGame() {
     return (
       <section
         aria-label={t("letters.empty.aria")}
-        className="flex flex-1 flex-col items-center justify-center gap-4 rounded-blob bg-white p-10 text-center shadow-clay-soft"
+        className="flex flex-col items-center justify-center gap-4 rounded-blob bg-white p-6 sm:p-10 text-center shadow-clay-soft"
       >
-        <p className="text-lg font-bold text-ink/80">{t("letters.empty.title")}</p>
-        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
+        <p className="heading-6 text-ink/80">{t("letters.empty.title")}</p>
+        <p className="max-w-xs body-3 text-ink/60">
           {t("letters.empty.body")}
         </p>
       </section>
@@ -211,25 +212,21 @@ export default function LettersGame() {
   return (
     <section
       aria-label={t("letters.aria")}
-      className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
+      className="flex flex-col gap-6 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6"
     >
-      <div className="flex flex-col gap-1 text-sm font-bold text-ink/70">
-        <span>{t("letters.status", { current: index + 1, total: queue.length })}</span>
-      </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
-        <div
-          className="h-full rounded-full bg-coral-400 transition-all duration-300"
-          style={{ width: `${Math.round((index / queue.length) * 100)}%` }}
-        />
-      </div>
+      <SpeechProgress
+        label={t("letters.status", { current: index + 1, total: queue.length })}
+        completed={index}
+        total={queue.length}
+      />
 
       <div className="flex flex-col items-center gap-3">
-        <PictureCard word={current} onSpeak={() => tts.play(current)} size="lg" />
+        <PictureCard word={current} size="lg" />
         <button
           type="button"
           onClick={() => tts.play(current)}
           disabled={tts.loading}
-          className="inline-flex items-center gap-2 rounded-2xl bg-coral-50 px-5 py-3 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+          className="min-h-12 inline-flex items-center gap-2 rounded-2xl bg-sky-50 px-4 py-3 button-md text-ink motion-safe:transition-transform hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-60 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100"
         >
           <Volume2 className="h-5 w-5" aria-hidden="true" />
           {tts.loading ? t("letters.listen.loading") : t("voice.listen")}
@@ -244,7 +241,7 @@ export default function LettersGame() {
             ariaLabel={t("letters.tray.aria")}
           />
           {hint && (
-            <p className="text-center text-base font-bold text-coral-600">
+            <p role="status" className="text-center body-1 text-coral-600">
               {t("letters.hint.retry")}
             </p>
           )}
@@ -252,7 +249,7 @@ export default function LettersGame() {
             <button
               type="button"
               onClick={retrySameWord}
-              className="inline-flex items-center justify-center gap-2 self-center rounded-2xl bg-slate-100 px-6 py-3 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="min-h-12 inline-flex items-center justify-center gap-2 self-center rounded-2xl bg-brand-50 px-6 py-3 button-md text-ink/70 motion-safe:transition-transform hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               {t("letters.hint.tryAgain")}
@@ -263,7 +260,7 @@ export default function LettersGame() {
 
       {phase === "say" && (
         <div className="flex flex-col items-center gap-4">
-          <p className="text-center text-lg font-bold text-ink">
+          <p className="text-center heading-6 text-ink">
             {t("letters.say.prompt", { word: current })}
           </p>
 
@@ -272,17 +269,17 @@ export default function LettersGame() {
               <button
                 type="button"
                 onClick={voice.listening ? voice.stop : voice.start}
-                className="w-full max-w-xs rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+                className="min-h-12 w-full max-w-xs rounded-2xl bg-brand-500 px-6 py-4 button-md text-white shadow-clay-soft motion-safe:transition-transform hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
               >
                 {voice.listening ? t("voice.stop") : t("voice.tryIt")}
               </button>
               {voice.listening && (
-                <p className="text-center text-sm font-semibold text-ink/60">
+                <p className="text-center body-4 text-ink/60">
                   {t("voice.listening")}
                 </p>
               )}
               {voice.error && (
-                <p className="text-center text-sm font-semibold text-ink/60">{voice.error}</p>
+                <p className="text-center body-4 text-ink/60">{voice.error}</p>
               )}
             </div>
           ) : (
@@ -291,21 +288,21 @@ export default function LettersGame() {
                 <button
                   type="button"
                   onClick={() => voice.confirmSelf(true)}
-                  className="flex-1 rounded-2xl bg-coral-400 px-4 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+                  className="min-h-12 flex-1 rounded-2xl bg-brand-500 px-4 py-4 button-md text-white shadow-clay-soft motion-safe:transition-transform hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
                 >
-                  <ThumbsUp className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
+                  <ThumbsUp className="mr-2 inline h-4 w-4" aria-hidden="true" />
                   {t("voice.self.ok")}
                 </button>
                 <button
                   type="button"
                   onClick={() => voice.confirmSelf(false)}
-                  className="flex-1 rounded-2xl bg-slate-100 px-4 py-4 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+                  className="min-h-12 flex-1 rounded-2xl bg-brand-50 px-4 py-4 button-md text-ink/70 motion-safe:transition-transform hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
                 >
-                  <RotateCcw className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
+                  <RotateCcw className="mr-2 inline h-4 w-4" aria-hidden="true" />
                   {t("voice.self.retry")}
                 </button>
               </div>
-              <p className="text-center text-utility font-semibold text-ink/60">
+              <p className="text-center caption-3 text-ink/60">
                 {t("voice.noMic")}
               </p>
             </div>

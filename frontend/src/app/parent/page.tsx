@@ -15,7 +15,14 @@ export default function ParentPage() {
     setAuthed(isParentAuthed());
   }, []);
 
-  if (!mounted) return null;
+  if (!mounted) {
+    return (
+      <main aria-busy="true" className="mx-auto w-full max-w-sm space-y-4 px-4 py-8">
+        <div aria-hidden="true" className="mx-auto h-8 w-48 rounded-lg bg-brand-100" />
+        <div aria-hidden="true" className="h-48 rounded-blob bg-white" />
+      </main>
+    );
+  }
 
   return authed ? (
     <ParentDashboard onLogout={() => setAuthed(false)} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -10,7 +10,6 @@ import {
   Minus,
   Repeat,
   ShieldCheck,
-  Sparkles,
   TrendingDown,
   TrendingUp,
 } from "@/components/icons";
@@ -23,14 +22,10 @@ import {
   getParentOverview,
   getScreening,
   type ParentOverview,
+  type Recommendation,
   type Screening,
 } from "@/lib/parentApi";
-import {
-  clearParentNick,
-  clearParentToken,
-  getParentNick,
-  getParentToken,
-} from "@/lib/parentAuth";
+import { clearParentNick, clearParentToken, getParentToken } from "@/lib/parentAuth";
 import Avatar from "@/components/shared/Avatar";
 
 const ACTIVITY_WINDOW_DAYS = 21;
@@ -81,435 +76,166 @@ function formatCreatedAt(iso: string): string {
 }
 
 const TREND_UI = {
-  up: { Icon: TrendingUp, label: "растёт", color: "text-mint-600" },
-  flat: { Icon: Minus, label: "стабильна", color: "text-sky-600" },
+  up: { Icon: TrendingUp, label: "растёт", color: "text-mint-700" },
+  flat: { Icon: Minus, label: "стабильна", color: "text-ink/70" },
   down: { Icon: TrendingDown, label: "снижается", color: "text-coral-600" },
 } as const;
 
-const LEVEL_UI = {
-  beginner: {
-    key: "parent.profile.level.beginner",
-    className: "bg-brand-50 text-brand-600",
-  },
-  growing: {
-    key: "parent.profile.level.growing",
-    className: "bg-sky-50 text-sky-600",
-  },
-  confident: {
-    key: "parent.profile.level.confident",
-    className: "bg-mint-50 text-mint-600",
-  },
-} as const;
+const panel = "flex min-w-0 flex-col gap-4 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6";
+const control = "flex min-h-12 items-center justify-center rounded-xl px-4 py-2 button-sm motion-safe:transition-transform motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100";
+const field = "min-h-12 min-w-0 rounded-xl border border-brand-200 bg-white px-3 py-2 body-3 text-ink hover:border-brand-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-60";
 
-/** Small metric tile used inside the screening grid. */
-function MetricCard({
-  title,
-  icon,
-  children,
-}: {
-  title: string;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
+function Metric({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 rounded-2xl bg-brand-50/60 p-4">
-      <div className="flex items-center gap-1.5 text-utility font-bold uppercase tracking-wide text-ink/60">
-        {icon}
-        {title}
-      </div>
-      {children}
+    <div className="min-w-0 space-y-2 rounded-xl bg-brand-50 p-3">
+      <dt className="caption-2 text-ink/70">{label}</dt>
+      <dd className="title-1 break-words text-ink">{children}</dd>
     </div>
   );
 }
 
-/** Reading-fluency profile card (WCPM, accuracy, missed words/letters).
- * Loads independently of the overview via the parent token. */
-function ReadingProfileSection() {
+function SectionSkeleton({ label }: { label: string }) {
+  return (
+    <div aria-busy="true" aria-label={label} className="space-y-3">
+      <div aria-hidden="true" className="h-3 w-24 rounded bg-brand-100" />
+      <div aria-hidden="true" className="h-16 rounded-xl bg-brand-50" />
+    </div>
+  );
+}
+
+function ReadingProfileDetails({ profile, error }: { profile: ReadingProfile | null; error: string }) {
   const { t } = useLang();
-  const [data, setData] = useState<ReadingProfile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await getReadingProfile(getParentToken() ?? "");
-        if (!cancelled) setData(res);
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : "Не удалось загрузить профиль чтения.",
-          );
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const trend = data?.wcpm_trend ? TREND_UI[data.wcpm_trend] : null;
-  const levelUi = data?.level ? LEVEL_UI[data.level] : null;
+  const trend = profile?.wcpm_trend ? TREND_UI[profile.wcpm_trend] : null;
 
   return (
-    <section className="flex flex-col gap-4 rounded-blob bg-white p-5 shadow-clay-soft">
-      <div className="flex items-center gap-2">
-        <BookOpen className="h-5 w-5 text-brand-600" aria-hidden="true" />
-        <h2 className="text-label font-bold text-ink/80">
-          {t("parent.profile.title")}
-        </h2>
-      </div>
-
-      {loading && (
-        <p className="text-sm font-semibold text-ink/60" aria-live="polite">
-          Загружаем профиль чтения…
-        </p>
-      )}
-
-      {!loading && error && (
-        <p className="text-sm font-semibold text-coral-600">{error}</p>
-      )}
-
-      {!loading && !error && data && data.sessions_count === 0 && (
-        <div className="flex flex-col items-center gap-2 rounded-2xl bg-brand-50/60 px-4 py-8 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 text-2xl">
-            📖
-          </div>
-          <p className="max-w-xs text-sm font-medium text-ink/60">
-            {t("parent.profile.empty")}
-          </p>
-        </div>
-      )}
-
-      {!loading && !error && data && data.sessions_count > 0 && (
-        <div className="flex flex-col gap-4">
-          <p className="text-sm font-medium text-ink/70">
-            {t(data.assessed_sessions_count > 0 ? "parent.profile.estimates" : "parent.profile.unmeasured")}
-          </p>
-          {levelUi && (
-            <span
-              className={`inline-flex w-fit items-center rounded-full px-3 py-1 text-utility font-bold ${levelUi.className}`}
-            >
-              {t(levelUi.key)}
-            </span>
-          )}
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <MetricCard
-              title="Скорость чтения"
-              icon={
-                trend ? (
-                  <trend.Icon className={`h-4 w-4 ${trend.color}`} aria-hidden="true" />
-                ) : (
-                  <Minus className="h-4 w-4 text-ink/60" aria-hidden="true" />
-                )
-              }
-            >
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold text-ink">
-                  {data.avg_wcpm ?? "—"}
-                </span>
-                <span className="text-utility font-semibold text-ink/60">
-                  {t("parent.profile.wcpm")}
-                </span>
-              </div>
-            </MetricCard>
-
-            <MetricCard
-              title={t("parent.profile.accuracy")}
-              icon={<CheckCircle2 className="h-4 w-4 text-mint-600" aria-hidden="true" />}
-            >
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold text-ink">
-                  {data.accuracy != null ? `${Math.round(data.accuracy)}%` : "—"}
-                </span>
-              </div>
-            </MetricCard>
-          </div>
-
-          {data.top_missed_words.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-utility font-bold uppercase tracking-wide text-ink/60">
-                {t("parent.profile.missedWords")}
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {data.top_missed_words.slice(0, 8).map((w) => (
-                  <span
-                    key={w}
-                    className="inline-flex items-center rounded-full bg-coral-50 px-2.5 py-1 text-utility font-bold text-coral-600"
-                  >
-                    {w}
+    <section className={panel}>
+      <h2 className="heading-6 text-ink">{t("parent.profile.title")}</h2>
+      {error ? (
+        <p role="status" className="body-6 text-coral-600">{error}</p>
+      ) : !profile ? (
+        <SectionSkeleton label="Загружаем профиль чтения…" />
+      ) : profile.sessions_count === 0 ? (
+        <p className="body-3 text-ink/70">{t("parent.profile.empty")}</p>
+      ) : profile.assessed_sessions_count === 0 ? (
+        <p className="body-3 text-ink/70">{t("parent.profile.unmeasured")}</p>
+      ) : (
+        <>
+          <p id="reading-profile-source" className="body-6 text-ink/70">{t("parent.profile.estimates")}</p>
+          <dl aria-describedby="reading-profile-source" className="grid gap-2 sm:grid-cols-2">
+            {profile.avg_wcpm != null && (
+              <Metric label="Скорость чтения">
+                {profile.avg_wcpm} <span className="caption-2">{t("parent.profile.wcpm")}</span>
+                {trend && (
+                  <span className={`ml-2 inline-flex items-center gap-1 caption-1 ${trend.color}`}>
+                    <trend.Icon className="h-4 w-4" /> {trend.label}
                   </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {data.problem_letters.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-utility font-bold uppercase tracking-wide text-ink/60">
-                {t("parent.profile.letters")}
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {data.problem_letters.map((l) => (
-                  <span
-                    key={l}
-                    className="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-1 text-utility font-bold text-sky-600"
-                  >
-                    {l}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+                )}
+              </Metric>
+            )}
+            {profile.accuracy != null && (
+              <Metric label={t("parent.profile.accuracy")}>{Math.round(profile.accuracy)}%</Metric>
+            )}
+          </dl>
+          {profile.level && <p className="body-2 text-brand-700">{t(`parent.profile.level.${profile.level}`)}</p>}
+        </>
       )}
     </section>
   );
 }
 
-/** Reading-fluency screening + AI recommendations. Loads independently of the
- * overview so a slow LLM call never blocks the rest of the cabinet. */
-function ScreeningSection() {
-  const [data, setData] = useState<Screening | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await getScreening();
-        if (!cancelled) setData(res);
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : "Не удалось загрузить скрининг.",
-          );
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+function RecommendationContent({ recommendation }: { recommendation: Recommendation }) {
   return (
-    <section className="flex flex-col gap-4 rounded-blob bg-white p-5 shadow-clay-soft">
-      <div className="flex items-center gap-2">
-        <Sparkles className="h-5 w-5 text-brand-600" aria-hidden="true" />
-        <h2 className="text-label font-bold text-ink/80">
-          Скрининг и рекомендации
-        </h2>
-      </div>
-
-      {loading && (
-        <p className="text-sm font-semibold text-ink/60" aria-live="polite">
-          Анализируем чтение ребёнка…
-        </p>
-      )}
-
-      {!loading && error && (
-        <p className="text-sm font-semibold text-coral-600">{error}</p>
-      )}
-
-      {!loading && !error && data?.status === "insufficient_data" && (
-        <div className="flex flex-col items-center gap-2 rounded-2xl bg-brand-50/60 px-4 py-8 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-100 text-2xl">
-            📖
-          </div>
-          <p className="text-base font-bold text-ink">Пока мало данных</p>
-          <p className="max-w-xs text-sm font-medium text-ink/60">
-            Нужны хотя бы две попытки с распознаванием речи на одном языке и
-            уровне текста. Самоотчёты сохраняются как занятия, без оценки точности.
-          </p>
-        </div>
-      )}
-
-      {!loading && !error && data?.status === "ok" && (
-        <ScreeningBody data={data} />
-      )}
-    </section>
-  );
-}
-
-function ScreeningBody({ data }: { data: Screening }) {
-  const m = data.metrics;
-  const trend = m.wcpm_trend ? TREND_UI[m.wcpm_trend] : null;
-
-  return (
-    <div className="flex flex-col gap-5">
-      {/* Metric cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <MetricCard
-          title="Скорость чтения"
-          icon={
-            trend ? (
-              <trend.Icon className={`h-4 w-4 ${trend.color}`} aria-hidden="true" />
-            ) : (
-              <TrendingUp className="h-4 w-4 text-ink/60" aria-hidden="true" />
-            )
-          }
-        >
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold text-ink">
-              {m.wcpm_latest ?? "—"}
-            </span>
-            <span className="text-utility font-semibold text-ink/60">слов/мин</span>
-          </div>
-          {trend && m.wcpm_first != null && (
-            <p className="text-utility font-medium text-ink/60">
-              было {m.wcpm_first} → стало {m.wcpm_latest} ·{" "}
-              <span className={`font-bold ${trend.color}`}>{trend.label}</span>
-            </p>
-          )}
-        </MetricCard>
-
-        <MetricCard
-          title="Повторное чтение"
-          icon={<Repeat className="h-4 w-4 text-brand-600" aria-hidden="true" />}
-        >
-          {m.reread_texts > 0 && m.reread_avg_gain != null ? (
-            <>
-              <div className="flex items-baseline gap-1.5">
-                <span
-                  className={`text-2xl font-bold ${
-                    m.reread_improved ? "text-mint-600" : "text-ink"
-                  }`}
-                >
-                  {m.reread_avg_gain >= 0 ? "+" : ""}
-                  {m.reread_avg_gain}
-                </span>
-                <span className="text-utility font-semibold text-ink/60">
-                  слов/мин
-                </span>
-              </div>
-              <p className="text-utility font-medium text-ink/60">
-                прирост при перечитывании · на {m.reread_texts} текст.
-              </p>
-            </>
-          ) : (
-            <p className="pt-1 text-sm font-medium text-ink/60">
-              Повторных прочтений одного текста пока не было.
-            </p>
-          )}
-        </MetricCard>
-
-        <MetricCard
-          title="Трудные слова"
-          icon={<AlertTriangle className="h-4 w-4 text-coral-600" aria-hidden="true" />}
-        >
-          {m.difficult_words.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {m.difficult_words.map((w) => (
-                <span
-                  key={w.word}
-                  className="inline-flex items-center gap-1 rounded-full bg-coral-50 px-2.5 py-1 text-utility font-bold text-coral-600"
-                >
-                  {w.word}
-                  <span className="text-ink/50">×{w.sessions}</span>
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p className="pt-1 text-sm font-medium text-ink/60">
-              Повторяющихся трудных слов не выявлено.
-            </p>
-          )}
-        </MetricCard>
-
-        <MetricCard
-          title="Регулярность"
-          icon={<Clock className="h-4 w-4 text-sky-600" aria-hidden="true" />}
-        >
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold text-ink">{m.sessions_total}</span>
-            <span className="text-utility font-semibold text-ink/60">
-              сессий · {m.distinct_days} дн.
-            </span>
-          </div>
-          <p className="text-utility font-medium text-ink/60">
-            за 7 дней: {m.sessions_last_7d}
-            {m.days_since_last != null &&
-              ` · последняя ${m.days_since_last === 0 ? "сегодня" : `${m.days_since_last} дн. назад`}`}
-          </p>
-        </MetricCard>
-      </div>
-
-      {/* AI summary */}
-      <div className="flex flex-col gap-3 rounded-2xl bg-brand-50/60 p-4">
-        <p className="text-sm font-semibold leading-relaxed text-ink/80">
-          {data.summary}
-        </p>
-
-        {data.strengths.length > 0 && (
-          <ul className="flex flex-col gap-1.5">
-            {data.strengths.map((s, i) => (
-              <li key={i} className="flex items-start gap-2 text-sm font-medium text-ink/70">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-mint-600" aria-hidden="true" />
-                {s}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {data.concerns.length > 0 && (
-          <ul className="flex flex-col gap-1.5">
-            {data.concerns.map((c, i) => (
-              <li key={i} className="flex items-start gap-2 text-sm font-medium text-ink/70">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-coral-600" aria-hidden="true" />
-                {c}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {/* Recommendation cards */}
-      {data.recommendations.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-1.5 text-label font-bold text-ink/80">
-            <Lightbulb className="h-4 w-4 text-brand-600" aria-hidden="true" />
-            Что делать дома
-          </div>
-          {data.recommendations.map((r, i) => (
-            <div key={i} className="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-clay-soft">
-              <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-utility font-bold text-brand-600">
-                  {i + 1}
-                </span>
-                <p className="text-base font-bold text-ink">{r.title}</p>
-              </div>
-              <p className="text-sm font-medium text-ink/70">{r.why}</p>
-              <p className="rounded-xl bg-brand-50/60 p-3 text-sm font-semibold text-ink/80">
-                {r.how}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Guardrail disclaimer — always shown */}
-      <p className="text-utility font-medium leading-relaxed text-ink/60">
-        Это наблюдения по данным чтения, а не медицинский диагноз. При устойчивых
-        трудностях обратитесь к логопеду или специалисту.
-        {data.source === "fallback" &&
-          " Рекомендации сформированы автоматически по метрикам."}
-      </p>
+    <div className="space-y-2">
+      <h3 className="title-2 text-ink">{recommendation.title}</h3>
+      <p className="body-3 text-ink">{recommendation.how}</p>
+      <p className="body-6 text-ink/70">{recommendation.why}</p>
     </div>
+  );
+}
+
+function ScreeningDetails({ screening, error }: { screening: Screening | null; error: string }) {
+  const { t } = useLang();
+  const metrics = screening?.metrics;
+  const trend = metrics?.wcpm_trend ? TREND_UI[metrics.wcpm_trend] : null;
+
+  return (
+    <section className={panel}>
+      <h2 className="heading-6 text-ink">Скрининг и рекомендации</h2>
+      {error ? (
+        <p role="status" className="body-6 text-coral-600">{error}</p>
+      ) : !screening || !metrics ? (
+        <SectionSkeleton label="Анализируем чтение ребёнка…" />
+      ) : screening.status === "insufficient_data" ? (
+        <p className="body-3 text-ink/70">{screening.summary}</p>
+      ) : (
+        <>
+          <p id="screening-score-source" className="body-6 text-ink/70">{t("parent.profile.estimates")}</p>
+          <dl aria-describedby="screening-score-source" className="grid gap-2 sm:grid-cols-2">
+            {metrics.wcpm_latest != null && (
+              <Metric label="Скорость чтения">
+                {metrics.wcpm_latest} <span className="caption-2">{t("parent.profile.wcpm")}</span>
+                {trend && metrics.wcpm_first != null && (
+                  <span className="block caption-2 text-ink/70">Было {metrics.wcpm_first}, стало {metrics.wcpm_latest}. Скорость {trend.label}.</span>
+                )}
+              </Metric>
+            )}
+            <Metric label="Повторное чтение">
+              {metrics.reread_avg_gain != null ? (
+                <>
+                  {metrics.reread_avg_gain >= 0 && "+"}{metrics.reread_avg_gain}{" "}
+                  <span className="caption-2">{t("parent.profile.wcpm")} · {metrics.reread_texts} текст.</span>
+                </>
+              ) : (
+                <span className="body-6 text-ink/70">Повторных прочтений одного текста пока не было.</span>
+              )}
+            </Metric>
+            {metrics.difficult_words.length > 0 && (
+              <Metric label={t("parent.profile.missedWords")}>
+                <span className="body-3">{metrics.difficult_words.map(({ word, sessions }) => `${word} ×${sessions}`).join(", ")}</span>
+              </Metric>
+            )}
+          </dl>
+
+          <div className="space-y-3 rounded-xl bg-brand-50 p-4">
+            <p className="body-3 text-ink">{screening.summary}</p>
+            {screening.strengths.length > 0 && (
+              <ul className="space-y-2">
+                {screening.strengths.map((strength, index) => (
+                  <li key={index} className="flex gap-2 body-6 text-ink">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-mint-700" />
+                    {strength}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {screening.concerns.length > 0 && (
+              <ul className="space-y-2">
+                {screening.concerns.map((concern, index) => (
+                  <li key={index} className="flex gap-2 body-6 text-ink">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-coral-600" />
+                    {concern}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {screening.recommendations.slice(1).map((recommendation, index) => (
+            <RecommendationContent key={index} recommendation={recommendation} />
+          ))}
+          <p className="caption-2 text-ink/70">
+            Это наблюдения по данным чтения, а не медицинский диагноз. При устойчивых
+            трудностях обратитесь к логопеду или специалисту.
+            {screening.source === "fallback" && " Рекомендации сформированы автоматически по метрикам."}
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 
 export default function ParentDashboard({ onLogout }: { onLogout: () => void }) {
+  const { t } = useLang();
   const [overview, setOverview] = useState<ParentOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -523,6 +249,12 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
   const [codeBusy, setCodeBusy] = useState(false);
   const [codeMsg, setCodeMsg] = useState("");
   const [codeErr, setCodeErr] = useState("");
+
+  const [profile, setProfile] = useState<ReadingProfile | null>(null);
+  const [profileError, setProfileError] = useState("");
+
+  const [screening, setScreening] = useState<Screening | null>(null);
+  const [screeningError, setScreeningError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -546,6 +278,32 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!overview) return;
+    let cancelled = false;
+    void getReadingProfile(getParentToken() ?? "")
+      .then((data) => {
+        if (!cancelled) setProfile(data);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setProfileError(err instanceof ApiError ? err.message : "Не удалось загрузить профиль чтения.");
+      });
+    return () => { cancelled = true; };
+  }, [overview]);
+
+  useEffect(() => {
+    if (!overview) return;
+    let cancelled = false;
+    void getScreening()
+      .then((data) => {
+        if (!cancelled) setScreening(data);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setScreeningError(err instanceof ApiError ? err.message : "Не удалось загрузить скрининг.");
+      });
+    return () => { cancelled = true; };
+  }, [overview]);
 
   const handleLogout = () => {
     clearParentToken();
@@ -595,27 +353,25 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-brand-50/40 p-6">
-        <p className="text-sm font-semibold text-ink/60" aria-live="polite">
-          Загружаем данные…
-        </p>
+      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+        <SectionSkeleton label="Загружаем данные…" />
+        <div className="grid gap-4 md:grid-cols-3">
+          {[0, 1, 2].map((index) => (
+            <div key={index} aria-hidden="true" className="h-24 rounded-2xl bg-brand-50" />
+          ))}
+        </div>
       </main>
     );
   }
 
   if (!overview) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-brand-50/40 p-6">
-        <p className="text-sm font-semibold text-rose-600">
-          {loadError || "Не удалось загрузить данные кабинета."}
-        </p>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="rounded-2xl bg-white px-4 py-2 text-sm font-bold text-ink/60 shadow-clay-soft"
-        >
-          Выйти
-        </button>
+      <main className="mx-auto max-w-lg px-4 py-8">
+        <section className={panel}>
+          <h1 className="heading-5 text-ink">Родительский кабинет</h1>
+          <p role="alert" className="body-3 text-coral-600">{loadError || "Не удалось загрузить данные кабинета."}</p>
+          <button type="button" onClick={handleLogout} className={`${control} self-start bg-brand-50 text-brand-700 hover:bg-brand-100`}>Выйти</button>
+        </section>
       </main>
     );
   }
@@ -623,147 +379,175 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
   const axis = buildDayAxis(ACTIVITY_WINDOW_DAYS);
   const activeSet = new Set(overview.activity_dates);
   const streak = streakFromDays(overview.activity_dates);
+  const recommendation = screening?.recommendations[0];
+  const hasDifficulties = !!(profile?.top_missed_words.length || profile?.problem_letters.length);
 
   return (
-    <main className="min-h-screen bg-brand-50/40 p-4 sm:p-8">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-4 rounded-blob bg-white p-5 shadow-clay-soft">
-          <div className="flex items-center gap-3">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-100 text-3xl">
-              <Avatar avatar={overview.avatar} className="h-full w-full" alt="" />
-            </div>
-            <div>
-              <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-utility font-bold text-brand-600">
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                Взрослая зона
-              </div>
-              <p className="text-heading font-bold text-ink">{overview.name}</p>
-              <p className="text-sm font-semibold text-ink/60">@{overview.nick}</p>
-              <p className="text-utility font-medium text-ink/60">
-                Профиль создан: {formatCreatedAt(overview.created_at)}
-              </p>
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="heading-4 text-ink">Родительский кабинет</h1>
+          <div className="mt-3 flex items-center gap-3">
+            <Avatar avatar={overview.avatar} className="h-12 w-12 shrink-0 rounded-xl bg-brand-100" alt="" />
+            <div className="min-w-0 break-words">
+              <p className="title-2 text-ink">{overview.name}</p>
+              <p className="caption-2 text-ink/70">@{overview.nick} · {formatCreatedAt(overview.created_at)}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="shrink-0 rounded-2xl bg-brand-50 px-3 py-2 text-utility font-bold text-ink/60 transition hover:bg-brand-100"
-          >
-            Выйти
-          </button>
         </div>
+        <button type="button" onClick={handleLogout} className={`${control} bg-brand-50 text-brand-700 hover:bg-brand-100`}>Выйти</button>
+      </header>
 
-        {/* Активность */}
-        <section className="flex flex-col gap-3 rounded-blob bg-white p-5 shadow-clay-soft">
-          <div className="flex items-center justify-between">
-            <h2 className="text-label font-bold text-ink/80">Активность</h2>
-            <span className="text-utility font-semibold text-ink/60">
-              Серия дней подряд: {streak}
-            </span>
+      <div className="grid gap-4 md:grid-cols-3">
+        <section className={panel}>
+          <h2 className="flex items-center gap-2 heading-6 text-ink">
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-brand-700" /> Статистика
+          </h2>
+          <dl className="space-y-2">
+            {[
+              [t("profile.progress.pages"), overview.stats.adapted],
+              [t("profile.progress.cards"), overview.stats.flipped],
+              [t("profile.progress.audio"), overview.stats.listened],
+            ].map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-3">
+                <dt className="body-3 text-ink/70">{label}</dt>
+                <dd className="title-2 tabular-nums text-ink">{value}</dd>
+              </div>
+            ))}
+            {profile && (
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="body-3 text-ink/70">{t("parent.profile.title")}</dt>
+                <dd className="title-2 tabular-nums text-ink">{profile.sessions_count}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+
+        <section className={panel}>
+          <h2 className="flex items-center gap-2 heading-6 text-ink">
+            <BookOpen className="h-5 w-5 shrink-0 text-brand-700" /> {t("parent.profile.missedWords")}
+          </h2>
+          {profileError ? (
+            <p role="status" className="body-6 text-coral-600">{profileError}</p>
+          ) : !profile ? (
+            <SectionSkeleton label="Загружаем профиль чтения…" />
+          ) : hasDifficulties ? (
+            <div className="space-y-3" aria-describedby="difficulties-source">
+              {profile.top_missed_words.length > 0 && (
+                <ul className="flex flex-wrap gap-2">
+                  {profile.top_missed_words.slice(0, 8).map((word) => (
+                    <li key={word} className="max-w-full break-words rounded-lg bg-coral-50 px-2 py-1 body-5 text-coral-600">{word}</li>
+                  ))}
+                </ul>
+              )}
+              {profile.problem_letters.length > 0 && (
+                <p className="body-6 text-ink">{t("parent.profile.letters")} · {profile.problem_letters.join(", ")}</p>
+              )}
+              <p id="difficulties-source" className="caption-2 text-ink/70">{t("parent.profile.estimates")}</p>
+            </div>
+          ) : (
+            <p className="body-3 text-ink/70">
+              {profile.assessed_sessions_count > 0
+                ? "Повторяющихся трудных слов не выявлено."
+                : t(profile.sessions_count > 0 ? "parent.profile.unmeasured" : "parent.profile.empty")}
+            </p>
+          )}
+        </section>
+
+        <section className={`${panel} border border-brand-200`}>
+          <h2 className="flex items-center gap-2 heading-6 text-ink">
+            <Lightbulb className="h-5 w-5 shrink-0 text-brand-700" /> Что делать дома
+          </h2>
+          {screeningError ? (
+            <p role="status" className="body-6 text-coral-600">{screeningError}</p>
+          ) : !screening ? (
+            <SectionSkeleton label="Анализируем чтение ребёнка…" />
+          ) : recommendation ? (
+            <RecommendationContent recommendation={recommendation} />
+          ) : (
+            <p className="body-3 text-ink/70">{t("parent.profile.empty")}</p>
+          )}
+        </section>
+      </div>
+
+      <section className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 heading-6 text-ink">
+            <Clock className="h-5 w-5 shrink-0 text-brand-700" /> Активность
+          </h2>
+          <p className="caption-1 text-ink/70">Серия дней подряд: {streak}</p>
+        </div>
+        <figure className="space-y-2">
+          <figcaption className="caption-2 text-ink/70">Активность за последние {ACTIVITY_WINDOW_DAYS} дней</figcaption>
+          <div className="flex items-end gap-1" aria-hidden="true">
+            {axis.map((day) => (
+              <div key={day} title={day} className={`h-8 flex-1 rounded ${activeSet.has(day) ? "bg-brand-500" : "bg-brand-100"}`} />
+            ))}
           </div>
-          <div className="flex items-end gap-1" role="img" aria-label={`Активность за последние ${ACTIVITY_WINDOW_DAYS} дней`}>
-            {axis.map((day) => {
-              const active = activeSet.has(day);
-              return (
-                <div
-                  key={day}
-                  title={day}
-                  className={`h-10 flex-1 rounded-md transition ${
-                    active ? "bg-brand-400" : "bg-brand-100/70"
-                  }`}
-                  style={{ opacity: active ? 1 : 0.5 }}
-                />
-              );
-            })}
-          </div>
-          <p className="text-utility font-medium text-ink/60">
-            Всего адаптаций за всё время: {overview.history_count}
+          <p className="sr-only">{axis.filter((day) => activeSet.has(day)).join(", ")}</p>
+        </figure>
+        <p className="body-6 text-ink/70">Всего адаптаций за всё время: {overview.history_count}</p>
+        {screening?.status === "ok" && (
+          <p className="body-6 text-ink/70">
+            За 7 дней: {screening.metrics.sessions_last_7d} сессий · {screening.metrics.distinct_days} дн. за всё время
+            {screening.metrics.days_since_last != null &&
+              ` · последняя ${screening.metrics.days_since_last === 0 ? "сегодня" : `${screening.metrics.days_since_last} дн. назад`}`}
           </p>
-        </section>
+        )}
+      </section>
 
-        {/* Статистика */}
-        <section className="flex flex-col gap-3 rounded-blob bg-white p-5 shadow-clay-soft">
-          <h2 className="text-label font-bold text-ink/80">Статистика</h2>
-          <div className="grid grid-cols-3 gap-3">
-            <div className="flex flex-col items-center gap-1 rounded-2xl bg-brand-50/60 py-3">
-              <span className="text-2xl font-bold text-ink">{overview.stats.adapted}</span>
-              <span className="text-utility font-semibold text-ink/60">Адаптировано</span>
-            </div>
-            <div className="flex flex-col items-center gap-1 rounded-2xl bg-brand-50/60 py-3">
-              <span className="text-2xl font-bold text-ink">{overview.stats.flipped}</span>
-              <span className="text-utility font-semibold text-ink/60">Карточек</span>
-            </div>
-            <div className="flex flex-col items-center gap-1 rounded-2xl bg-brand-50/60 py-3">
-              <span className="text-2xl font-bold text-ink">{overview.stats.listened}</span>
-              <span className="text-utility font-semibold text-ink/60">Прослушано</span>
-            </div>
-          </div>
-        </section>
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        <ReadingProfileDetails profile={profile} error={profileError} />
+        <ScreeningDetails screening={screening} error={screeningError} />
+      </div>
 
-        {/* Профиль чтения */}
-        <ReadingProfileSection />
-
-        {/* Скрининг и рекомендации */}
-        <ScreeningSection />
-
-        {/* Управление */}
-        <section className="flex flex-col gap-4 rounded-blob bg-white p-5 shadow-clay-soft">
-          <h2 className="text-label font-bold text-ink/80">Управление</h2>
-
-          <form onSubmit={handleChangePin} className="flex flex-col gap-2">
-            <span className="text-sm font-semibold text-ink/60">Сменить PIN ребёнка</span>
+      <section className={panel}>
+        <h2 className="flex items-center gap-2 heading-6 text-ink">
+          <ShieldCheck className="h-5 w-5 shrink-0 text-brand-700" /> Управление
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <form onSubmit={handleChangePin} className="flex min-w-0 flex-col gap-2">
+            <label htmlFor="parent-new-pin" className="title-3 text-ink">Сменить PIN ребёнка</label>
             <div className="flex gap-2">
               <input
+                id="parent-new-pin"
                 value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 4))}
                 inputMode="numeric"
                 maxLength={4}
                 placeholder="0000"
-                aria-label="Новый PIN"
                 disabled={pinBusy}
-                className="w-28 rounded-2xl border-2 border-brand-100 bg-brand-50/30 px-3 py-2 text-center text-lg font-bold tracking-widest text-ink focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
+                className={`${field} w-24 text-center tracking-widest`}
               />
-              <button
-                type="submit"
-                disabled={pinBusy || pin.length !== 4}
-                className="rounded-2xl bg-brand-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-brand-600 disabled:opacity-50"
-              >
+              <button type="submit" disabled={pinBusy || pin.length !== 4} className={`${control} bg-brand-500 text-white enabled:hover:bg-brand-600`}>
                 {pinBusy ? "Сохраняем…" : "Сохранить"}
               </button>
             </div>
-            {pinMsg && <p className="text-sm font-semibold text-emerald-600">{pinMsg}</p>}
-            {pinErr && <p className="text-sm font-semibold text-rose-600">{pinErr}</p>}
+            {pinMsg && <p role="status" className="body-6 text-mint-700">{pinMsg}</p>}
+            {pinErr && <p role="alert" className="body-6 text-coral-600">{pinErr}</p>}
           </form>
 
-          <form onSubmit={handleChangeCode} className="flex flex-col gap-2">
-            <span className="text-sm font-semibold text-ink/60">Сменить родительский код</span>
+          <form onSubmit={handleChangeCode} className="flex min-w-0 flex-col gap-2">
+            <label htmlFor="parent-new-code" className="title-3 text-ink">Сменить родительский код</label>
             <div className="flex gap-2">
               <input
+                id="parent-new-code"
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(event) => setCode(event.target.value)}
                 maxLength={32}
                 placeholder="Новый код"
-                aria-label="Новый родительский код"
                 disabled={codeBusy}
-                className="flex-1 rounded-2xl border-2 border-brand-100 bg-brand-50/30 px-3 py-2 text-base font-semibold text-ink focus:border-brand-300 focus:outline-none focus:ring-4 focus:ring-brand-200 disabled:opacity-60"
+                className={`${field} w-full flex-1`}
               />
-              <button
-                type="submit"
-                disabled={codeBusy || code.trim().length < 6}
-                className="rounded-2xl bg-brand-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-brand-600 disabled:opacity-50"
-              >
+              <button type="submit" disabled={codeBusy || code.trim().length < 6} className={`${control} bg-brand-500 text-white enabled:hover:bg-brand-600`}>
                 {codeBusy ? "Сохраняем…" : "Сохранить"}
               </button>
             </div>
-            {codeMsg && <p className="text-sm font-semibold text-emerald-600">{codeMsg}</p>}
-            {codeErr && <p className="text-sm font-semibold text-rose-600">{codeErr}</p>}
+            {codeMsg && <p role="status" className="body-6 text-mint-700">{codeMsg}</p>}
+            {codeErr && <p role="alert" className="body-6 text-coral-600">{codeErr}</p>}
           </form>
-        </section>
-      </div>
+        </div>
+      </section>
     </main>
   );
 }
-
-// getParentNick is exported for reuse by app/parent/page.tsx if needed.
-export { getParentNick };

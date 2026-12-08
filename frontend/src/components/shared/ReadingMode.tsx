@@ -1410,7 +1410,7 @@ export default function ReadingMode({
           </div>
         ) : (
           <div className="mx-auto flex max-w-3xl flex-col gap-2">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className={`flex flex-col gap-3 sm:flex-row sm:items-center ${hasAudio ? "" : "sm:justify-center"}`}>
               {hasAudio ? (
                 <div className="flex flex-1 items-center gap-2">
                   <button

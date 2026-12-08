@@ -296,3 +296,98 @@ def format_crit_hint(issues: list[Issue]) -> str | None:
             parts.append(f"Also fix: {issue.detail}")
 
     return " ".join(parts)
+
+
+# ---------- Fact-check results (LLM second opinion) ----------
+
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?…])\s+|\n+")
+
+
+def _norm_quote(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+def format_faith_hint(faith_issues: list) -> str | None:
+    """Retry hint listing unsupported statements found by the fact check."""
+    if not faith_issues:
+        return None
+    lines = "; ".join(f'"{i.quote}" ({i.problem})' for i in faith_issues[:8])
+    return (
+        "A fact check found statements that the source does not support: "
+        f"{lines}. Rewrite without them. Use only facts from the source; if you "
+        "explain a word, the explanation must be correct."
+    )
+
+
+def _drop_sentences(text: str, quote: str) -> tuple[str, bool]:
+    """Remove the sentence(s) or parenthetical containing quote. Returns (text, changed)."""
+    q = _norm_quote(quote)
+    if not q:
+        return text, False
+    # A wrong inline explanation "(...)" is removed on its own, keeping the sentence.
+    for m in re.finditer(r"\s*\([^()]*\)", text):
+        if q in _norm_quote(m.group(0)):
+            return text[: m.start()] + text[m.end():], True
+    paragraphs = text.split("\n")
+    changed = False
+    out_paragraphs = []
+    for para in paragraphs:
+        sentences = [s for s in re.split(r"(?<=[.!?…])\s+", para) if s]
+        kept = [s for s in sentences if q not in _norm_quote(s)]
+        if len(kept) != len(sentences):
+            changed = True
+        if kept or not sentences:
+            out_paragraphs.append(" ".join(kept))
+    new_text = "\n".join(p for p in out_paragraphs if p.strip() or not changed)
+    return new_text, changed
+
+
+def apply_faith_fixes(ped, faith_issues: list):
+    """Remove unsupported content flagged by the fact check.
+
+    Key terms and questions that contain a flagged quote are dropped. In the
+    reading levels, the flagged parenthetical or sentence is removed, but never
+    more than a third of the sentences (then the text is left as is).
+    Returns (new_pedagogy, unresolved_count).
+    """
+    if not faith_issues:
+        return ped, 0
+    easy, very_easy = ped.easy, ped.very_easy
+    key_terms, questions = list(ped.key_terms), list(ped.questions)
+    unresolved = 0
+    for issue in faith_issues:
+        q = _norm_quote(issue.quote)
+        if not q:
+            continue
+        if issue.field in ("easy", "very_easy"):
+            original = easy if issue.field == "easy" else very_easy
+            new_text, changed = _drop_sentences(original, issue.quote)
+            before = len([s for s in _SENTENCE_SPLIT.split(original) if s.strip()])
+            after = len([s for s in _SENTENCE_SPLIT.split(new_text) if s.strip()])
+            if changed and new_text.strip() and before - after <= max(1, before // 3):
+                if issue.field == "easy":
+                    easy = new_text
+                else:
+                    very_easy = new_text
+            else:
+                unresolved += 1
+        elif issue.field == "key_term":
+            kept = [
+                t for t in key_terms
+                if q not in _norm_quote(" ".join(filter(None, [t.term, t.explanation, t.example, t.context_sentence])))
+            ]
+            if len(kept) == len(key_terms):
+                unresolved += 1
+            key_terms = kept
+        else:
+            kept = [
+                x for x in questions
+                if q not in _norm_quote(" ".join(filter(None, [x.question, x.answer, x.evidence, x.hint])))
+            ]
+            if len(kept) == len(questions):
+                unresolved += 1
+            questions = kept
+    return (
+        ped.model_copy(update={"easy": easy, "very_easy": very_easy, "key_terms": key_terms, "questions": questions}),
+        unresolved,
+    )

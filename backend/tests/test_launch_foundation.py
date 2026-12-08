@@ -168,9 +168,10 @@ class APITests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/parent/overview", headers=fresh).status_code, 200)
         self.assertEqual(self.client.get("/api/me", headers=self.child).status_code, 200)
 
-    def adapt_with(self, side_effect):
+    def adapt_with(self, side_effect, faith=None):
         source = "У Маши 5 яблок."
         with patch.object(main.settings, "llm_provider", "hf"), \
+             patch.object(main.llm, "check_faithfulness", AsyncMock(side_effect=faith or [[], []])), \
              patch.object(main.ocr, "extract_text_with_confidence", AsyncMock(return_value=(source, []))), \
              patch.object(main.llm, "correct_ocr", AsyncMock(return_value=LLMCorrection(language="ru", corrected_source=source))), \
              patch.object(main.llm, "adapt_pedagogy", AsyncMock(side_effect=side_effect)) as generate, \
@@ -210,6 +211,48 @@ class APITests(unittest.TestCase):
         self.assertEqual(calls, 2)
         self.assertEqual(result["quality_status"], "ready")
         self.assertIsNone(result["fallback_reason"])
+
+    def test_fact_check_removes_wrong_explanation_and_term(self):
+        from schemas import FaithIssue, KeyTerm
+        draft = LLMPedagogy(
+            easy="У Маши 5 яблок (это груши).", very_easy="У Маши 5 яблок.",
+            key_terms=[KeyTerm(term="яблок", explanation="Яблоко это овощ."),
+                       KeyTerm(term="Маши", explanation="Имя девочки.")])
+        flagged = [FaithIssue(field="easy", quote="(это груши)", problem="wrong"),
+                   FaithIssue(field="key_term", quote="Яблоко это овощ.", problem="wrong")]
+        result, calls = self.adapt_with([draft, draft], faith=[flagged, flagged])
+        self.assertEqual(calls, 2)
+        self.assertEqual(result["levels"]["easy"], "У Маши 5 яблок.")
+        self.assertEqual([t["term"] for t in result["key_terms"]], ["Маши"])
+        self.assertEqual(result["quality_status"], "ready")
+
+    def test_checked_text_skips_ocr(self):
+        good = LLMPedagogy(easy="Сәлем, әлем.", very_easy="Сәлем, әлем.")
+        ocr_mock = AsyncMock()
+        with patch.object(main.settings, "llm_provider", "hf"), \
+             patch.object(main.ocr, "extract_text_with_confidence", ocr_mock), \
+             patch.object(main.llm, "check_faithfulness", AsyncMock(return_value=[])), \
+             patch.object(main.llm, "adapt_pedagogy", AsyncMock(return_value=good)), \
+             patch.object(main.tts, "synthesize_with_timings", AsyncMock(return_value=("", []))):
+            response = self.client.post("/api/adapt", data={"text": "  Сәлем, әлем.  ", "language": "kk"})
+            empty = self.client.post("/api/adapt", data={"text": "   "})
+            nothing = self.client.post("/api/adapt", data={})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["language"], "kk")
+        self.assertEqual(response.json()["corrected_source"], "Сәлем, әлем.")
+        ocr_mock.assert_not_called()
+        self.assertEqual(empty.status_code, 422)
+        self.assertEqual(nothing.status_code, 422)
+
+    def test_recognize_returns_text_for_review(self):
+        with patch.object(main.settings, "llm_provider", "hf"), \
+             patch.object(main.ocr, "extract_text_with_confidence", AsyncMock(return_value=("У Мащи 5 яблок.", ["Мащи", "груши"]))), \
+             patch.object(main.llm, "correct_ocr", AsyncMock(return_value=LLMCorrection(language="ru", corrected_source="У Мащи 5 яблок."))):
+            response = self.client.post("/api/recognize", files={"file": ("page.png", b"test", "image/png")})
+            wrong_type = self.client.post("/api/recognize", files={"file": ("page.txt", b"x", "text/plain")})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json(), {"text": "У Мащи 5 яблок.", "language": "ru", "suspicious_words": ["Мащи"]})
+        self.assertEqual(wrong_type.status_code, 422)
 
 
 if __name__ == "__main__":

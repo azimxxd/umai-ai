@@ -35,7 +35,10 @@ class Settings(BaseSettings):
         "meta-llama/Llama-3.3-70B-Instruct,Qwen/Qwen2.5-7B-Instruct"
     )
     # Abuse guards for /api/adapt
-    adapt_rate_per_hour: int = 20
+    # /api/recognize and /api/adapt share this per-IP quota (one page = 2 calls).
+    adapt_rate_per_hour: int = 40
+    # Second LLM pass that flags facts the source page does not support.
+    fact_check_enabled: bool = True
     adapt_max_chars: int = 8000
 
     @property

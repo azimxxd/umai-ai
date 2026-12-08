@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, RootModel, ValidationError
 
 from config import get_settings
-from schemas import LLMAdaptation, LLMCorrection, LLMPedagogy
+from schemas import FaithIssue, LLMAdaptation, LLMCorrection, LLMFaithCheck, LLMPedagogy
 
 logger = logging.getLogger(__name__)
 
@@ -714,6 +714,62 @@ async def adapt_pedagogy(
         max_tokens=6000,
         temperature=0.3,
     )
+
+
+_FAITH_SYSTEM_PROMPT = """\
+You are a strict fact checker for children's textbook adaptations.
+
+You receive the SOURCE textbook page in <textbook_page> tags and an ADAPTATION \
+of it in <adaptation> tags (JSON with easy, very_easy, key_terms, questions).
+
+Find every statement in the adaptation that is NOT supported by the source:
+- a fact, cause, number, name, date or detail that the source does not contain;
+- anything that contradicts the source;
+- a word definition or explanation (key_terms[].explanation, or an explanation \
+in parentheses inside the text) that is wrong or misleading in this context. \
+Simple correct definitions of words are fine even if the source does not define \
+them; flag them only when they are wrong.
+- a question whose "answer" is wrong according to the source.
+Do NOT flag: rephrasing, shorter sentences, simpler synonyms, connectors like \
+"because"/"so", questions' wrong distractor options (they are meant to be wrong), \
+or omissions.
+
+For each problem return field ("easy", "very_easy", "key_term" or "question"), \
+quote (copy the shortest exact fragment from the adaptation that contains the \
+problem, character for character) and problem (one short English sentence). \
+Return an empty list when everything is supported. Be precise: a false alarm \
+removes good content for a child.
+"""
+
+
+async def check_faithfulness(corrected_source: str, pedagogy: LLMPedagogy) -> list[FaithIssue]:
+    """Second-opinion fact check of an adaptation against its source.
+
+    Returns a list of FaithIssue. Never raises: on provider failure returns []
+    (the deterministic validation still runs), and logs the failure.
+    """
+    settings = get_settings()
+    if not settings.hf_token:
+        return []
+    adaptation = pedagogy.model_dump(include={"easy", "very_easy", "key_terms", "questions"})
+    user_content = (
+        _wrap_page(corrected_source[: settings.adapt_max_chars])
+        + "\n\n<adaptation>\n"
+        + json.dumps(adaptation, ensure_ascii=False)
+        + "\n</adaptation>"
+    )
+    try:
+        result = await _run_hf(
+            system_prompt=_FAITH_SYSTEM_PROMPT,
+            user_content=user_content,
+            model_cls=LLMFaithCheck,
+            max_tokens=2000,
+            temperature=0.0,
+        )
+    except Exception as exc:
+        logger.warning("Fact check unavailable, skipping: %s", exc)
+        return []
+    return result.issues
 
 
 _TWISTER_PROMPT = """\

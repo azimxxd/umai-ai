@@ -69,6 +69,28 @@ class LLMPedagogy(BaseModel):
     questions: list[Question] = Field(default_factory=list)
 
 
+class FaithIssue(BaseModel):
+    """One statement in the adaptation that the source page does not support."""
+
+    field: Literal["easy", "very_easy", "key_term", "question"]
+    quote: str = Field(description="The exact problematic fragment, copied verbatim from the adaptation")
+    problem: str = Field(description="Short reason: added fact, contradicts source, or wrong definition")
+
+
+class LLMFaithCheck(BaseModel):
+    """Fact-check step output: statements not supported by the source page."""
+
+    issues: list[FaithIssue] = Field(default_factory=list)
+
+
+class RecognizeResponse(BaseModel):
+    """OCR step on its own, so an adult can check the text before the lesson."""
+
+    text: str
+    language: Literal["ru", "kk"]
+    suspicious_words: list[str] = Field(default_factory=list)
+
+
 class LLMAdaptation(BaseModel):
     """The structure the LLM must return (no id/audio — those are added later)."""
 

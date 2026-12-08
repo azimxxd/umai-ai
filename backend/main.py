@@ -43,6 +43,7 @@ from schemas import (
     Question,
     ReadingProfile,
     ReadingSessionCreate,
+    RecognizeResponse,
     ReadingSessionOut,
     TTSRequest,
     TTSResponse,
@@ -53,7 +54,13 @@ from schemas import (
     WordTiming,
 )
 from services import llm, ocr, reading_profile, tts, word_drill
-from services.validation import drop_unanswerable_questions, format_crit_hint, validate_adaptation
+from services.validation import (
+    apply_faith_fixes,
+    drop_unanswerable_questions,
+    format_crit_hint,
+    format_faith_hint,
+    validate_adaptation,
+)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -107,6 +114,60 @@ def derive_flashcards(questions: list[Question], limit: int = 4) -> list[Flashca
     return flashcards
 
 
+async def _read_image(file: UploadFile) -> bytes:
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(
+            status_code=422,
+            detail="Ожидается изображение (PNG, JPEG). Получен другой тип файла.",
+        )
+    image_bytes = await file.read()
+    if len(image_bytes) > settings.max_upload_bytes:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Файл слишком большой (максимум {settings.max_upload_bytes // (1024 * 1024)} МБ).",
+        )
+    if not image_bytes:
+        raise HTTPException(status_code=422, detail="Пустой файл.")
+    return image_bytes
+
+
+@app.post(
+    "/api/recognize",
+    response_model=RecognizeResponse,
+    responses={422: {"model": ErrorResponse}, 429: {"model": ErrorResponse}},
+)
+async def recognize(
+    request: Request,
+    file: UploadFile = File(...),
+) -> RecognizeResponse:
+    """OCR + light correction only, so an adult can check the text first."""
+    auth.ensure_adapt_not_limited(request)
+    auth.note_adapt_attempt(request)
+    image_bytes = await _read_image(file)
+    if settings.llm_provider == "hf":
+        raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
+        correction = await llm.correct_ocr(raw_text, suspicious_words)
+        text, language = correction.corrected_source, correction.language
+    else:
+        text = await ocr.extract_text(image_bytes)
+        suspicious_words = []
+        language = llm._detect_language_heuristic(text)
+    # Only words still present after correction are worth the adult's attention.
+    lowered = text.casefold()
+    suspicious = [w for w in dict.fromkeys(suspicious_words) if w and w.casefold() in lowered][:20]
+    return RecognizeResponse(
+        text=text,
+        language="kk" if language == "kk" else "ru",
+        suspicious_words=suspicious,
+    )
+
+
+async def _fact_check(corrected_source: str, pedagogy: LLMPedagogy) -> list:
+    if not settings.fact_check_enabled:
+        return []
+    return await llm.check_faithfulness(corrected_source, pedagogy)
+
+
 @app.post(
     "/api/adapt",
     response_model=AdaptationResponse,
@@ -114,7 +175,9 @@ def derive_flashcards(questions: list[Question], limit: int = 4) -> list[Flashca
 )
 async def adapt(
     request: Request,
-    file: UploadFile = File(...),
+    file: UploadFile | None = File(None),
+    text: str | None = Form(None),
+    language: str | None = Form(None),
     mode: str = Form("understand"),
     user: User | None = Depends(auth.get_optional_user),
     db: Session = Depends(get_db),
@@ -128,42 +191,48 @@ async def adapt(
     if mode != "learn_to_read":
         mode = "understand"
 
-    if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(
-            status_code=422,
-            detail="Ожидается изображение (PNG, JPEG). Получен другой тип файла.",
-        )
-
-    image_bytes = await file.read()
-    if len(image_bytes) > settings.max_upload_bytes:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Файл слишком большой (максимум {settings.max_upload_bytes // (1024 * 1024)} МБ).",
-        )
-    if not image_bytes:
-        raise HTTPException(status_code=422, detail="Пустой файл.")
+    checked_text: str | None = None
+    if text is not None:
+        checked_text = text.strip()
+        if not checked_text:
+            raise HTTPException(status_code=422, detail="Текст пустой. Сфотографируйте страницу ещё раз.")
+        if len(checked_text) > settings.adapt_max_chars:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Текст слишком длинный (максимум {settings.adapt_max_chars} символов).",
+            )
+    elif file is None:
+        raise HTTPException(status_code=422, detail="Нужно фото страницы или текст.")
 
     result_id = uuid4()
     quality_status = "ready"
     fallback_reason = None
 
     if settings.llm_provider == "hf":
-        raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
-        correction = await llm.correct_ocr(raw_text, suspicious_words)
+        if checked_text is not None:
+            # The adult already checked this text: no OCR and no LLM correction.
+            corrected_source = checked_text
+            language = language if language in ("ru", "kk") else llm._detect_language_heuristic(checked_text)
+        else:
+            image_bytes = await _read_image(file)
+            raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
+            correction = await llm.correct_ocr(raw_text, suspicious_words)
+            language, corrected_source = correction.language, correction.corrected_source
         profile_hint = None
         if user is not None:
             profile_hint = reading_profile.compact_profile_hint(
                 reading_profile.build_profile(user.id, db)
             )
         logger.info(
-            "adapt: profile_hint present=%s for user=%s",
+            "adapt: profile_hint present=%s for user=%s checked_text=%s",
             profile_hint is not None,
             user.id if user else None,
+            checked_text is not None,
         )
         try:
             pedagogy = await llm.adapt_pedagogy(
-                correction.corrected_source,
-                correction.language,
+                corrected_source,
+                language,
                 profile_hint=profile_hint,
                 mode=mode,
             )
@@ -171,23 +240,25 @@ async def adapt(
             logger.warning("Pedagogy adaptation degraded to corrected source: %s", exc.detail)
             fallback_reason = "provider_unavailable"
             pedagogy = LLMPedagogy(
-                easy=correction.corrected_source,
-                very_easy=correction.corrected_source,
+                easy=corrected_source,
+                very_easy=corrected_source,
                 key_terms=[],
                 questions=[],
             )
-        language, corrected_source = correction.language, correction.corrected_source
 
         pedagogy = drop_unanswerable_questions(pedagogy)
         issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
-        crit_hint = format_crit_hint(issues)
-        if crit_hint and fallback_reason is None:
+        faith_issues = [] if fallback_reason else await _fact_check(corrected_source, pedagogy)
+        retry_hint = " ".join(
+            h for h in (format_crit_hint(issues), format_faith_hint(faith_issues)) if h
+        ) or None
+        if retry_hint and fallback_reason is None:
             try:
-                pedagogy = await llm.adapt_pedagogy(
+                retry = await llm.adapt_pedagogy(
                     corrected_source,
                     language,
                     profile_hint=profile_hint,
-                    validation_hint=crit_hint,
+                    validation_hint=retry_hint,
                     mode=mode,
                 )
             except HTTPException as exc:
@@ -195,15 +266,22 @@ async def adapt(
                     "Pedagogy validation retry degraded to first draft: %s", exc.detail
                 )
             else:
-                pedagogy = drop_unanswerable_questions(pedagogy)
+                pedagogy = drop_unanswerable_questions(retry)
                 issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
-        retried = crit_hint is not None
+                faith_issues = await _fact_check(corrected_source, pedagogy)
+        pedagogy, faith_unresolved = apply_faith_fixes(pedagogy, faith_issues)
+        if faith_issues:
+            pedagogy = drop_unanswerable_questions(pedagogy)
+            issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
+        retried = retry_hint is not None
         crit_count = sum(1 for issue in issues if issue.severity == "crit")
         logger.info(
-            "adapt validation: mode=%s %d issues (%d crit) retried=%s codes=%s",
+            "adapt validation: mode=%s %d issues (%d crit) facts=%d unresolved=%d retried=%s codes=%s",
             mode,
             len(issues),
             crit_count,
+            len(faith_issues),
+            faith_unresolved,
             retried,
             [issue.code for issue in issues],
         )
@@ -213,14 +291,17 @@ async def adapt(
         if fallback_reason:
             quality_status = "source_only"
             pedagogy = LLMPedagogy(easy=corrected_source, very_easy=corrected_source)
-        elif issues:
+        elif issues or faith_unresolved:
             quality_status = "needs_review"
 
         easy, very_easy = pedagogy.easy, pedagogy.very_easy
         key_terms, questions = pedagogy.key_terms, pedagogy.questions
         flashcards = derive_flashcards(questions)
     else:
-        raw_text = await ocr.extract_text(image_bytes)
+        if checked_text is not None:
+            raw_text = checked_text
+        else:
+            raw_text = await ocr.extract_text(await _read_image(file))
         legacy = await llm.adapt_text(raw_text)
         language, corrected_source = legacy.language, raw_text
         easy = very_easy = legacy.simplified_text

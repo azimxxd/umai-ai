@@ -5,6 +5,9 @@
 </p>
 
 <p align="center">
+  <a href="https://umai-kz.vercel.app">
+    <img alt="Live Demo" src="https://img.shields.io/badge/Live%20Demo-umai--kz.vercel.app-6E56B8?style=flat&logo=vercel" />
+  </a>
   <a href="https://github.com/azimxxd/umai-ai/actions/workflows/checks.yml">
     <img alt="CI Checks" src="https://github.com/azimxxd/umai-ai/actions/workflows/checks.yml/badge.svg" />
   </a>
@@ -20,18 +23,28 @@
   образовательными потребностями (дислексия, СДВГ, задержки речи и трудности чтения).
 </p>
 
+<p align="center">
+  <strong>Веб-приложение (Live Demo):</strong> <a href="https://umai-kz.vercel.app">https://umai-kz.vercel.app</a>
+</p>
+
+> **Примечание о демо:** на `https://umai-kz.vercel.app` развёрнут статический фронтенд Next.js PWA (все 19 маршрутов, речевые тренажёры, офлайн-карточки, тёмная тема и интерфейс ҚАЗ/РУС). Для полного конвейера распознавания фото учебника, LLM-адаптации и нейронной озвучки подключите backend через `NEXT_PUBLIC_API_URL` или запустите весь стек локально одной командой (`docker compose up --build`).
+
 ---
 
 ## Проблема и решение
 
-Школьные учебники в Казахстане часто написаны длинными академическими предложениями (12–20+ слов) с плотной вёрсткой и абстрактными терминами. Для ребёнка с дислексией, СДВГ или трудностями чтения такая страница становится барьером — при этом родителям и педагогам приходится адаптировать параграфы вручную, а обычные чат-боты искажают даты, смешивают казахский с русским и выдумывают факты.
+Школьные учебники в Казахстане часто написаны длинными академическими предложениями (12–20+ слов) с плотной вёрсткой, таблицами, заданиями и абстрактными терминами. Для ребёнка с дислексией, СДВГ или трудностями чтения такая страница становится барьером — а обычные чат-боты искажают даты, смешивают казахский с русским, захватывают номера заданий и выдумывают факты.
 
 **Umai.AI** решает эту задачу как специализированный инженерный конвейер:
 
-1. **Фото или текст** — ребёнок или родитель фотографирует страницу учебника (или вставляет текст из WhatsApp/PDF), проверяет распознанный текст на экране предпросмотра (`OcrReview`) и выбирает режим: *«Понять урок»* или *«Научиться читать»*.
-2. **Адаптация без потери фактов** — модель создаёт два уровня сложности (`easy` и `very_easy`), объяснения ключевых терминов в контексте и вопросы разного типа (*факт, причина, последовательность, вывод, поиск цитаты*).
-3. **Урок в 3 шага** — `1. Чтение и озвучка` (караоке с подсветкой слов, «Окно чтения», слоги по тапу) -> `2. Сложные слова` (разбор по слогам и сборка) -> `3. Вопросы` + печать рабочего листа A4 (PDF).
-4. **Кабинет родителя** — отдельный вход по родительскому коду (отдельный JWT), реальная динамика точности и скорости чтения (WCPM), недиагностический скрининг (`ru` / `kk`) и полный контроль над аккаунтом и данными ребёнка.
+1. **Умное распознавание и предпросмотр (`OcrReview`)** — Vision OCR автоматически отфильтровывает колонтитулы, номера страниц и задания в разворотах, восстанавливает начало текста через корешок разворота и при необходимости падает на локальный Tesseract `kaz+rus`. Взрослый видит текст на экране проверки и выбирает режим: *«Понять урок»* или *«Научиться читать»*.
+2. **Адаптация без потери фактов** — модель формирует два уровня чтения (`easy` и `very_easy`), главную мысль (`summary`), план пересказа (`key_points`), словарь терминов, 3 утверждения «Правда / Неправда» и 5–6 разнотипных вопросов (*факт, последовательность, причина, слово, вывод, поиск цитаты*).
+3. **Глубокий 3-шаговый урок и печать A4 (PDF):**
+   - **1. Чтение и озвучка** — «О чём этот текст» и план пересказа, переключатель *«Обычный / Очень простой»*, кликабельные термины прямо в тексте (слоги + нейронная озвучка), караоке-подсветка по таймингам `WordBoundary`, «Окно чтения» и режим чтения вслух.
+   - **2. Слова** — словарь урока с озвучкой + слоговой тренажёр (`WordDrill`) с визуальным прогрессом, отвлекающим слогом для 2-сложных слов и кэшируемой нейронной озвучкой слов (в том числе в гостевом режиме).
+   - **3. Вопросы и пересказ** — карточки «Правда или неправда?», тест (4 вопроса с выбором ответа + 1–2 открытых вопроса с подсказками и ссылкой на доказательство), интерактивный чеклист пересказа и звёздочки за прохождение.
+   - **Печатный рабочий лист A4 (PDF)** — чистый лист для занятий без экрана: шапка *Имя / Дата*, главная мысль, текст для дислексиков, словарь по слогам в 2 колонки, задания, самопроверка и отрывной ключ для взрослого (корректно печатается белым листом даже при активной тёмной теме).
+4. **Кабинет родителя** — отдельный вход по родительскому коду (отдельный `parent JWT`), динамика точности и скорости чтения (WCPM), недиагностический скрининг (`ru` / `kk`) и полное управление аккаунтом и данными ребёнка.
 
 ---
 
@@ -39,13 +52,13 @@
 
 ```mermaid
 flowchart LR
-  Input["Фото страницы / Текст"] --> OCR["OCR Pipeline<br/>Vision LLM (auto spread split + loop guard)<br/>или Tesseract kaz+rus"]
-  OCR --> Review["OcrReview<br/>Проверка текста + обрезка лимита"]
-  Review --> LLM["Structured LLM Gateway<br/>HF / Groq / Gemini / OpenAI / Anthropic"]
-  LLM --> Guard["Deterministic Validator + Fact-Check<br/>числа, язык, цитаты, термины, retry"]
-  Guard -->|"clean / surgical drop"| TTS["Neural TTS (edge-tts)<br/>WordBoundary timings + retry"]
+  Input["Фото разворота / Текст"] --> OCR["OCR Pipeline<br/>Vision LLM (Gemini fallback + layout filter + left-opening recovery)<br/>или Tesseract kaz+rus"]
+  OCR --> Review["OcrReview<br/>Проверка текста + лимит символов"]
+  Review --> LLM["Structured LLM Gateway<br/>HF / Groq / Gemini / OpenAI / Anthropic<br/>(reasoning_effort='low')"]
+  LLM --> Guard["Validator + reconcile_evidence + Fact-Check<br/>числа, язык, нечеткое выравнивание цитат, термины"]
+  Guard -->|"clean / surgical drop"| TTS["Neural TTS (edge-tts)<br/>WordBoundary + word cache (/api/tts/word)"]
   Guard -->|"unresolved crit"| Fallback["Безопасный source_only<br/>исходник без галлюцинаций"]
-  TTS --> Lesson["3-шаговый урок (PWA / Capacitor)<br/>Чтение + Слоги + Вопросы + PDF"]
+  TTS --> Lesson["3-шаговый урок (PWA / Capacitor)<br/>Смысл + Караоке + WordDrill + T/F + Вопросы + PDF A4"]
   Lesson <-->|"Чтение вслух"| STT["Web Speech API / Server Whisper STT"]
   Lesson --> Parent["SQLite + Кабинет родителя<br/>WCPM, точность, недиагностический скрининг"]
 ```
@@ -56,11 +69,11 @@ flowchart LR
 
 В образовательном продукте для детей **нельзя** показывать выдуманные даты, неверные определения или оборванные ответы. В Umai.AI встроены многоуровневые системные гарантии:
 
-- **100% сохранение чисел и дат (`numbers_lost`):** детерминированный валидатор ([`backend/services/validation.py`](backend/services/validation.py)) сверяет все числовые токены (с нормализацией пробелов разрядов вроде `12000` <-> `12 000`) между исходником, `easy` и `very_easy`.
-- **Верификация цитат и терминов (`drop_ungrounded_items`):** каждый термин проверяется на присутствие в исходнике (с учётом казахского озвончения `б/п`, `ғ/қ`, `г/к` и русской морфологии), а каждая цитата `evidence` должна находиться в тексте учебника. Неподтверждённый элемент точечно удаляется после повторной попытки, не ломая весь урок.
-- **Второй проход проверки фактов (`check_faithfulness`):** отдельный LLM-проход на `temperature=0` ищет логические искажения и неверные определения; при критической неустранимой ошибке API честно возвращает `quality_status: "source_only"`, а не выдаёт галлюцинацию за адаптацию.
-- **Защита Vision OCR от зацикливания:** авто-разрезание широких разворотов (`width > height * 1.3`) на левую/правую страницы, `frequency_penalty`, универсальный детектор повторов (`_detect_and_trim_repetition_loop`) и пропуск избыточной LLM-посткоррекции после Vision OCR.
-- **Изоляция от Prompt Injection:** текст учебника всегда изолируется в `<textbook_page>`-тегах как недоверенные данные; входные поля (`sound`, размеры JSON-истории, `missed_words`) жёстко валидируются.
+- **100% сохранение чисел и дат (`numbers_lost`):** детерминированный валидатор ([`backend/services/validation.py`](backend/services/validation.py)) сверяет все числовые токены (с нормализацией пробелов разрядов вроде `12000` <-> `12 000` и фильтрацией структурной нумерации заданий) между исходником, `easy` и `very_easy`.
+- **Верификация терминов и цитат (`reconcile_evidence` + `drop_ungrounded_items`):** каждый термин проверяется в исходнике (с учётом казахского озвончения `б/п`, `ғ/қ`, `г/к` и русской морфологии). Если цитата `evidence` имеет мелкий OCR-шум или скопирована из `easy`, `reconcile_evidence` привязывает её к точному предложению исходника; выдуманные цитаты и термины отсекаются без поломки остальных вопросов.
+- **Второй проход проверки фактов (`check_faithfulness`):** отдельный LLM-проход на `temperature=0` проверяет уровни текста, `summary`, `key_terms`, `questions` и `true_false`; при критической неустранимой ошибке API честно возвращает `quality_status: "source_only"`.
+- **Защита Vision OCR:** фильтрация упражнений/таблиц/номеров страниц, универсальное восстановление начала левой страницы через корешок, авто-резка широких разворотов, `frequency_penalty` и детектор зацикливания (`_detect_and_trim_repetition_loop`).
+- **Изоляция от Prompt Injection:** текст учебника всегда изолируется в `<textbook_page>`-тегах как недоверенные данные; входные поля жёстко валидируются.
 - **Безопасность данных ребёнка:** раздельные `child JWT` и `parent JWT`, отзыв сессий через `session_version`, автоочистка непривязанных аудиофайлов через 48 ч и полное каскадное удаление аккаунта (`POST /api/me/delete`, `POST /api/parent/delete-account`).
 
 ---
@@ -98,21 +111,9 @@ cd backend && python eval/benchmark.py --live --delay 4
 | Успешно выдано адаптированных уроков | **7/8 (88%)** (`6 ready`, `1 needs_review`, `1 safe source_only`) |
 | Чистота языка (`language_mix` = 0) | **8/8 (100%)** |
 | Среднее сокращение длины предложения (`source` -> `easy`) | **12.4 -> 6.2 слов/предложение** (цель `<= 10`) |
-| Средний объём педагогики на страницу | **4.8 термина, 4.0 вопроса** |
 | Медианная задержка адаптации + fact-check (P50) | **22.05 с** (на бесплатном тарифе Groq с RPM-ограничениями) |
 
-> **Инженерный инсайт бенчмарка:** единственный `source_only` в первом живом прогоне (`kk_silk_road`) сработал на пробеле разрядов (`12000` в исходнике vs `12 000` в ответе модели). После анализа лога бенчмарка в [`validation.py`](backend/services/validation.py) добавлена нормализация пробелов разрядов (`_THOUSANDS_SPACE_RE`) и регрессионный тест.
-
----
-
-## Инклюзивный UX и доступность (Дислексия / СДВГ)
-
-- Линейный урок из 3 шагов без визуального шума, эмодзи и технического жаргона на детских экранах.
-- Караоке-подсветка текущего слова по `WordBoundary` таймингам `edge-tts` (`kk-KZ-AigulNeural` / `ru-RU-SvetlanaNeural`).
-- «Окно чтения» (линейка-маска, затемняющая соседние строки), настройка размера шрифта и межстрочного интервала.
-- Тап по любому слову — мгновенная разбивка на слоги и озвучка.
-- Печать рабочего листа A4 (PDF) для занятий без экрана.
-- Полный паритет локализации `РУС` / `ҚАЗ`, тёмная тема, поддержка `prefers-reduced-motion`, единая кодовая база Web PWA + Android (Capacitor).
+> После этого замера добавлены нормализация пробелов разрядов (`_THOUSANDS_SPACE_RE` для `kk_silk_road`), восстановление цитат `reconcile_evidence` и расширенная схема урока (`summary`, `key_points`, `true_false`, 5–6 вопросов).
 
 ---
 
@@ -153,9 +154,9 @@ npm ci
 npm run dev
 ```
 
-> **Рекомендация по провайдерам для живого демо:**
-> - **Google Gemini 3.5 Flash** (`LLM_PROVIDER=gemini` + `GEMINI_API_KEY`) — лучший баланс для плотных казахских страниц (Vision OCR + адаптация в одном ключе).
-> - **Groq** (`LLM_PROVIDER=hf`, `HF_BASE_URL=https://api.groq.com/openai/v1`, `STT_MODEL=whisper-large-v3-turbo`) — сверхбыстрый LLM и качественный серверный Whisper STT для казахского/русского чтения вслух.
+> **Рекомендованный гибридный стек (без коллизий RPM):**
+> - **Google Gemini** (`GEMINI_API_KEY` + `VISION_OCR_MODEL=gemini-3.5-flash-lite`) — быстрый Vision OCR разворотов учебников РК.
+> - **Groq** (`LLM_PROVIDER=hf`, `HF_BASE_URL=https://api.groq.com/openai/v1`, `HF_MODEL=openai/gpt-oss-120b`, `STT_MODEL=whisper-large-v3-turbo`) — сверхбыстрая генерация педагогики и серверное распознавание чтения вслух (`ru` / `kk`).
 > - **Tesseract `kaz+rus`** — полностью локальный OCR-фоллбэк, преднастроенный в `backend/Dockerfile`.
 
 ---
@@ -166,9 +167,9 @@ npm run dev
 |---|---|
 | Frontend | Next.js 15 (static export), React 18, TypeScript, Tailwind CSS, Phosphor Icons, Vitest, Capacitor |
 | Backend | FastAPI, Pydantic v2, SQLAlchemy 2, SQLite (WAL + online backup API), bcrypt, PyJWT |
-| OCR | Vision LLM (OpenAI-compatible / Gemini, auto spread split + loop detector) + single-pass Tesseract `kaz+rus` |
+| OCR | Vision LLM (OpenAI-compatible / Gemini fallback + cross-spine & layout filter) + Tesseract `kaz+rus` |
 | AI / LLM | Единый structured-шлюз: Hugging Face / Groq / Gemini / OpenAI / Anthropic |
-| Speech | `edge-tts` (`kk-KZ-AigulNeural`, `ru-RU-SvetlanaNeural`) + Web Speech API + серверный Whisper STT |
+| Speech | `edge-tts` (`kk-KZ-AigulNeural`, `ru-RU-SvetlanaNeural`) + кэш озвучки слов + Web Speech API + Whisper STT |
 
 ---
 
@@ -178,8 +179,9 @@ npm run dev
 |---|---:|---|
 | `/api/health` | `GET` | Статус API, активный LLM-провайдер, доступность Vision OCR и STT |
 | `/api/recognize` | `POST` | OCR фото страницы (Vision LLM или Tesseract + LLM-коррекция) |
-| `/api/adapt` | `POST` | Полная адаптация фото/текста: 2 уровня, термины, вопросы, карточки, TTS |
-| `/api/tts` | `POST` | Генерация нейронной озвучки MP3 + `WordBoundary` тайминги |
+| `/api/adapt` | `POST` | Полная адаптация фото/текста: `easy`/`very_easy`, `summary`, `key_points`, `key_terms`, `questions`, `true_false`, карточки и TTS |
+| `/api/tts` | `POST` | Генерация нейронной озвучки длинного текста MP3 + `WordBoundary` тайминги (авторизовано) |
+| `/api/tts/word` | `POST` | Кэшируемая нейронная озвучка отдельного слова/фразы до 80 симв. (доступна и в гостевом режиме, IP rate-limit) |
 | `/api/stt` | `POST` | Серверное распознавание речи (Whisper) для оценки чтения вслух |
 | `/api/word-drill` | `POST` | Слоговая тренировка сложных слов с учётом истории ошибок ребёнка |
 | `/api/speech/twisters` | `POST` | Генерация детских скороговорок на заданный звук (`ru`/`kk`) |
@@ -199,13 +201,13 @@ npm run dev
 Все проверки автоматически прогоняются в GitHub Actions ([`.github/workflows/checks.yml`](.github/workflows/checks.yml)):
 
 ```bash
-# Backend: 39 unit/API/security тестов + офлайн AI-safety бенчмарк (6/6)
+# Backend: 42 unit/API/security теста + офлайн AI-safety бенчмарк (6/6)
 cd backend
 pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 python eval/benchmark.py
 
-# Frontend: ESLint + TypeScript + 28 Vitest-тестов + статическая сборка (19 страниц)
+# Frontend: ESLint + TypeScript + 34 Vitest-теста + статическая сборка (19 страниц)
 cd frontend
 npm run lint
 npx tsc --noEmit
@@ -228,22 +230,22 @@ umai-ai/
     auth.py, db.py, models.py   JWT-сессии, rate-limits, SQLite WAL
     backup_db.py                Онлайн-бэкап SQLite с проверкой целостности
     services/
-      ocr.py                    Vision OCR (split + loop guard) и Tesseract kaz+rus
+      ocr.py                    Vision OCR (layout filter, spine recovery, loop guard) + Tesseract
       llm.py                    Единый structured LLM-шлюз и fact-checker
-      validation.py             Детерминированный валидатор и surgical grounding
-      tts.py, stt.py            edge-tts с ретраями и серверный Whisper STT
+      validation.py             Детерминированный валидатор, reconcile_evidence и surgical drop
+      tts.py, stt.py            edge-tts (тексты + кэш слов) и серверный Whisper STT
       word_drill.py             Слоговой тренажёр
       screening.py              Недиагностический скрининг (ru + kk)
       retention.py              Автоочистка аудио-сирот и удаление аккаунтов
     eval/
       dataset.json              8 отрывков учебников РК + 6 adversarial-проб
       benchmark.py              Воспроизводимый AI-бенчмарк (offline + --live)
-    tests/                      39 регрессионных и API-тестов
+    tests/                      42 регрессионных и API-теста
   frontend/
     Dockerfile, nginx.conf      Контейнерная сборка Next.js static export
     src/app/                    Маршруты (home, dashboard, cards, speech/*, parent, profile)
-    src/components/             UI для телефона, десктопа, чтения, речи и родителя
-    src/lib/                    API-клиент, i18n (ru/kk), офлайн-синхронизация, тесты
+    src/components/             UI для телефона, десктопа, чтения, тренажёра, речи и родителя
+    src/lib/                    API-клиент, i18n (ru/kk), офлайн-синхронизация, 34 Vitest-теста
     android/                    Capacitor Android-проект
   deploy/aws/                   Обезличенный runbook для AWS EC2 + systemd backups
   docs/                         Архитектурные и продуктовые спецификации
@@ -255,7 +257,7 @@ umai-ai/
 
 - [Подготовка к запуску для семей (`docs/family-launch-foundation.md`)](docs/family-launch-foundation.md)
 - [Дизайн-система и продуктовый аудит (`docs/redesign-plan.md`)](docs/redesign-plan.md)
-- [Деплой backend (`backend/DEPLOY.md`)](backend/DEPLOY.md) и [AWS EC2 runbook (`deploy/aws/README.md`)](deploy/aws/README.md)
+- [Деплой backend и Vercel (`backend/DEPLOY.md`)](backend/DEPLOY.md) и [AWS EC2 runbook (`deploy/aws/README.md`)](deploy/aws/README.md)
 - [Сборка Android / Capacitor (`docs/ANDROID_SETUP.md`)](docs/ANDROID_SETUP.md)
 - [Спецификации адаптации и речевых игр (`docs/DYSLEXIA_AI_PLAN.md`, `docs/SPEECH_PLAN.md`, `docs/DESIGN_PLAN.md`)](docs/DYSLEXIA_AI_PLAN.md)
 

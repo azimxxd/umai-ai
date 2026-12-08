@@ -59,12 +59,28 @@ fly deploy
 - `OCR_PROVIDER` — `auto` (по умолчанию: Vision LLM при наличии `VISION_OCR_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY`, иначе Tesseract `kaz+rus`), `vision` или `tesseract`.
 - `STT_API_KEY`, `STT_BASE_URL`, `STT_MODEL` — опциональный серверный Whisper STT для точной оценки чтения вслух на казахском и русском.
 - `FACT_CHECK_ENABLED` / `FACT_CHECK_MODEL` — второй проход проверки фактов (по умолчанию включён).
-- `CORS_ORIGINS` — comma-separated список доменов фронта (дефолт включает `http://localhost:3000`, `capacitor://localhost`, `http://localhost`).
+- `CORS_ORIGINS` — comma-separated список доменов фронта (дефолт включает `http://localhost:3000`, `capacitor://localhost`, `http://localhost`; в проде добавьте домен фронта, например `https://umai-kz.vercel.app`).
 - `JWT_SECRET` — постоянный случайный секрет минимум 32 байта; при `UMAI_ENV=production` сервер откажется стартовать без него.
 - `DATA_DIR` / `STATIC_DIR` — в Docker по умолчанию `/var/lib/umai` и `/var/lib/umai/static` (общий persistent volume для SQLite и аудио).
 - `AUDIO_ORPHAN_HOURS` — срок хранения непривязанных аудиофайлов (по умолчанию `48` часов; очистка запускается при старте и каждые 6 часов автоматически).
 
 Фронт: задать `NEXT_PUBLIC_API_URL` на прод-URL этого API (например `https://api.example.com`).
+
+## Frontend на Vercel
+
+Рекомендуемые настройки проекта в Vercel (`umai-kz` — live: https://umai-kz.vercel.app):
+
+- **Root Directory:** `frontend`
+- **Framework Preset:** Next.js (`next build` со static export в `out/`)
+- **Node.js Version:** `22.x`
+- **Environment Variable:** `NEXT_PUBLIC_API_URL` -> URL развёрнутого FastAPI backend (на стороне backend добавить URL Vercel в `CORS_ORIGINS`)
+
+Локальный деплой фронта вручную (если установлен Vercel CLI):
+
+```bash
+cd frontend
+vercel deploy --prod --yes
+```
 
 ## Важно для продакшена
 

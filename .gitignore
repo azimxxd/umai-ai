@@ -20,8 +20,9 @@ backend/.env
 .env.*
 !.env.example
 
-# AI editor local configs
+# AI editor & deploy local configs
 .claude/
+.vercel/
 
 # Node / Next.js
 node_modules/

@@ -149,6 +149,7 @@ function MobileWorkspaceInner() {
     reset,
     restore,
     openDemo,
+    retryLesson,
   } = useAdaptation();
 
   const router = useRouter();
@@ -324,7 +325,7 @@ function MobileWorkspaceInner() {
 
                 {status === "success" && result && (
                   <>
-                    <ResultTabs result={result} />
+                    <ResultTabs result={result} onRetry={retryLesson} />
                     {result.audio_url && <AudioBar audioUrl={result.audio_url} />}
                   </>
                 )}

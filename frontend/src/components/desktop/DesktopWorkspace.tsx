@@ -102,6 +102,7 @@ export default function DesktopWorkspace() {
     reset,
     restore,
     openDemo,
+    retryLesson,
   } = useAdaptation();
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<AdaptMode>(getAdaptMode);
@@ -308,6 +309,7 @@ export default function DesktopWorkspace() {
               <>
                 <ResultTabs
                   result={result}
+                  onRetry={retryLesson}
                   dictionaryGridClass="grid gap-4 xl:grid-cols-2 2xl:grid-cols-3"
                   cardsGridClass="grid gap-6 xl:grid-cols-2"
                 />

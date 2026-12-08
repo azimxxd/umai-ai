@@ -186,10 +186,13 @@ export default function ResultTabs({
   result,
   dictionaryGridClass = "grid gap-4 sm:grid-cols-2",
   cardsGridClass = "grid gap-4 sm:grid-cols-2",
+  onRetry,
 }: {
   result: AdaptationResponse;
   dictionaryGridClass?: string;
   cardsGridClass?: string;
+  /** Rebuild the lesson from the same text when the AI was unavailable. */
+  onRetry?: () => void;
 }) {
   const [activeView, setActiveView] = useState<ResultView>("text");
   const [readingOpen, setReadingOpen] = useState(false);
@@ -214,9 +217,18 @@ export default function ResultTabs({
     <div className="flex flex-1 flex-col animate-fade-in">
       <div className="flex-1 overflow-y-auto px-6 py-6">
         {result.quality_status && result.quality_status !== "ready" && (
-          <p role="status" className="mb-6 rounded-2xl bg-sunny-100 p-4 text-sm font-semibold text-ink">
-            {t(result.quality_status === "source_only" ? "quality.sourceOnly" : "quality.review")}
-          </p>
+          <div role="status" className="mb-6 flex flex-col gap-3 rounded-2xl bg-sunny-100 p-4 text-sm font-semibold text-ink">
+            <p>{t(result.quality_status === "source_only" ? "quality.sourceOnly" : "quality.review")}</p>
+            {onRetry && result.fallback_reason === "provider_unavailable" && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="button-sm min-h-11 w-fit rounded-2xl bg-white px-4 text-brand-700 transition hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              >
+                {t("quality.retry")}
+              </button>
+            )}
+          </div>
         )}
         {activeView === "text" && (
           <div className="mx-auto max-w-prose">

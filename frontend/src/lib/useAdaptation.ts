@@ -154,6 +154,15 @@ export function useAdaptation() {
     ));
   }
 
+  /** Build the lesson again from the same text (after the AI was unavailable). */
+  async function retryLesson() {
+    if (!result?.corrected_source) return;
+    const language: PageLanguage = result.language === "kk" ? "kk" : "ru";
+    const text = result.corrected_source.slice(0, ADAPT_TEXT_LIMIT);
+    const id = ++requestId.current;
+    await buildLesson(id, () => adaptText(text, language, getToken() ?? undefined, getAdaptMode()));
+  }
+
   /** Show the example lesson without recording it as the child's own page. */
   const openDemo = useCallback(async (lang: Lang) => {
     const id = ++requestId.current;
@@ -209,5 +218,6 @@ export function useAdaptation() {
     reset,
     restore,
     openDemo,
+    retryLesson,
   };
 }

@@ -19,6 +19,7 @@ import { getActivity, type ActivityData } from "@/lib/activity";
 import { getNextActivitySuggestion } from "@/lib/suggest";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
+import { formatLocalizedDate } from "@/lib/formatDate";
 import { isNative } from "@/lib/platform";
 import DesktopShell from "@/components/desktop/DesktopShell";
 import FlipCard from "@/components/shared/FlipCard";
@@ -32,10 +33,7 @@ const langChip = (language: string) =>
     : { label: "РУС", className: "bg-sky-100 text-sky-500" };
 
 const formatDate = (iso: string, lang: string) =>
-  new Date(iso).toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU", {
-    day: "numeric",
-    month: "long",
-  });
+  formatLocalizedDate(iso, lang);
 
 export default function DesktopHome() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);

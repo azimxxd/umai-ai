@@ -17,6 +17,7 @@ import { getActivity, getStreak, type ActivityData } from "@/lib/activity";
 import { getNextActivitySuggestion } from "@/lib/suggest";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
+import { formatLocalizedDate } from "@/lib/formatDate";
 import { isNative } from "@/lib/platform";
 import { hasSeenTutorial, TUTORIAL_SEEN_EVENT } from "@/lib/tutorial";
 import BottomNav from "@/components/mobile/BottomNav";
@@ -191,10 +192,7 @@ export default function MobileHome() {
                 <span className="mb-1 flex items-center gap-2">
                   <span className="caption-3 text-brand-700">{t("home.continue.title")}</span>
                   <span className="caption-4 text-ink/50">
-                    {new Date(latestLesson.date).toLocaleDateString(
-                      lang === "kk" ? "kk-KZ" : "ru-RU",
-                      { day: "numeric", month: "long" },
-                    )}
+                    {formatLocalizedDate(latestLesson.date, lang)}
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
@@ -241,12 +239,12 @@ export default function MobileHome() {
               <CalendarHeart className="h-6 w-6 text-coral-500" aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-1">
-            <p className="body-1 text-ink">
-              {t("home.task.label")}
-            </p>
-            <p className="body-6 text-ink/60">
-              {t("home.task.first.body")}
-            </p>
+              <p className="body-1 text-ink">
+                {history.length > 0 ? t("home.task.empty.title") : t("home.task.label")}
+              </p>
+              <p className="body-6 text-ink/60">
+                {history.length > 0 ? t("home.task.empty.body") : t("home.task.first.body")}
+              </p>
             </div>
           </section>
         )}

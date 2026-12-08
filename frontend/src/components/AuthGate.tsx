@@ -21,12 +21,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     return startSyncRetry();
   }, []);
 
-  // Keep <html lang> in sync with the chosen UI language (event-based, same
-  // mechanism as useLang everywhere else) — screen readers and browser
-  // spell-check/translate need this, not just the visible RU/KZ strings.
+  // Keep <html lang> and <title> in sync with the chosen UI language across
+  // every route transition (Next.js metadata otherwise resets title on nav).
   useEffect(() => {
     document.documentElement.lang = lang;
-  }, [lang]);
+    document.title =
+      lang === "kk"
+        ? "Umai.AI: кедергісіз оқимыз"
+        : "Umai.AI: учимся без барьеров";
+  }, [lang, pathname]);
 
   const isPublicPath =
     pathname === "/login" ||

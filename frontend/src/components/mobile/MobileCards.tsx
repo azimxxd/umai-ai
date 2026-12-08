@@ -103,10 +103,16 @@ export default function MobileCards({ hideNav = false }: { hideNav?: boolean }) 
   const speechStyle = SECTION_STYLE.speech;
   const speechPanelId = "activity-panel-speech";
 
+  const Wrapper = hideNav ? "div" : "main";
+  const Header = hideNav ? "div" : "header";
+
   return (
     <>
-      <main id="main" className="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 p-4 pb-28 sm:p-8 sm:pb-12">
-        <header className="flex items-center gap-3">
+      <Wrapper
+        id={hideNav ? undefined : "main"}
+        className={`mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-8 ${hideNav ? "pb-12" : "min-h-screen pb-28 sm:pb-12"}`}
+      >
+        <Header className="flex items-center gap-3">
           <Link
             href="/"
             className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-ink shadow-clay-soft transition hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
@@ -117,7 +123,7 @@ export default function MobileCards({ hideNav = false }: { hideNav?: boolean }) 
           <div>
             <h1 className="heading-4 text-ink">{t("cards.title")}</h1>
           </div>
-        </header>
+        </Header>
 
         <section aria-label={t("cards.aria")} className="umai-stagger flex flex-col gap-5">
           {/* Primary: textbook review (cards + quiz), immediately visible */}
@@ -217,7 +223,7 @@ export default function MobileCards({ hideNav = false }: { hideNav?: boolean }) 
             </div>
           </article>
         </section>
-      </main>
+      </Wrapper>
       {!hideNav && <BottomNav />}
     </>
   );

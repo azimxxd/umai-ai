@@ -17,7 +17,6 @@ export default function PasteTextPanel({
   onLanguageChange: (next: PageLanguage) => void;
 }) {
   const { t } = useLang();
-  const remaining = ADAPT_TEXT_LIMIT - text.length;
 
   return (
     <div className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-clay-soft">
@@ -59,7 +58,9 @@ export default function PasteTextPanel({
 
       <div className="flex items-center justify-between gap-2 caption-5 text-ink/60">
         <span>{t("workspace.paste.hint")}</span>
-        <span className="tabular-nums">{remaining}</span>
+        <span className="tabular-nums">
+          {text.length} / {ADAPT_TEXT_LIMIT}
+        </span>
       </div>
     </div>
   );

@@ -18,6 +18,7 @@ import { useAdaptation, getAdaptMode, setAdaptMode } from "@/lib/useAdaptation";
 import type { AdaptMode, PageLanguage } from "@/lib/api";
 import { isNative, takePhoto } from "@/lib/platform";
 import { useLang } from "@/lib/i18n";
+import { formatLocalizedDate } from "@/lib/formatDate";
 import type { HistoryEntry } from "@/lib/profile";
 import BottomNav from "@/components/mobile/BottomNav";
 import UploadZone from "@/components/shared/UploadZone";
@@ -86,12 +87,12 @@ function WorkspaceStepper({
 function RecentList({
   history,
   restore,
-  locale,
+  lang,
   t,
 }: {
   history: HistoryEntry[];
   restore: (entry: HistoryEntry) => void;
-  locale: string;
+  lang: string;
   t: (key: string, vars?: Record<string, string | number>) => string;
 }) {
   if (history.length === 0) return null;
@@ -114,10 +115,7 @@ function RecentList({
               className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-left transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.99] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
               <span className="mb-1 flex items-center justify-between gap-3 text-xs font-bold text-ink/60">
-                {new Date(h.date).toLocaleDateString(locale, {
-                  day: "numeric",
-                  month: "long",
-                })}
+                {formatLocalizedDate(h.date, lang)}
                 <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">
                   {t(h.language === "kk" ? "workspace.history.lang.kk" : "workspace.history.lang.ru")}
                 </span>
@@ -180,7 +178,6 @@ function MobileWorkspaceInner() {
   const showReview = review !== null && (status === "review" || status === "error");
   const showReviewPanel = status === "recognizing" || showReview;
   const currentStep = status === "success" ? 3 : file ? 2 : 1;
-  const dateLocale = lang === "kk" ? "kk-KZ" : "ru-RU";
 
   // Handle deep links from the home screen once, then clean the URL.
   useEffect(() => {
@@ -395,7 +392,7 @@ function MobileWorkspaceInner() {
             <RecentList
               history={history}
               restore={restore}
-              locale={dateLocale}
+              lang={lang}
               t={t}
             />
           </div>

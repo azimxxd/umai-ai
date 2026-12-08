@@ -48,6 +48,27 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual([q.question for q in ped.questions], ["Что кипит?"])
         self.assertNotIn("options_missing_answer", [i.code for i in validate_adaptation(src, ped, "ru")])
 
+    def test_drop_ungrounded_items_preserves_valid_lesson(self):
+        from services.validation import drop_ungrounded_items
+
+        src = "Солнце нагревает воду в морях и реках."
+        ped = LLMPedagogy(
+            easy="Солнце греет воду.",
+            very_easy="Вода греется.",
+            key_terms=[
+                KeyTerm(term="Солнце", explanation="Звезда."),
+                KeyTerm(term="марсоход", explanation="Выдуманный термин."),
+            ],
+            questions=[
+                Question(type="fact", question="Что греет воду?", answer="Солнце", evidence=src),
+                Question(type="cause", question="Откуда облака?", answer="Из пара", evidence="Несуществующая цитата."),
+            ],
+        )
+        cleaned = drop_ungrounded_items(src, ped)
+        self.assertEqual([t.term for t in cleaned.key_terms], ["Солнце"])
+        self.assertEqual([q.question for q in cleaned.questions], ["Что греет воду?"])
+        self.assertFalse(validate_adaptation(src, cleaned, "ru"))
+
 
 class RateLimitTests(unittest.IsolatedAsyncioTestCase):
     async def test_rate_limited_model_hands_over_to_next_one_at_once(self):

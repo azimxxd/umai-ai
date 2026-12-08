@@ -15,6 +15,7 @@ import {
 import { useAdaptation, getAdaptMode, setAdaptMode } from "@/lib/useAdaptation";
 import type { AdaptMode, PageLanguage } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
+import { formatLocalizedDate } from "@/lib/formatDate";
 import DesktopShell from "@/components/desktop/DesktopShell";
 import UploadZone from "@/components/shared/UploadZone";
 import PasteTextPanel from "@/components/shared/PasteTextPanel";
@@ -33,10 +34,7 @@ const resultLangLabel = (language: string) =>
   language === "kk" ? "Қазақша" : "Русский";
 
 const formatDate = (iso: string, lang: string) =>
-  new Date(iso).toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU", {
-    day: "numeric",
-    month: "short",
-  });
+  formatLocalizedDate(iso, lang, { shortMonth: true });
 
 /** Same 1-фото / 2-адаптируй / 3-читай progression as MobileWorkspace's
  * stepper, reusing its i18n keys — desktop just lays the steps out
@@ -176,7 +174,7 @@ export default function DesktopWorkspace() {
         <div className="print:hidden">
           <WorkspaceStepStrip currentStep={currentStep} t={t} />
         </div>
-        <div className="grid min-h-0 flex-1 grid-cols-[380px_minmax(0,1fr)] gap-6 print:block">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 xl:grid-cols-[340px_minmax(0,1fr)] print:block">
         {/* ---------- Left panel: upload + history ---------- */}
         <section
           aria-label={t("workspace.upload.aria")}

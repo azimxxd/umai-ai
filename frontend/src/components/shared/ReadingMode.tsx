@@ -1259,6 +1259,7 @@ export default function ReadingMode({
       if (mainAudio && !mainAudio.paused) {
         mainAudio.pause();
       }
+      setSettingsOpen(false);
       if (selectedWord?.wi === wi) {
         closeSelectedWord();
         return;
@@ -1308,7 +1309,13 @@ export default function ReadingMode({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setSettingsOpen((s) => !s)}
+            onClick={() => {
+              setSettingsOpen((s) => {
+                const next = !s;
+                if (next) closeSelectedWord();
+                return next;
+              });
+            }}
             aria-label={t("reading.settings.title")}
             aria-expanded={settingsOpen}
             aria-controls={settingsOpen ? settingsId : undefined}
@@ -1524,6 +1531,7 @@ export default function ReadingMode({
                           ? (e) => {
                               e.stopPropagation();
                               setFocusPara(p.index);
+                              if (canTapWord) handleWordTap(wi, w.text, term);
                             }
                           : canTapWord
                             ? (e) => {

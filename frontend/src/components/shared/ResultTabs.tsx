@@ -44,10 +44,12 @@ function QuestionCard({
   question,
   choice,
   onChoose,
+  onReveal,
 }: {
   question: Question;
   choice: string | null;
   onChoose: (option: string) => void;
+  onReveal?: () => void;
 }) {
   const { t } = useLang();
   const [hintOpen, setHintOpen] = useState(false);
@@ -112,7 +114,11 @@ function QuestionCard({
         )}
         <button
           type="button"
-          onClick={() => setAnswerOpen((v) => !v)}
+          onClick={() => {
+            const next = !answerOpen;
+            setAnswerOpen(next);
+            if (next) onReveal?.();
+          }}
           className="inline-flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-xs font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -201,6 +207,7 @@ export default function ResultTabs({
   const [readingStartInSpeak, setReadingStartInSpeak] = useState(false);
   const [progress, setProgress] = useState<LessonProgress | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [revealedOpen, setRevealedOpen] = useState<Record<number, boolean>>({});
   const [drillFinished, setDrillFinished] = useState(false);
   const levels = result.levels;
 
@@ -220,6 +227,7 @@ export default function ResultTabs({
     setReadingOpen(false);
     setReadingStartInSpeak(false);
     setDrillFinished(false);
+    setRevealedOpen({});
     const saved = getLessonProgress(result.id);
     setProgress(saved);
     setAnswers(saved?.answers ?? {});
@@ -240,6 +248,17 @@ export default function ResultTabs({
     (idx) => answers[idx] === result.questions?.[idx]?.answer,
   ).length;
 
+  const totalQuestionCount = result.questions?.length ?? 0;
+  const completedQuestionCount = useMemo(() => {
+    if (!result.questions?.length) return 0;
+    return result.questions.reduce((acc, q, idx) => {
+      const isMcq = Boolean(q.options && q.options.length > 0);
+      if (isMcq ? typeof answers[idx] === "string" : Boolean(revealedOpen[idx])) {
+        return acc + 1;
+      }
+      return acc;
+    }, 0);
+  }, [answers, result.questions, revealedOpen]);
   const doneStars = useMemo(() => {
     const total = progress?.totalCount ?? mcqIndices.length;
     const correct = progress?.correctCount ?? correctMcqCount;
@@ -381,19 +400,19 @@ export default function ResultTabs({
                   : "border border-slate-200 bg-white text-ink/70 hover:bg-brand-50";
 
               return (
-                <li key={step} className="min-w-0 flex-1">
+                <li key={step} className="flex-1 basis-[7.5rem]">
                   <button
                     type="button"
                     aria-current={active ? "step" : undefined}
                     onClick={() => setActiveStep(step)}
-                    className={`button-sm flex min-h-11 w-full items-center justify-center gap-1.5 rounded-2xl px-3 py-2 transition active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${chipClass}`}
+                    className={`button-sm flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl px-3 py-2 transition active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${chipClass}`}
                   >
                     {done && !active ? (
                       <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
                     ) : (
                       <span className="shrink-0">{idx + 1}.</span>
                     )}
-                    <span className="truncate">{stepLabel(step)}</span>
+                    <span>{stepLabel(step)}</span>
                   </button>
                 </li>
               );
@@ -526,11 +545,11 @@ export default function ResultTabs({
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="body-4 text-ink/60">{t("result.q.title")}</p>
-                  {mcqIndices.length > 0 && (
+                  {totalQuestionCount > 0 && (
                     <p className="caption-1 text-ink/60">
                       {t("result.q.progress", {
-                        answered: answeredMcqCount,
-                        total: mcqIndices.length,
+                        answered: completedQuestionCount,
+                        total: totalQuestionCount,
                       })}
                     </p>
                   )}
@@ -541,6 +560,9 @@ export default function ResultTabs({
                     question={q}
                     choice={answers[i] ?? null}
                     onChoose={(option) => handleChooseOption(i, option)}
+                    onReveal={() =>
+                      setRevealedOpen((prev) => (prev[i] ? prev : { ...prev, [i]: true }))
+                    }
                   />
                 ))}
               </>
@@ -569,7 +591,7 @@ export default function ResultTabs({
 
         {/* Step 4: Lesson Complete */}
         {activeStep === "done" && (
-          <div className="relative mx-auto max-w-prose rounded-3xl bg-white p-6 text-center shadow-clay-soft sm:p-8">
+          <div className="relative mx-auto max-w-prose overflow-hidden rounded-3xl bg-white p-6 text-center shadow-clay-soft sm:p-8">
             <Celebration active />
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-mint-100 text-mint-700">
               <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
@@ -600,27 +622,28 @@ export default function ResultTabs({
                 : t("result.lesson.doneSimple")}
             </p>
 
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-6 flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={() => openReading(false)}
-                className="button-md flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-500 px-5 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="button-md flex min-h-12 min-w-[11rem] flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-500 px-4 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
-                <Headphones className="h-5 w-5" aria-hidden="true" />
+                <Headphones className="h-5 w-5 shrink-0" aria-hidden="true" />
                 {t("result.lesson.readAgain")}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setAnswers({});
+                  setRevealedOpen({});
                   setDrillFinished(false);
                   const next = saveLessonProgress(result.id, { answers: {} });
                   setProgress(next);
                   setActiveStep("read");
                 }}
-                className="button-md flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-ink transition hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="button-md flex min-h-12 min-w-[11rem] flex-1 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-ink transition hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
-                <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                <RotateCcw className="h-5 w-5 shrink-0" aria-hidden="true" />
                 {t("result.lesson.repeat")}
               </button>
             </div>

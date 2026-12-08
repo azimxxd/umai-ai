@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, RotateCcw, Sparkles, Volume2 } from "@/components/icons";
 import Celebration from "@/components/shared/Celebration";
 import { API_URL, ApiError, type KeyTerm } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 import { useLang } from "@/lib/i18n";
 import {
   postWordDrill,
+  splitSyllables,
   type WordDrillResult,
   type WordDrillWord,
 } from "@/lib/reading";
@@ -82,6 +84,97 @@ function phraseParts(phrase: string, word: string): { text: string; match: boole
   }));
 }
 
+const CYRILLIC_WORD_RE = /[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]{4,}/g;
+
+/** Client-side fallback drill for guest/demo sessions (no backend auth required). */
+function buildLocalWordDrill(
+  text: string,
+  language: string,
+  keyTerms: KeyTerm[],
+): WordDrillResult {
+  const sentences = text
+    .split(/(?<=[.!?…])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const normalize = (w: string) => w.toLowerCase().replace(/ё/g, "е");
+  const seen = new Set<string>();
+  const picked: { word: string; term?: KeyTerm }[] = [];
+
+  for (const kt of keyTerms) {
+    const clean = kt.term.trim().split(/\s+/)[0]?.replace(/[^А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/g, "") ?? "";
+    if (!clean) continue;
+    const syllables = splitSyllables(clean, language);
+    if (syllables.length < 2) continue;
+    const key = normalize(clean);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    picked.push({ word: clean, term: kt });
+    if (picked.length >= 5) break;
+  }
+
+  if (picked.length < 5) {
+    const matches = Array.from(text.matchAll(CYRILLIC_WORD_RE), (m) => m[0]);
+    matches.sort((a, b) => b.length - a.length);
+    for (const raw of matches) {
+      const syllables = splitSyllables(raw, language);
+      if (syllables.length < 2) continue;
+      const key = normalize(raw);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      picked.push({ word: raw });
+      if (picked.length >= 5) break;
+    }
+  }
+
+  const words: WordDrillWord[] = picked.map(({ word, term }) => {
+    const norm = normalize(word);
+    const context =
+      term?.context_sentence?.trim() ||
+      sentences.find((s) => normalize(s).includes(norm)) ||
+      (language === "kk" ? `Мәтінде «${word}» сөзі бар.` : `В тексте есть слово «${word}».`);
+
+    let meaningOptions: string[] | null = null;
+    let correctMeaning: string | null = null;
+    if (term?.explanation?.trim() && keyTerms.length >= 2) {
+      const correct = term.explanation.trim();
+      const distractors = keyTerms
+        .map((other) => other.explanation.trim())
+        .filter((exp) => exp && exp !== correct);
+      const uniqueDistractors = Array.from(new Set(distractors)).slice(0, 2);
+      if (uniqueDistractors.length >= 1) {
+        meaningOptions = [correct, ...uniqueDistractors];
+        correctMeaning = correct;
+      }
+    }
+
+    return {
+      word,
+      syllables: splitSyllables(word, language),
+      phrase: context,
+      audio_url: "",
+      meaning_options: meaningOptions,
+      correct_meaning: correctMeaning,
+    };
+  });
+
+  return { words };
+}
+
+function hasSpeechVoiceFor(language: string): boolean {
+  if (
+    typeof window === "undefined" ||
+    !("speechSynthesis" in window) ||
+    typeof SpeechSynthesisUtterance === "undefined"
+  ) {
+    return false;
+  }
+  const prefix = language === "kk" ? "kk" : "ru";
+  return window.speechSynthesis
+    .getVoices()
+    .some((v) => v.lang.toLowerCase().startsWith(prefix));
+}
+
 export default function WordDrill({
   adaptationId,
   text,
@@ -140,6 +233,12 @@ export default function WordDrill({
       setState(cached.words.length > 0 ? "ready" : "empty");
       return;
     }
+    if (!getToken()) {
+      const local = buildLocalWordDrill(text, language, keyTerms);
+      setWords(local.words);
+      setState(local.words.length > 0 ? "ready" : "empty");
+      return;
+    }
     try {
       const result = await postWordDrill(text, language, keyTerms);
       writeCached(adaptationId, result);
@@ -147,8 +246,13 @@ export default function WordDrill({
       setState(result.words.length > 0 ? "ready" : "empty");
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
-      if (status === 401) setErrorKey("result.drill.guest");
-      else if (status === 429) setErrorKey("result.drill.quota");
+      if (status === 401 || status === 0) {
+        const local = buildLocalWordDrill(text, language, keyTerms);
+        setWords(local.words);
+        setState(local.words.length > 0 ? "ready" : "empty");
+        return;
+      }
+      if (status === 429) setErrorKey("result.drill.quota");
       else setErrorKey("result.drill.error");
       setState("error");
     }
@@ -162,14 +266,14 @@ export default function WordDrill({
 
   useEffect(() => {
     if (!current) return;
-    const hasAudio = Boolean(current.audio_url);
-    setStep(hasAudio ? "listen" : "syllables");
+    const canSpeak = Boolean(current.audio_url) || hasSpeechVoiceFor(language);
+    setStep(canSpeak ? "listen" : "syllables");
     setActiveSyllable(null);
     setBuildProgress(0);
     setUsedSyllableIds([]);
     setShake(false);
-    setAudioUnavailable(!hasAudio);
-  }, [current]);
+    setAudioUnavailable(!canSpeak);
+  }, [current, language]);
 
   useEffect(() => {
     if (step !== "syllables" || !current) return;
@@ -200,7 +304,22 @@ export default function WordDrill({
   });
 
   const playCurrent = useCallback(() => {
-    if (!current?.audio_url) {
+    if (!current) return;
+    if (!current.audio_url) {
+      if (hasSpeechVoiceFor(language)) {
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(current.word);
+          utterance.lang = language === "kk" ? "kk-KZ" : "ru-RU";
+          utterance.rate = 0.78;
+          utterance.onend = () => setStep("syllables");
+          utterance.onerror = () => setStep("syllables");
+          window.speechSynthesis.speak(utterance);
+          return;
+        } catch {
+          // Fall through directly to syllable breakdown
+        }
+      }
       setStep("syllables");
       return;
     }
@@ -218,7 +337,7 @@ export default function WordDrill({
       setAudioUnavailable(true);
       setStep("syllables");
     });
-  }, [current]);
+  }, [current, language]);
 
   function chooseSyllable(id: number, text: string) {
     if (shake || usedSyllableIds.includes(id)) return;

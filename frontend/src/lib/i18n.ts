@@ -325,8 +325,8 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "home.streak.daysInARow": "подряд",
 
     // Home — progress path (single growth-metaphor meter, mascot + steps)
-    "progress.aria": "Твой путь: уровень {level}, осталось {n} шаг.",
-    "progress.stepsLeft": "Ещё {n} шаг. до нового уровня",
+    "progress.aria": "Твой путь: уровень {level}, осталось {n} стр.",
+    "progress.stepsLeft": "Ещё {n} стр. до нового уровня",
 
     // Home — task of the day
     "home.task.aria": "Задание дня",

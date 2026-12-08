@@ -16,6 +16,7 @@ import {
 } from "@/components/icons";
 import { ApiError, getReadingProfile, type ReadingProfile } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
+import { formatLocalizedDate } from "@/lib/formatDate";
 import LangSwitch from "@/components/shared/LangSwitch";
 import { localDay } from "@/lib/activity";
 import {
@@ -70,13 +71,7 @@ function buildDayAxis(days: number): string[] {
 }
 
 function formatCreatedAt(iso: string, lang: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return formatLocalizedDate(iso, lang, { withYear: true });
 }
 
 const TREND_UI = {

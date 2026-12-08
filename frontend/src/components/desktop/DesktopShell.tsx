@@ -45,18 +45,18 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       {/* ---------- Sidebar ---------- */}
-      <aside className="sticky top-0 flex h-screen w-64 flex-shrink-0 flex-col justify-between bg-white p-6 shadow-clay-soft print:hidden">
+      <aside className="sticky top-0 flex h-[calc(100dvh-3.5rem)] max-h-screen min-h-0 w-60 flex-shrink-0 flex-col justify-between overflow-y-auto bg-white p-5 shadow-clay-soft xl:w-64 print:hidden">
         <div>
           <Link
             href="/"
-            className="heading-5 mb-10 inline-block rounded-xl tracking-tight focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="heading-5 mb-6 inline-block rounded-xl tracking-tight focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             aria-label={t("nav.logoHome")}
           >
             <span className="text-ink">Umai</span>
             <span className="text-brand-500">.AI</span>
           </Link>
 
-          <nav aria-label={t("nav.aria")} className="flex flex-col gap-2">
+          <nav aria-label={t("nav.aria")} className="flex flex-col gap-1.5">
             {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
               const active = pathname === href;
               return (

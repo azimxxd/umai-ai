@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     anthropic_model: str = "claude-sonnet-4-5"
     openai_model: str = "gpt-4o"
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash"
     # Served via the OpenAI-compatible HF router; Qwen is strong in ru/kk
     hf_model: str = "Qwen/Qwen2.5-72B-Instruct"
     # Tried in order when the primary model errors (429/5xx/timeout)

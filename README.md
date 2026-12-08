@@ -154,7 +154,7 @@ npm run dev
 ```
 
 > **Рекомендация по провайдерам для живого демо:**
-> - **Google Gemini 2.5 Flash** (`LLM_PROVIDER=gemini` + `GEMINI_API_KEY`) — лучший баланс для плотных казахских страниц (Vision OCR + адаптация в одном ключе).
+> - **Google Gemini 3.5 Flash** (`LLM_PROVIDER=gemini` + `GEMINI_API_KEY`) — лучший баланс для плотных казахских страниц (Vision OCR + адаптация в одном ключе).
 > - **Groq** (`LLM_PROVIDER=hf`, `HF_BASE_URL=https://api.groq.com/openai/v1`, `STT_MODEL=whisper-large-v3-turbo`) — сверхбыстрый LLM и качественный серверный Whisper STT для казахского/русского чтения вслух.
 > - **Tesseract `kaz+rus`** — полностью локальный OCR-фоллбэк, преднастроенный в `backend/Dockerfile`.
 

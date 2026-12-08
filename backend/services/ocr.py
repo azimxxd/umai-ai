@@ -22,6 +22,7 @@ if _settings.tessdata_dir:
     os.environ["TESSDATA_PREFIX"] = _settings.tessdata_dir
 
 _VISION_MAX_DIMENSION = 2048
+_VISION_MIN_LONG_EDGE = 1400
 _SPREAD_ASPECT_RATIO = 1.3
 _LOW_CONFIDENCE_THRESHOLD = 60
 
@@ -201,10 +202,15 @@ def _encode_vision_jpeg(image: Image.Image) -> bytes:
     img = image.copy()
     if img.mode != "RGB":
         img = img.convert("RGB")
-    if max(img.size) > _VISION_MAX_DIMENSION:
+    long_edge = max(img.size)
+    if long_edge > _VISION_MAX_DIMENSION:
         img.thumbnail((_VISION_MAX_DIMENSION, _VISION_MAX_DIMENSION), Image.Resampling.LANCZOS)
+    elif 0 < long_edge < _VISION_MIN_LONG_EDGE:
+        scale = _VISION_MIN_LONG_EDGE / long_edge
+        new_size = (int(img.width * scale), int(img.height * scale))
+        img = img.resize(new_size, Image.Resampling.LANCZOS)
     out = io.BytesIO()
-    img.save(out, format="JPEG", quality=88)
+    img.save(out, format="JPEG", quality=90)
     return out.getvalue()
 
 
@@ -237,9 +243,21 @@ def _prepare_vision_jpeg(image_bytes: bytes) -> bytes:
     return _prepare_vision_pages(image_bytes)[0]
 
 
+def _api_error_text(exc: Exception) -> str:
+    """Extract error body even when a provider (e.g. Gemini OpenAI-compat) wraps JSON in a list."""
+    resp = getattr(exc, "response", None)
+    body = getattr(resp, "text", "") if resp is not None else ""
+    return f"{exc} {body}".lower()
+
+
 async def _transcribe_vision_page(
-    client, model: str, jpeg_bytes: bytes, max_tokens: int = 1800
-) -> tuple[str, int]:
+    client,
+    model: str,
+    jpeg_bytes: bytes,
+    max_tokens: int = 3000,
+    use_freq_penalty: bool = True,
+    use_low_reasoning: bool = False,
+) -> tuple[str, int, bool]:
     from openai import BadRequestError, RateLimitError
 
     b64 = base64.b64encode(jpeg_bytes).decode("ascii")
@@ -259,21 +277,29 @@ async def _transcribe_vision_page(
         "model": model,
         "max_tokens": max_tokens,
         "temperature": 0.0,
-        "frequency_penalty": 0.25,
         "messages": messages,
     }
+    if use_freq_penalty:
+        req_kwargs["frequency_penalty"] = 0.25
+    if use_low_reasoning:
+        req_kwargs["reasoning_effort"] = "low"
+
     response = None
-    for _ in range(3):
+    for _ in range(4):
         try:
             response = await client.chat.completions.create(**req_kwargs)
             break
-        except BadRequestError as exc:
-            if "frequency_penalty" in str(exc).lower() and "frequency_penalty" in req_kwargs:
+        except BadRequestError:
+            if "frequency_penalty" in req_kwargs:
                 req_kwargs.pop("frequency_penalty", None)
+                use_freq_penalty = False
+                continue
+            if "reasoning_effort" in req_kwargs:
+                req_kwargs.pop("reasoning_effort", None)
                 continue
             raise
         except RateLimitError as exc:
-            err = str(exc).lower()
+            err = _api_error_text(exc)
             if ("max_tokens" in err or "output tokens" in err) and req_kwargs["max_tokens"] > 900:
                 logger.warning("Vision OCR hitting provider OTPM cap; retrying page with max_tokens=900")
                 req_kwargs["max_tokens"] = 900
@@ -290,7 +316,7 @@ async def _transcribe_vision_page(
             if isinstance(part, dict) and part.get("type") == "text"
         ]
         content = "\n".join(parts)
-    return (content or "").strip(), req_kwargs["max_tokens"]
+    return (content or "").strip(), req_kwargs["max_tokens"], use_freq_penalty
 
 
 async def _extract_text_vision(image_bytes: bytes) -> str:
@@ -301,20 +327,47 @@ async def _extract_text_vision(image_bytes: bytes) -> str:
         raise RuntimeError("Vision OCR is not configured")
     api_key, base_url, model = cfg
     pages = await asyncio.to_thread(_prepare_vision_pages, image_bytes)
+    is_gemini = "generativelanguage.googleapis.com" in (base_url or "")
 
     client = AsyncOpenAI(
         api_key=api_key,
         base_url=base_url,
-        timeout=60.0,
-        max_retries=1,
+        timeout=45.0,
+        max_retries=2,
     )
     try:
-        extracted_pages: list[str] = []
-        effective_max_tokens = 1800
-        for idx, jpeg_bytes in enumerate(pages, start=1):
-            raw_page, effective_max_tokens = await _transcribe_vision_page(
-                client, model, jpeg_bytes, max_tokens=effective_max_tokens
+        effective_max_tokens = 8192 if is_gemini else 3000
+        use_freq_penalty = not is_gemini
+        if is_gemini and len(pages) > 1:
+            raw_results = await asyncio.gather(
+                *(
+                    _transcribe_vision_page(
+                        client,
+                        model,
+                        jpeg_bytes,
+                        max_tokens=effective_max_tokens,
+                        use_freq_penalty=False,
+                        use_low_reasoning=True,
+                    )
+                    for jpeg_bytes in pages
+                )
             )
+            raw_pages = [r[0] for r in raw_results]
+        else:
+            raw_pages = []
+            for jpeg_bytes in pages:
+                raw_page, effective_max_tokens, use_freq_penalty = await _transcribe_vision_page(
+                    client,
+                    model,
+                    jpeg_bytes,
+                    max_tokens=effective_max_tokens,
+                    use_freq_penalty=use_freq_penalty,
+                    use_low_reasoning=is_gemini,
+                )
+                raw_pages.append(raw_page)
+
+        extracted_pages: list[str] = []
+        for idx, raw_page in enumerate(raw_pages, start=1):
             cleaned_page, was_trimmed = _detect_and_trim_repetition_loop(raw_page)
             if was_trimmed:
                 logger.warning(

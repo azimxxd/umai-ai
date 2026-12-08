@@ -303,6 +303,8 @@ async def _run_openai_compat_chain(
     strip_fn = _strip_json_fences_any if root_is_array else _strip_json_fences
     last_error: Exception | None = None
 
+    is_gemini = "generativelanguage.googleapis.com" in (base_url or "")
+
     try:
         for index, model in enumerate(chain):
             is_last = index == len(chain) - 1
@@ -310,6 +312,8 @@ async def _run_openai_compat_chain(
             transient_attempts = 0
             rate_limit_waits = 0
             use_json_mode = not root_is_array
+            use_low_reasoning = is_gemini
+            effective_max_tokens = max(max_tokens, 2048) if is_gemini else max_tokens
             messages = [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user_content},
@@ -319,12 +323,14 @@ async def _run_openai_compat_chain(
                 try:
                     req_kwargs: dict = {
                         "model": model,
-                        "max_tokens": max_tokens,
+                        "max_tokens": effective_max_tokens,
                         "temperature": temperature,
                         "messages": messages,
                     }
                     if use_json_mode:
                         req_kwargs["response_format"] = {"type": "json_object"}
+                    if use_low_reasoning:
+                        req_kwargs["reasoning_effort"] = "low"
                     response = await client.chat.completions.create(**req_kwargs)
                     choice = response.choices[0]
                     content = choice.message.content
@@ -345,7 +351,12 @@ async def _run_openai_compat_chain(
                     return model_cls.model_validate_json(strip_fn(content))
                 except BadRequestError as exc:
                     last_error = exc
-                    err_text = str(exc).lower()
+                    resp = getattr(exc, "response", None)
+                    resp_body = getattr(resp, "text", "") if resp is not None else ""
+                    err_text = f"{exc} {resp_body}".lower()
+                    if use_low_reasoning and "reasoning_effort" in err_text:
+                        use_low_reasoning = False
+                        continue
                     if use_json_mode and any(
                         token in err_text
                         for token in (
@@ -582,10 +593,13 @@ async def _run_structured(
             provider_label="OpenAI",
         )
     if settings.llm_provider == "gemini":
+        chain = [settings.gemini_model]
+        if prefer_model and prefer_model != settings.gemini_model:
+            chain = [prefer_model, settings.gemini_model]
         return await _run_openai_compat_chain(
             base_url=settings.gemini_base_url,
             api_key=settings.gemini_api_key,
-            chain=[settings.gemini_model],
+            chain=chain,
             system_prompt=system_prompt,
             user_content=user_content,
             model_cls=model_cls,

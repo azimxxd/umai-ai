@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Sparkles, X } from "@/components/icons";
+import { Camera, Check, Layers, X } from "@/components/icons";
+import { useLang } from "@/lib/i18n";
 import type { KeyTerm } from "@/lib/api";
 import { getHistory } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
@@ -72,6 +73,7 @@ function starsFor(correct: number, total: number): 0 | 1 | 2 | 3 {
 type FeedbackState = { chosen: string; correct: boolean } | null;
 
 export default function QuizGame() {
+  const { t } = useLang();
   const [history, setHistory] = useState<ReturnType<typeof getHistory> | null>(
     null,
   );
@@ -154,25 +156,24 @@ export default function QuizGame() {
   if (pool.length < MIN_TERMS) {
     return (
       <section
-        aria-label="Недостаточно терминов"
+        aria-label={t("cards.quiz.empty.title")}
         className="flex flex-col items-center gap-4 rounded-blob bg-white p-6 sm:p-10 text-center shadow-clay-soft"
       >
         <div className="rounded-blob bg-sunny-100 p-6 shadow-clay-soft">
-          <Sparkles className="h-8 w-8 text-ink" aria-hidden="true" />
+          <Layers className="h-8 w-8 text-ink" aria-hidden="true" />
         </div>
         <h2 className="heading-5 text-ink">
-          Пока маловато слов для квиза
+          {t("cards.quiz.empty.title")}
         </h2>
         <p className="max-w-xs body-3 text-ink/70">
-          Сначала адаптируй страницу — квиз соберётся из терминов твоего
-          словаря.
+          {t("cards.quiz.empty.body")}
         </p>
         <Link
           href="/dashboard"
           className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 button-md text-white shadow-clay motion-safe:transition-transform hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98] hover:bg-brand-600"
         >
-          <Sparkles className="h-5 w-5" aria-hidden="true" />
-          Сначала адаптируй страницу
+          <Camera className="h-5 w-5" aria-hidden="true" />
+          {t("home.action.capturePage")}
         </Link>
       </section>
     );
@@ -186,8 +187,8 @@ export default function QuizGame() {
         onRepeat={() => setRoundKey((k) => k + 1)}
         exitHref="/cards"
         labels={{
-          title: `${correctCount} из ${round.length}`,
-          body: stars === 0 ? "Повтори словарь и попробуй снова" : undefined,
+          title: t("cards.quiz.score", { n: correctCount, total: round.length }),
+          body: stars === 0 ? t("cards.quiz.retryHint") : undefined,
         }}
       />
     );
@@ -195,7 +196,7 @@ export default function QuizGame() {
 
   // ---------- Question screen ----------
   const question = round[step];
-  const progressLabel = `Вопрос ${step + 1} из ${round.length}`;
+  const progressLabel = t("cards.quiz.progress", { n: step + 1, total: round.length });
 
   function handleAnswer(option: string) {
     if (feedback) return; // already answered, waiting for "next"
@@ -216,7 +217,7 @@ export default function QuizGame() {
   }
 
   return (
-    <section aria-label="Квиз" className="flex flex-col gap-4 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6">
+    <section aria-label={t("cards.quiz.title")} className="flex flex-col gap-4 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6">
       <div className="space-y-2">
         <p className="caption-1 text-ink/70" aria-live="polite">{progressLabel}</p>
         <div
@@ -231,7 +232,7 @@ export default function QuizGame() {
       </div>
 
       <div className="space-y-2 rounded-2xl bg-brand-50 p-4 text-center sm:p-6">
-        <p className="body-3 text-ink/70">Что означает это слово?</p>
+        <p className="body-3 text-ink/70">{t("cards.quiz.question")}</p>
         <h2 className="heading-4 break-words text-ink">{question.term}</h2>
       </div>
 
@@ -260,7 +261,7 @@ export default function QuizGame() {
           );
         })}
         <p role="status" className="sr-only">
-          {feedback && (feedback.correct ? "Верно" : question.correctExplanation)}
+          {feedback && (feedback.correct ? t("cards.quiz.correct") : question.correctExplanation)}
         </p>
       </div>
     </section>

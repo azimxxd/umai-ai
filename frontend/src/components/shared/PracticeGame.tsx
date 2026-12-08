@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Layers, RotateCcw, Sparkles, Volume2 } from "@/components/icons";
+import { Camera, CheckCircle2, Layers, RotateCcw, Volume2 } from "@/components/icons";
+import { useLang } from "@/lib/i18n";
 import { API_URL, ApiError, type Flashcard } from "@/lib/api";
 import { getHistory, recordFlip, type HistoryEntry } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
@@ -53,6 +54,7 @@ function collectFlashcards(history: HistoryEntry[]): QueueCard[] {
 type VoiceState = "idle" | "loading" | "ready" | "error" | "guest";
 
 export default function PracticeGame() {
+  const { t } = useLang();
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   useEffect(() => setHistory(getHistory()), []);
   const allCards = useMemo(
@@ -186,19 +188,16 @@ export default function PracticeGame() {
         <div className="rounded-blob bg-sunny-100 p-6 shadow-clay-soft">
           <Layers className="h-10 w-10 text-ink" aria-hidden="true" />
         </div>
-        <h2 className="heading-5 text-ink">
-          Пока нечего повторять
-        </h2>
+        <h2 className="heading-5 text-ink">{t("cards.practice.empty.title")}</h2>
         <p className="max-w-xs body-3 text-ink/70">
-          Сначала адаптируй страницу учебника. Тогда здесь появятся карточки для
-          тренировки.
+          {t("cards.practice.empty.body")}
         </p>
         <Link
           href="/dashboard"
           className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 button-md text-white shadow-clay motion-safe:transition-transform hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98] hover:bg-brand-600"
         >
-          <Sparkles className="h-5 w-5" aria-hidden="true" />
-          Сначала адаптируй страницу
+          <Camera className="h-5 w-5" aria-hidden="true" />
+          {t("home.action.capturePage")}
         </Link>
       </div>
     );
@@ -211,8 +210,8 @@ export default function PracticeGame() {
         onRepeat={startRun}
         exitHref="/cards"
         labels={{
-          title: "Готово",
-          body: `${firstTryCorrect.size} из ${total} с первого раза`,
+          title: t("cards.practice.done"),
+          body: t("cards.practice.firstTry", { n: firstTryCorrect.size, total }),
         }}
       />
     );
@@ -225,20 +224,20 @@ export default function PracticeGame() {
   const voiceDisabled = voiceState === "loading";
   const voiceTitle =
     voiceState === "guest"
-      ? "Озвучка доступна после входа в аккаунт"
+      ? t("cards.voice.guest")
       : voiceState === "error"
-        ? "Не удалось озвучить, попробуй ещё раз"
-        : "Озвучить вопрос";
+        ? t("cards.voice.error")
+        : t("cards.voice.play");
 
   return (
     <section className="flex flex-col gap-4 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6">
       <div className="space-y-2">
-        <p className="caption-1 text-ink/70" aria-live="polite">Осталось {uniqueRemaining} из {total}</p>
+        <p className="caption-1 text-ink/70" aria-live="polite">{t("cards.practice.left", { n: uniqueRemaining, total })}</p>
         <div
           role="progressbar"
           aria-valuenow={doneCount}
           aria-valuemax={total}
-          aria-label="Прогресс повторения"
+          aria-label={t("cards.practice.progress")}
           className="h-2 overflow-hidden rounded-full bg-brand-100"
         >
           <div className="h-full rounded-full bg-brand-500" style={{ width: `${progressPct}%` }} />
@@ -256,7 +255,7 @@ export default function PracticeGame() {
         className="flex min-h-12 items-center justify-center gap-2 self-center rounded-xl bg-sky-50 px-4 py-2 button-md text-ink motion-safe:transition-transform hover:bg-sky-100 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <Volume2 className="h-5 w-5 shrink-0" />
-        Озвучить вопрос
+        {t("cards.voice.play")}
       </button>
       {(voiceState === "guest" || voiceState === "error") && (
         <p role="status" className="body-6 text-center text-ink/70">{voiceTitle}</p>
@@ -271,7 +270,7 @@ export default function PracticeGame() {
           className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-50 px-3 py-2 button-md text-brand-700 motion-safe:transition-transform hover:bg-brand-100 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           <RotateCcw className="h-5 w-5 shrink-0" />
-          Ещё раз
+          {t("cards.practice.again")}
         </button>
         <button
           type="button"
@@ -279,7 +278,7 @@ export default function PracticeGame() {
           className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-500 px-3 py-2 button-md text-white motion-safe:transition-transform hover:bg-brand-600 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           <CheckCircle2 className="h-5 w-5 shrink-0" />
-          Знаю
+          {t("cards.practice.know")}
         </button>
       </div>
     </section>

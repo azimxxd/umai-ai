@@ -67,6 +67,7 @@ from services.validation import (
     drop_ungrounded_items,
     format_crit_hint,
     format_faith_hint,
+    reconcile_evidence,
     validate_adaptation,
 )
 
@@ -309,6 +310,7 @@ async def adapt(
         )
 
     pedagogy = drop_unanswerable_questions(pedagogy)
+    pedagogy = reconcile_evidence(corrected_source, pedagogy)
     issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
     faith_issues = [] if fallback_reason else await _fact_check(corrected_source, pedagogy)
     retry_hint = " ".join(
@@ -329,6 +331,7 @@ async def adapt(
             )
         else:
             pedagogy = drop_unanswerable_questions(retry)
+            pedagogy = reconcile_evidence(corrected_source, pedagogy)
             issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
             if faith_issues:
                 faith_issues = await _fact_check(corrected_source, pedagogy)
@@ -384,8 +387,11 @@ async def adapt(
         simplified_text=easy,
         corrected_source=corrected_source,
         levels=None if quality_status == "source_only" else LevelLadder(easy=easy, very_easy=very_easy),
+        summary=pedagogy.summary,
+        key_points=pedagogy.key_points,
         key_terms=key_terms,
         questions=questions,
+        true_false=pedagogy.true_false,
         flashcards=flashcards,
         language=language,
         audio_url=audio_url,

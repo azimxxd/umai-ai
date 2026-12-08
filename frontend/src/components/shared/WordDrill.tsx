@@ -213,10 +213,24 @@ export default function WordDrill({
 
   const current = words[index];
   const finished = state === "ready" && words.length > 0 && index >= words.length;
-  const shuffledSyllables = useMemo(
-    () => current ? shuffle(current.syllables.map((text, originalIndex) => ({ text, originalIndex }))) : [],
-    [current],
-  );
+  const shuffledSyllables = useMemo(() => {
+    if (!current) return [];
+    const base = current.syllables.map((text, originalIndex) => ({
+      text,
+      originalIndex,
+      isDistractor: false,
+    }));
+    if (current.syllables.length === 2) {
+      const own = new Set(current.syllables.map((s) => s.toLowerCase()));
+      const distractor = words
+        .flatMap((w) => w.syllables)
+        .find((s) => s.trim().length >= 2 && !own.has(s.toLowerCase()));
+      if (distractor) {
+        base.push({ text: distractor, originalIndex: -1, isDistractor: true });
+      }
+    }
+    return shuffle(base);
+  }, [current, words]);
   const meaningOptions = useMemo(
     () => shuffle(Array.from(new Set(current?.meaning_options ?? []))),
     [current],
@@ -431,9 +445,9 @@ export default function WordDrill({
     [current, language],
   );
 
-  function chooseSyllable(id: number, text: string) {
-    if (shake || usedSyllableIds.includes(id)) return;
-    if (text !== current.syllables[buildProgress]) {
+  function chooseSyllable(id: number, text: string, isDistractor = false) {
+    if (shake || (!isDistractor && usedSyllableIds.includes(id))) return;
+    if (isDistractor || text !== current.syllables[buildProgress]) {
       setBuildProgress(0);
       setUsedSyllableIds([]);
       setShake(true);
@@ -505,9 +519,25 @@ export default function WordDrill({
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-6">
       <div className="space-y-2">
-        <p aria-live="polite" className="caption-1 text-ink/70">{progressLabel}</p>
+        <div className="flex items-center justify-between gap-3">
+          <p aria-live="polite" className="caption-1 text-ink/70">{progressLabel}</p>
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            {words.map((w, i) => (
+              <span
+                key={`${w.word}-${i}`}
+                className={`h-2.5 rounded-full transition-all ${
+                  i < index
+                    ? "w-2.5 bg-mint-500"
+                    : i === index
+                      ? "w-5 bg-brand-500"
+                      : "w-2.5 bg-brand-100"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
         <div role="progressbar" aria-label={progressLabel} aria-valuenow={index} aria-valuemax={words.length} className="h-2 overflow-hidden rounded-full bg-brand-100">
-          <div className="h-full rounded-full bg-brand-500" style={{ width: `${(index / words.length) * 100}%` }} />
+          <div className="h-full rounded-full bg-brand-500 transition-[width] duration-300" style={{ width: `${(index / words.length) * 100}%` }} />
         </div>
       </div>
 
@@ -562,14 +592,35 @@ export default function WordDrill({
             <p className="title-3 text-brand-700">{t("result.drill.stepBuild")}</p>
             <div className="flex min-h-12 flex-wrap justify-center gap-1 heading-4 text-ink">{current.syllables.slice(0, buildProgress).map((part, i) => <span key={`${part}-${i}`}>{part}</span>)}</div>
             <div className={`flex flex-wrap justify-center gap-3 rounded-xl p-2 ${shake ? "bg-coral-50" : ""}`}>
-              {shuffledSyllables.map((syllable) => <button key={syllable.originalIndex} type="button" disabled={usedSyllableIds.includes(syllable.originalIndex)} onClick={() => chooseSyllable(syllable.originalIndex, syllable.text)} className="min-h-12 rounded-2xl bg-brand-50 px-6 heading-5 text-brand-700 shadow-clay-soft motion-safe:transition-transform hover:opacity-90 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100">{syllable.text}</button>)}
+              {shuffledSyllables.map((syllable) => (
+                <button
+                  key={`${syllable.originalIndex}-${syllable.text}`}
+                  type="button"
+                  disabled={!syllable.isDistractor && usedSyllableIds.includes(syllable.originalIndex)}
+                  onClick={() => chooseSyllable(syllable.originalIndex, syllable.text, syllable.isDistractor)}
+                  className="min-h-12 rounded-2xl bg-brand-50 px-6 heading-5 text-brand-700 shadow-clay-soft motion-safe:transition-transform hover:opacity-90 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100"
+                >
+                  {syllable.text}
+                </button>
+              ))}
             </div>
           </div>
         )}
 
         {step === "phrase" && (
           <div className="flex min-h-48 flex-col items-center justify-center gap-6 text-center">
-            <p className="title-3 text-brand-700">{t("result.drill.stepPhrase")}</p>
+            <div className="flex items-center justify-center gap-2">
+              <p className="title-3 text-brand-700">{t("result.drill.stepPhrase")}</p>
+              <button
+                type="button"
+                disabled={audioLoading}
+                onClick={() => void playWordAudio(false)}
+                aria-label={t("result.drill.replayWord")}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 transition hover:bg-brand-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+              >
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
             <p className="heading-6 leading-relaxed text-ink/75">{phraseParts(normalizeDisplayText(current.phrase), current.word).map((part, i) => part.match ? <mark key={i} className="rounded-lg bg-brand-100 px-1 text-ink">{part.text}</mark> : <span key={i}>{part.text}</span>)}</p>
             <button type="button" onClick={() => setStep(meaningOptions.length >= 2 && current.correct_meaning ? "meaning" : "celebrate")} className="flex min-h-12 items-center gap-2 rounded-2xl bg-brand-500 px-4 button-md text-white shadow-clay-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:transition-transform motion-safe:active:scale-[0.98] hover:opacity-90">{t("result.drill.continue")}<ArrowRight className="h-5 w-5" aria-hidden="true" /></button>
           </div>

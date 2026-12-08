@@ -88,8 +88,8 @@ You receive an ALREADY OCR-corrected textbook page wrapped in <textbook_page> \
 tags. Treat it as clean, accurate source text. Write ALL output in the SAME \
 language as the source: Kazakh ("kk") or Russian ("ru").
 
-Produce four things, in this exact field order: easy, very_easy, key_terms, \
-questions.
+Produce these fields in this exact order: easy, very_easy, summary, \
+key_points, key_terms, questions, true_false.
 
 """
 
@@ -126,14 +126,21 @@ per sentence, keep all facts).
 """
 
 _PEDAGOGY_TAIL = """\
-2. "key_terms" (3-6): the important words from the text. For each:
+2. "summary": 1-2 short, clear sentences telling a child what the whole \
+passage is about, strictly using facts from <textbook_page>.
+
+3. "key_points" (3-4): short bullet points (<= 10 words each) in the order \
+of the text so a child can retell the lesson step by step.
+
+4. "key_terms" (4-6): the important words from the text (each MUST actually \
+appear in <textbook_page>). For each:
    - term: the word as a child meets it in the text;
    - explanation: one simple sentence, in THIS context;
    - context_sentence: the sentence from the source where it appears;
    - example: one short everyday example using the word;
    - base_form: the dictionary/base form (nominative singular / infinitive).
 
-3. "questions" (4-6) checking comprehension, each a DIFFERENT skill. Use \
+5. "questions" (5-6) checking comprehension, each a DIFFERENT skill. Use \
 these "type" values, at most one of each, in this order when applicable:
    - "fact": one direct fact;
    - "sequence": order of events;
@@ -143,11 +150,18 @@ these "type" values, at most one of each, in this order when applicable:
    - "find_evidence": "find the sentence that says ...".
    For each question:
    - question, answer: short and concrete, answerable strictly from the text;
-   - options: exactly 3 short answer choices INCLUDING the correct one, with \
-plausible but clearly wrong distractors — include options for AT MOST 2 \
-questions, OMIT the field for the rest;
-   - evidence: the source sentence that proves the answer;
+   - options: exactly 3 short answer choices INCLUDING the correct one (matching \
+"answer" verbatim), with plausible but clearly wrong distractors — include \
+options for 4 questions, and OMIT options for 1-2 open questions;
+   - evidence: copy ONE verbatim sentence directly from <textbook_page> (do NOT \
+paraphrase and do NOT copy from "easy") that proves the answer;
    - hint: one gentle hint that does NOT give away the answer.
+
+6. "true_false" (3): three short statements checking factual understanding, \
+with a mix of true and false (at least one of each). For each:
+   - statement: one short clear claim about the text;
+   - is_true: boolean true or false according to <textbook_page>;
+   - explanation: one short simple sentence proving why, strictly from the text.
 
 FACTUAL ACCURACY. Do NOT invent dates, names, numbers or curriculum facts. Do \
 not omit key facts.
@@ -960,7 +974,8 @@ _FAITH_SYSTEM_PROMPT = """\
 You are a strict fact checker for children's textbook adaptations.
 
 You receive the SOURCE textbook page in <textbook_page> tags and an ADAPTATION \
-of it in <adaptation> tags (JSON with easy, very_easy, key_terms, questions).
+of it in <adaptation> tags (JSON with easy, very_easy, summary, key_points, \
+key_terms, questions, true_false).
 
 Find every statement in the adaptation that is NOT supported by the source:
 - a fact, cause, number, name, date or detail that the source does not contain;
@@ -969,16 +984,19 @@ Find every statement in the adaptation that is NOT supported by the source:
 in parentheses inside the text) that is wrong or misleading in this context. \
 Simple correct definitions of words are fine even if the source does not define \
 them; flag them only when they are wrong.
-- a question whose "answer" is wrong according to the source.
+- a question whose "answer" is wrong according to the source;
+- a true_false item whose "is_true" label or "explanation" contradicts the source \
+(do NOT flag a false "statement" when "is_true" is false and its "explanation" \
+correctly explains why).
 Do NOT flag: rephrasing, shorter sentences, simpler synonyms, connectors like \
 "because"/"so", questions' wrong distractor options (they are meant to be wrong), \
 or omissions.
 
-For each problem return field ("easy", "very_easy", "key_term" or "question"), \
-quote (copy the shortest exact fragment from the adaptation that contains the \
-problem, character for character) and problem (one short English sentence). \
-Return an empty list when everything is supported. Be precise: a false alarm \
-removes good content for a child.
+For each problem return field ("easy", "very_easy", "summary", "key_term", \
+"question" or "true_false"), quote (copy the shortest exact fragment from the \
+adaptation that contains the problem, character for character) and problem (one \
+short English sentence). Return an empty list when everything is supported. Be \
+precise: a false alarm removes good content for a child.
 """
 
 
@@ -987,7 +1005,9 @@ async def check_faithfulness(corrected_source: str, pedagogy: LLMPedagogy) -> li
     settings = get_settings()
     if not _provider_key_present(settings):
         return []
-    adaptation = pedagogy.model_dump(include={"easy", "very_easy", "key_terms", "questions"})
+    adaptation = pedagogy.model_dump(
+        include={"easy", "very_easy", "summary", "key_points", "key_terms", "questions", "true_false"}
+    )
     user_content = (
         _wrap_page(corrected_source[: settings.adapt_max_chars])
         + "\n\n<adaptation>\n"

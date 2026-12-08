@@ -724,5 +724,69 @@ class VisionPipelineIntegrationTests(unittest.TestCase):
         correct_mock.assert_not_called()
 
 
+class PedagogyDepthTests(unittest.TestCase):
+    def test_reconcile_evidence_snaps_minor_ocr_diff_and_keeps_fabricated_rejected(self):
+        from schemas import Question
+        from services.validation import drop_ungrounded_items, reconcile_evidence
+
+        src = (
+            "Ботай қонысында жүргізілген қазба жұмыстары жылқының қазіргі Қазақстан аумағында қолға үйретілгенін дәлелдеді. "
+            "Көшпенділер биік ер-тұрман мен үзеңгіні ойлап тапты."
+        )
+        ped = LLMPedagogy(
+            easy="Ботай қонысында жылқы алғаш рет қолға үйретілді.",
+            very_easy="Ботай қонысында жылқы үйретілді.",
+            questions=[
+                Question(
+                    type="fact",
+                    question="Жылқы қай жерде алғаш рет қолға үйретілді?",
+                    answer="Ботай қонысында",
+                    options=["Ботай қонысында", "Отырарда", "Түркістанда"],
+                    evidence="Ботай қонысында жүргізілген қазба жұмыстары жылқының қолға уйретілгенін дәлелдеді.",
+                ),
+                Question(
+                    type="cause",
+                    question="Неліктен теңізде кеме жүрді?",
+                    answer="Жел соқты",
+                    evidence="Теңізде алып кемелер желмен жүзді.",
+                ),
+            ],
+        )
+        reconciled = reconcile_evidence(src, ped)
+        cleaned = drop_ungrounded_items(src, reconciled)
+        self.assertEqual(len(cleaned.questions), 1)
+        self.assertEqual(
+            cleaned.questions[0].evidence,
+            "Ботай қонысында жүргізілген қазба жұмыстары жылқының қазіргі Қазақстан аумағында қолға үйретілгенін дәлелдеді.",
+        )
+
+    def test_apply_faith_fixes_removes_flagged_true_false_only(self):
+        from schemas import FaithIssue, TrueFalseItem
+        from services.validation import apply_faith_fixes
+
+        ped = LLMPedagogy(
+            easy="Солнце греет воду.",
+            very_easy="Вода греется.",
+            true_false=[
+                TrueFalseItem(
+                    statement="Солнце нагревает воду.",
+                    is_true=True,
+                    explanation="В тексте сказано, что солнце нагревает воду.",
+                ),
+                TrueFalseItem(
+                    statement="Вода кипит при 500 градусах.",
+                    is_true=True,
+                    explanation="Вода закипает при 500 градусах.",
+                ),
+            ],
+        )
+        fixed, unresolved = apply_faith_fixes(
+            ped,
+            [FaithIssue(field="true_false", quote="500 градусах", problem="Source never says 500.")],
+        )
+        self.assertEqual(unresolved, 0)
+        self.assertEqual([tf.statement for tf in fixed.true_false], ["Солнце нагревает воду."])
+
+
 if __name__ == "__main__":
     unittest.main()

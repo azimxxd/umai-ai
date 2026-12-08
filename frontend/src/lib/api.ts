@@ -42,6 +42,12 @@ export interface Question {
   hint?: string;
 }
 
+export interface TrueFalseItem {
+  statement: string;
+  is_true: boolean;
+  explanation: string;
+}
+
 /** Simplification tiers alongside the default `simplified_text`. */
 export interface Levels {
   easy: string;
@@ -60,8 +66,13 @@ export interface AdaptationResponse {
   corrected_source?: string;
   /** v2, additive: absent on pre-v2 history entries. */
   levels?: Levels | null;
+  /** v3, additive: main-idea summary + retelling outline. */
+  summary?: string;
+  key_points?: string[];
   /** v2, additive: absent on pre-v2 history entries. */
   questions?: Question[];
+  /** v3, additive: quick true/false comprehension checks. */
+  true_false?: TrueFalseItem[];
   quality_status?: "ready" | "needs_review" | "source_only";
   fallback_reason?: "provider_unavailable" | "quality_failed" | "legacy_provider" | null;
 }

@@ -273,6 +273,98 @@ def drop_ungrounded_items(corrected_source: str, ped: LLMPedagogy) -> LLMPedagog
     return ped.model_copy(update={"questions": kept_questions, "key_terms": kept_terms})
 
 
+def _meaningful_stems(text: str) -> list[str]:
+    stems: list[str] = []
+    for raw in _WORD_RE.findall((text or "").lower()):
+        if len(raw) < 3:
+            continue
+        norm = _normalize_kz_stem(raw)
+        stems.append(norm[:5] if len(norm) >= 4 else norm)
+    return stems
+
+
+def _stem_matches(ev_stem: str, sent_stems: list[str]) -> bool:
+    return any(s == ev_stem or (min(len(s), len(ev_stem)) >= 3 and (s.startswith(ev_stem) or ev_stem.startswith(s))) for s in sent_stems)
+
+
+def _match_source_sentence(
+    corrected_source: str,
+    evidence: str,
+    *,
+    min_ratio: float = 0.72,
+) -> str | None:
+    """Match an LLM evidence quote to its verbatim source sentence when minor
+    OCR noise or clause trimming broke exact substring lookup."""
+    if not corrected_source or not evidence:
+        return None
+    source_norm = _normalize_search_text(corrected_source)
+    ev_norm = _normalize_search_text(evidence)
+    if not ev_norm:
+        return None
+    if ev_norm in source_norm:
+        return evidence
+
+    ev_stems = _meaningful_stems(evidence)
+    if len(ev_stems) < 2:
+        return None
+    ev_nums = _extract_number_tokens(evidence, ignore_structural=False)
+
+    best_sentence: str | None = None
+    best_score = (0.0, 0)
+    for raw_sent in re.split(r"(?<=[.!?…])\s+|\n+", corrected_source):
+        sent = raw_sent.strip()
+        if not sent:
+            continue
+        if ev_nums and not (ev_nums <= _extract_number_tokens(sent, ignore_structural=False)):
+            continue
+        sent_stems = _meaningful_stems(sent)
+        if not sent_stems:
+            continue
+        matched = sum(1 for es in ev_stems if _stem_matches(es, sent_stems))
+        if len(ev_stems) >= 3:
+            ratio = matched / len(ev_stems)
+            if matched < 3 or ratio < min_ratio:
+                continue
+        else:
+            if matched != 2:
+                continue
+            ratio = 1.0
+        score = (ratio, matched)
+        if score > best_score:
+            best_score = score
+            best_sentence = sent
+    return best_sentence
+
+
+def reconcile_evidence(corrected_source: str, ped: LLMPedagogy) -> LLMPedagogy:
+    """Snap near-verbatim evidence quotes (minor OCR noise, trimmed clause, or
+    accidental quote from `easy`) back to the exact source sentence so real
+    comprehension questions are not discarded, while keeping fabricated quotes
+    unmatched for validate_adaptation/drop_ungrounded_items to reject."""
+    questions = getattr(ped, "questions", None) or []
+    if not questions or not corrected_source:
+        return ped
+
+    easy_norm = _normalize_search_text(getattr(ped, "easy", "") or "")
+    changed = False
+    updated = []
+    for q in questions:
+        ev = getattr(q, "evidence", None)
+        if not ev:
+            updated.append(q)
+            continue
+        matched = _match_source_sentence(corrected_source, ev, min_ratio=0.72)
+        if matched is None and easy_norm and _normalize_search_text(ev) in easy_norm:
+            matched = _match_source_sentence(corrected_source, ev, min_ratio=0.55)
+        if matched is not None and matched != ev:
+            changed = True
+            updated.append(q.model_copy(update={"evidence": matched}))
+        else:
+            updated.append(q)
+
+    return ped.model_copy(update={"questions": updated}) if changed else ped
+
+
 def _check_options_missing_answer(questions: list) -> Issue | None:
     bad = []
     for q in questions:
@@ -408,15 +500,19 @@ def _drop_sentences(text: str, quote: str) -> tuple[str, bool]:
 def apply_faith_fixes(ped, faith_issues: list):
     """Remove unsupported content flagged by the fact check.
 
-    Key terms and questions that contain a flagged quote are dropped. In the
-    reading levels, the flagged parenthetical or sentence is removed, but never
-    more than a third of the sentences (then the text is left as is).
+    Key terms, true/false items, and questions that contain a flagged quote are
+    dropped. In the reading levels, the flagged parenthetical or sentence is
+    removed, but never more than a third of the sentences (then the text is left as is).
     Returns (new_pedagogy, unresolved_count).
     """
     if not faith_issues:
         return ped, 0
     easy, very_easy = ped.easy, ped.very_easy
-    key_terms, questions = list(ped.key_terms), list(ped.questions)
+    summary = getattr(ped, "summary", "") or ""
+    key_points = list(getattr(ped, "key_points", None) or [])
+    key_terms = list(ped.key_terms)
+    questions = list(ped.questions)
+    true_false = list(getattr(ped, "true_false", None) or [])
     unresolved = 0
     for issue in faith_issues:
         q = _norm_quote(issue.quote)
@@ -434,6 +530,25 @@ def apply_faith_fixes(ped, faith_issues: list):
                     very_easy = new_text
             else:
                 unresolved += 1
+        elif issue.field == "summary":
+            removed = False
+            if summary and q in _norm_quote(summary):
+                summary, _ = _drop_sentences(summary, issue.quote)
+                removed = True
+            kept_points = [pt for pt in key_points if q not in _norm_quote(pt)]
+            if len(kept_points) != len(key_points):
+                key_points = kept_points
+                removed = True
+            if not removed:
+                unresolved += 1
+        elif issue.field == "true_false":
+            kept_tf = [
+                tf for tf in true_false
+                if q not in _norm_quote(f"{tf.statement} {tf.explanation}")
+            ]
+            if len(kept_tf) == len(true_false):
+                unresolved += 1
+            true_false = kept_tf
         elif issue.field == "key_term":
             kept = [
                 t for t in key_terms
@@ -451,6 +566,16 @@ def apply_faith_fixes(ped, faith_issues: list):
                 unresolved += 1
             questions = kept
     return (
-        ped.model_copy(update={"easy": easy, "very_easy": very_easy, "key_terms": key_terms, "questions": questions}),
+        ped.model_copy(
+            update={
+                "easy": easy,
+                "very_easy": very_easy,
+                "summary": summary,
+                "key_points": key_points,
+                "key_terms": key_terms,
+                "questions": questions,
+                "true_false": true_false,
+            }
+        ),
         unresolved,
     )

@@ -11,6 +11,8 @@ export interface LessonProgress {
   readDone?: boolean;
   drillDone?: boolean;
   answers?: Record<number, string>;
+  trueFalseAnswers?: Record<number, boolean>;
+  retellChecked?: number[];
   correctCount?: number;
   totalCount?: number;
 }
@@ -53,6 +55,12 @@ export function saveLessonProgress(
     ...prev,
     ...patch,
     answers: patch.answers !== undefined ? patch.answers : prev.answers,
+    trueFalseAnswers:
+      patch.trueFalseAnswers !== undefined
+        ? patch.trueFalseAnswers
+        : prev.trueFalseAnswers,
+    retellChecked:
+      patch.retellChecked !== undefined ? patch.retellChecked : prev.retellChecked,
   };
 
   if (typeof window !== "undefined") {

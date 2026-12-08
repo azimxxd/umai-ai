@@ -59,20 +59,31 @@ class LLMCorrection(BaseModel):
     corrected_source: str
 
 
+class TrueFalseItem(BaseModel):
+    """A true/false statement checking factual understanding of the text."""
+
+    statement: str
+    is_true: bool
+    explanation: str
+
+
 class LLMPedagogy(BaseModel):
-    """Pedagogy step output: reading levels + key terms + comprehension questions
+    """Pedagogy step output: reading levels + summary + key terms + questions + true/false
     (HF path only)."""
 
     easy: str
     very_easy: str
+    summary: str = ""
+    key_points: list[str] = Field(default_factory=list)
     key_terms: list[KeyTerm] = Field(default_factory=list)
     questions: list[Question] = Field(default_factory=list)
+    true_false: list[TrueFalseItem] = Field(default_factory=list)
 
 
 class FaithIssue(BaseModel):
     """One statement in the adaptation that the source page does not support."""
 
-    field: Literal["easy", "very_easy", "key_term", "question"]
+    field: Literal["easy", "very_easy", "summary", "key_term", "question", "true_false"]
     quote: str = Field(description="The exact problematic fragment, copied verbatim from the adaptation")
     problem: str = Field(description="Short reason: added fact, contradicts source, or wrong definition")
 
@@ -124,8 +135,11 @@ class AdaptationResponse(BaseModel):
     simplified_text: str
     corrected_source: str = ""
     levels: LevelLadder | None = None
+    summary: str = ""
+    key_points: list[str] = Field(default_factory=list)
     key_terms: list[KeyTerm]
     questions: list[Question] = Field(default_factory=list)
+    true_false: list[TrueFalseItem] = Field(default_factory=list)
     flashcards: list[Flashcard]
     language: str
     audio_url: str

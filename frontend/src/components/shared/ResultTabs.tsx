@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -12,8 +12,16 @@ import {
   Lightbulb,
   RotateCcw,
   Star,
+  Volume2,
+  X,
 } from "@/components/icons";
-import type { AdaptationResponse, Question, QuestionType } from "@/lib/api";
+import {
+  API_URL,
+  type AdaptationResponse,
+  type KeyTerm,
+  type Question,
+  type QuestionType,
+} from "@/lib/api";
 import { recordActivity } from "@/lib/activity";
 import { isAuthed } from "@/lib/auth";
 import { postLessonCompletion } from "@/lib/authApi";
@@ -24,7 +32,10 @@ import {
   type LessonProgress,
 } from "@/lib/lessonProgress";
 import {
+  cleanWordToken,
+  findMatchingKeyTerm,
   normalizeDisplayText,
+  postWordTTS,
   splitReadableParagraphs,
   splitSyllables,
 } from "@/lib/reading";
@@ -213,7 +224,13 @@ export default function ResultTabs({
   const [progress, setProgress] = useState<LessonProgress | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [revealedOpen, setRevealedOpen] = useState<Record<number, boolean>>({});
+  const [tfAnswers, setTfAnswers] = useState<Record<number, boolean>>({});
+  const [retellChecked, setRetellChecked] = useState<number[]>([]);
+  const [readLevel, setReadLevel] = useState<"easy" | "very_easy">("easy");
+  const [selectedTerm, setSelectedTerm] = useState<KeyTerm | null>(null);
+  const [playingTerm, setPlayingTerm] = useState<string | null>(null);
   const [drillFinished, setDrillFinished] = useState(false);
+  const termAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const cleanSimplifiedText = useMemo(
     () => normalizeDisplayText(result.simplified_text),
@@ -223,13 +240,16 @@ export default function ResultTabs({
     () => normalizeDisplayText(result.corrected_source ?? ""),
     [result.corrected_source],
   );
-  const readableParagraphs = useMemo(
-    () => splitReadableParagraphs(cleanSimplifiedText),
-    [cleanSimplifiedText],
+  const cleanSummary = useMemo(
+    () => normalizeDisplayText(result.summary ?? ""),
+    [result.summary],
   );
-  const sourceParagraphs = useMemo(
-    () => splitReadableParagraphs(cleanSourceText),
-    [cleanSourceText],
+  const cleanKeyPoints = useMemo(
+    () =>
+      (result.key_points ?? [])
+        .map((pt) => normalizeDisplayText(pt))
+        .filter(Boolean),
+    [result.key_points],
   );
   const levels = useMemo(() => {
     if (!result.levels) return result.levels;
@@ -238,6 +258,34 @@ export default function ResultTabs({
       very_easy: normalizeDisplayText(result.levels.very_easy),
     };
   }, [result.levels]);
+  const hasVeryEasySwitch = Boolean(
+    levels?.very_easy && levels.very_easy !== (levels.easy || cleanSimplifiedText),
+  );
+  const displayedText =
+    readLevel === "very_easy" && levels?.very_easy
+      ? levels.very_easy
+      : levels?.easy || cleanSimplifiedText;
+  const readableParagraphs = useMemo(
+    () => splitReadableParagraphs(displayedText),
+    [displayedText],
+  );
+  const printParagraphs = useMemo(
+    () => splitReadableParagraphs(cleanSimplifiedText),
+    [cleanSimplifiedText],
+  );
+  const sourceParagraphs = useMemo(
+    () => splitReadableParagraphs(cleanSourceText),
+    [cleanSourceText],
+  );
+  const trueFalseItems = useMemo(
+    () =>
+      (result.true_false ?? []).map((item) => ({
+        statement: normalizeDisplayText(item.statement),
+        is_true: item.is_true,
+        explanation: normalizeDisplayText(item.explanation),
+      })),
+    [result.true_false],
+  );
   const printWordCount = useMemo(() => {
     const matches = cleanSimplifiedText.match(/[\p{L}\p{N}]+/gu);
     return matches ? matches.length : 0;
@@ -262,7 +310,9 @@ export default function ResultTabs({
 
   const hasDrill = result.quality_status !== "source_only";
   const hasQuestions =
-    (result.questions?.length ?? 0) > 0 || result.flashcards.length > 0;
+    (result.questions?.length ?? 0) > 0 ||
+    trueFalseItems.length > 0 ||
+    result.flashcards.length > 0;
 
   const steps = useMemo<PrimaryStep[]>(() => {
     const list: PrimaryStep[] = ["read"];
@@ -277,10 +327,56 @@ export default function ResultTabs({
     setReadingStartInSpeak(false);
     setDrillFinished(false);
     setRevealedOpen({});
+    setReadLevel("easy");
+    setSelectedTerm(null);
     const saved = getLessonProgress(result.id);
     setProgress(saved);
     setAnswers(saved?.answers ?? {});
+    setTfAnswers(saved?.trueFalseAnswers ?? {});
+    setRetellChecked(saved?.retellChecked ?? []);
   }, [result.id]);
+
+  useEffect(() => () => termAudioRef.current?.pause(), []);
+
+  const playTermWord = useCallback(
+    async (rawTerm: string) => {
+      const cleaned = rawTerm.trim();
+      if (!cleaned) return;
+      setPlayingTerm(cleaned);
+      try {
+        const url = await postWordTTS(cleaned, result.language);
+        if (url) {
+          const audio = termAudioRef.current ?? new Audio();
+          termAudioRef.current = audio;
+          audio.pause();
+          audio.currentTime = 0;
+          audio.src = `${API_URL}${url}`;
+          audio.onended = () => setPlayingTerm(null);
+          audio.onerror = () => setPlayingTerm(null);
+          await audio.play();
+          return;
+        }
+      } catch {
+        // fallback below
+      }
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(cleaned);
+          u.lang = result.language === "kk" ? "kk-KZ" : "ru-RU";
+          u.rate = 0.8;
+          u.onend = () => setPlayingTerm(null);
+          u.onerror = () => setPlayingTerm(null);
+          window.speechSynthesis.speak(u);
+          return;
+        } catch {
+          // ignore
+        }
+      }
+      setPlayingTerm(null);
+    },
+    [result.language],
+  );
 
   const mcqIndices = useMemo(() => {
     if (!result.questions?.length) return [] as number[];
@@ -296,6 +392,16 @@ export default function ResultTabs({
   const correctMcqCount = mcqIndices.filter(
     (idx) => answers[idx] === result.questions?.[idx]?.answer,
   ).length;
+  const answeredTfCount = trueFalseItems.filter(
+    (_, idx) => typeof tfAnswers[idx] === "boolean",
+  ).length;
+  const correctTfCount = trueFalseItems.filter(
+    (item, idx) => tfAnswers[idx] === item.is_true,
+  ).length;
+
+  const totalInteractiveCount = mcqIndices.length + trueFalseItems.length;
+  const answeredInteractiveCount = answeredMcqCount + answeredTfCount;
+  const correctInteractiveCount = correctMcqCount + correctTfCount;
 
   const totalQuestionCount = result.questions?.length ?? 0;
   const completedQuestionCount = useMemo(() => {
@@ -309,14 +415,14 @@ export default function ResultTabs({
     }, 0);
   }, [answers, result.questions, revealedOpen]);
   const doneStars = useMemo(() => {
-    const total = progress?.totalCount ?? mcqIndices.length;
-    const correct = progress?.correctCount ?? correctMcqCount;
+    const total = progress?.totalCount ?? totalInteractiveCount;
+    const correct = progress?.correctCount ?? correctInteractiveCount;
     if (total <= 0) return 3;
     const ratio = correct / total;
     if (ratio >= 0.85) return 3;
     if (ratio >= 0.5) return 2;
     return 1;
-  }, [progress?.totalCount, progress?.correctCount, mcqIndices.length, correctMcqCount]);
+  }, [progress?.totalCount, progress?.correctCount, totalInteractiveCount, correctInteractiveCount]);
 
   function openReading(startInSpeak = false) {
     setReadingStartInSpeak(startInSpeak);
@@ -335,11 +441,13 @@ export default function ResultTabs({
   }
 
   function finishLesson() {
-    const totalCount = mcqIndices.length;
-    const correctCount = correctMcqCount;
+    const totalCount = totalInteractiveCount;
+    const correctCount = correctInteractiveCount;
     const next = saveLessonProgress(result.id, {
       readDone: true,
       answers,
+      trueFalseAnswers: tfAnswers,
+      retellChecked,
       correctCount,
       totalCount,
       completedAt: new Date().toISOString(),
@@ -391,6 +499,22 @@ export default function ResultTabs({
     const nextAnswers = { ...answers, [qIdx]: option };
     setAnswers(nextAnswers);
     const next = saveLessonProgress(result.id, { answers: nextAnswers });
+    setProgress(next);
+  }
+
+  function handleChooseTrueFalse(tfIdx: number, value: boolean) {
+    const nextTf = { ...tfAnswers, [tfIdx]: value };
+    setTfAnswers(nextTf);
+    const next = saveLessonProgress(result.id, { trueFalseAnswers: nextTf });
+    setProgress(next);
+  }
+
+  function toggleRetellPoint(pointIdx: number) {
+    const nextChecked = retellChecked.includes(pointIdx)
+      ? retellChecked.filter((i) => i !== pointIdx)
+      : [...retellChecked, pointIdx];
+    setRetellChecked(nextChecked);
+    const next = saveLessonProgress(result.id, { retellChecked: nextChecked });
     setProgress(next);
   }
 
@@ -497,15 +621,146 @@ export default function ResultTabs({
               <Headphones className="h-5 w-5" aria-hidden="true" />
               {t("result.textListen")}
             </button>
-            <p className="caption-2 mb-6 text-center text-ink/60">
+            <p className="caption-2 mb-5 text-center text-ink/60">
               {t("result.step.tapWordHint")}
             </p>
 
-            {readableParagraphs.map((para, i) => (
-              <p key={i} className="mb-5 text-read-base font-medium leading-relaxed text-ink">
-                {para}
-              </p>
-            ))}
+            {(cleanSummary || cleanKeyPoints.length > 0) && (
+              <div className="mb-6 rounded-2xl border border-brand-100 bg-brand-50/70 p-4 sm:p-5">
+                {cleanSummary && (
+                  <>
+                    <p className="caption-3 uppercase tracking-wide text-brand-700">
+                      {t("result.summary.title")}
+                    </p>
+                    <p className="body-2 mt-1.5 text-ink">{cleanSummary}</p>
+                  </>
+                )}
+                {cleanKeyPoints.length > 0 && (
+                  <div className={cleanSummary ? "mt-3 border-t border-brand-100 pt-3" : ""}>
+                    <p className="caption-3 text-ink/60">{t("result.summary.plan")}</p>
+                    <ol className="mt-1.5 space-y-1 text-sm font-medium text-ink/85">
+                      {cleanKeyPoints.map((pt, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-xs font-bold text-brand-700">
+                            {i + 1}
+                          </span>
+                          <span>{pt}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {hasVeryEasySwitch && (
+              <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t("result.level.easy")}>
+                {(["easy", "very_easy"] as const).map((lvl) => {
+                  const active = readLevel === lvl;
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setReadLevel(lvl);
+                        setSelectedTerm(null);
+                      }}
+                      className={`button-xsm min-h-9 rounded-xl px-3.5 py-1.5 transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                        active
+                          ? "bg-brand-500 text-white"
+                          : "border border-slate-200 bg-white text-ink/70 hover:bg-brand-50"
+                      }`}
+                    >
+                      {t(lvl === "easy" ? "result.level.easy" : "result.level.veryEasy")}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="space-y-4">
+              {readableParagraphs.map((para, pIdx) => (
+                <p key={pIdx} className="text-read-base font-medium leading-relaxed text-ink">
+                  {result.key_terms.length === 0
+                    ? para
+                    : para.split(/(\s+)/).map((token, tIdx) => {
+                        if (/^\s+$/.test(token) || token === "") {
+                          return <span key={tIdx}>{token}</span>;
+                        }
+                        const matchedTerm = findMatchingKeyTerm(token, result.key_terms);
+                        if (!matchedTerm) return <span key={tIdx}>{token}</span>;
+                        const active = selectedTerm?.term === matchedTerm.term;
+                        return (
+                          <button
+                            key={tIdx}
+                            type="button"
+                            onClick={() =>
+                              setSelectedTerm((prev) =>
+                                prev?.term === matchedTerm.term ? null : matchedTerm,
+                              )
+                            }
+                            className={`inline rounded-md px-0.5 underline decoration-dotted decoration-2 underline-offset-4 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 ${
+                              active
+                                ? "bg-brand-100 text-brand-700 decoration-brand-600"
+                                : "decoration-brand-400 hover:bg-brand-50"
+                            }`}
+                          >
+                            {token}
+                          </button>
+                        );
+                      })}
+                </p>
+              ))}
+            </div>
+
+            {selectedTerm && (
+              <div
+                role="region"
+                aria-label={selectedTerm.term}
+                className="mt-5 rounded-2xl border border-brand-200 bg-white p-4 shadow-clay-soft"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="heading-6 text-ink">{normalizeDisplayText(selectedTerm.term)}</span>
+                    {(() => {
+                      const clean = cleanWordToken(selectedTerm.term);
+                      const syl = clean ? splitSyllables(clean, result.language) : [];
+                      return syl.length >= 2 ? (
+                        <span className="rounded-lg bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">
+                          {syl.join(" · ")}
+                        </span>
+                      ) : null;
+                    })()}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void playTermWord(selectedTerm.term)}
+                      aria-label={t("result.drill.listen")}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                    >
+                      <Volume2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTerm(null)}
+                      aria-label={t("result.wordTip.close")}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-ink/60 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+                <p className="body-2 mt-2 text-ink/85">{normalizeDisplayText(selectedTerm.explanation)}</p>
+                {selectedTerm.example && selectedTerm.example !== selectedTerm.explanation && (
+                  <p className="caption-1 mt-1.5 text-ink/60">
+                    <span className="font-semibold">{t("result.term.example")}:</span>{" "}
+                    {normalizeDisplayText(selectedTerm.example)}
+                  </p>
+                )}
+              </div>
+            )}
 
             {sourceParagraphs.length > 0 && (
               <details className="group mt-6 rounded-2xl bg-paper p-4">
@@ -560,6 +815,56 @@ export default function ResultTabs({
         {/* Step 2: Word Drill */}
         {activeStep === "drill" && (
           <div className="mx-auto flex max-w-prose flex-col gap-5">
+            {result.key_terms.length > 0 && (
+              <details className="group rounded-2xl border border-slate-200 bg-paper/70 p-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-bold text-ink focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 [&::-webkit-details-marker]:hidden">
+                  <span>
+                    {t("result.glossary.title")} ({result.key_terms.length})
+                  </span>
+                  <ChevronDown
+                    className="h-4 w-4 shrink-0 text-ink/60 transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <p className="caption-2 mt-1 text-ink/55">{t("result.glossary.hint")}</p>
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                  {result.key_terms.map((kt) => {
+                    const termText = normalizeDisplayText(kt.term);
+                    const firstWord = cleanWordToken(termText.split(/\s+/)[0] ?? termText);
+                    const syl = firstWord ? splitSyllables(firstWord, result.language) : [];
+                    const isPlaying = playingTerm === termText;
+                    return (
+                      <div key={termText} className="rounded-xl bg-white p-3 shadow-clay-soft">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="body-4 text-ink">{termText}</p>
+                            {syl.length >= 2 && (
+                              <p className="caption-4 text-brand-700">{syl.join(" · ")}</p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void playTermWord(termText)}
+                            aria-label={t("result.drill.listen")}
+                            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                              isPlaying
+                                ? "bg-brand-500 text-white"
+                                : "bg-brand-50 text-brand-600 hover:bg-brand-100"
+                            }`}
+                          >
+                            <Volume2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <p className="caption-2 mt-1.5 text-ink/75">
+                          {normalizeDisplayText(kt.explanation)}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </details>
+            )}
+
             <WordDrill
               adaptationId={result.id}
               text={cleanSimplifiedText}
@@ -587,9 +892,65 @@ export default function ResultTabs({
           </div>
         )}
 
-        {/* Step 3: Comprehension Questions / Flashcards */}
+        {/* Step 3: Comprehension Questions / True-False / Retell / Flashcards */}
         {activeStep === "questions" && (
-          <div className="mx-auto flex max-w-prose flex-col gap-4">
+          <div className="mx-auto flex max-w-prose flex-col gap-5">
+            {trueFalseItems.length > 0 && (
+              <section className="space-y-3" aria-label={t("result.tf.title")}>
+                <p className="body-4 text-ink/60">{t("result.tf.title")}</p>
+                {trueFalseItems.map((item, idx) => {
+                  const chosen = tfAnswers[idx];
+                  const hasChosen = typeof chosen === "boolean";
+                  const isCorrect = hasChosen && chosen === item.is_true;
+                  return (
+                    <div key={idx} className="rounded-2xl bg-white p-5 shadow-clay-soft">
+                      <p className="body-1 text-ink">{item.statement}</p>
+                      <div className="mt-3 flex gap-2.5">
+                        {([true, false] as const).map((val) => {
+                          const selected = hasChosen && chosen === val;
+                          let cls =
+                            "border border-slate-200 bg-slate-50 text-ink/80 hover:bg-brand-50";
+                          if (selected) {
+                            cls =
+                              val === item.is_true
+                                ? "bg-mint-100 text-mint-700 ring-2 ring-mint-500"
+                                : "bg-coral-50 text-coral-600 ring-2 ring-coral-400";
+                          }
+                          return (
+                            <button
+                              key={String(val)}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => handleChooseTrueFalse(idx, val)}
+                              className={`button-sm flex-1 min-h-11 rounded-xl px-4 py-2 transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${cls}`}
+                            >
+                              {t(val ? "result.tf.true" : "result.tf.false")}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {hasChosen && (
+                        <div
+                          className={`mt-3 rounded-xl px-3.5 py-2.5 text-sm ${
+                            isCorrect
+                              ? "bg-mint-50 text-mint-700"
+                              : "bg-sunny-100 text-ink"
+                          }`}
+                        >
+                          <p className="font-bold">
+                            {isCorrect ? t("result.tf.right") : t("result.tf.wrong")}
+                          </p>
+                          <p className="mt-0.5 font-medium text-ink/80">
+                            {item.explanation}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+            )}
+
             {result.questions && result.questions.length > 0 ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -615,19 +976,62 @@ export default function ResultTabs({
                   />
                 ))}
               </>
-            ) : (
+            ) : result.flashcards.length > 0 ? (
               <div className={cardsGridClass}>
                 {result.flashcards.map((card, i) => (
                   <FlipCard key={`${result.id}-${i}`} card={card} index={i} />
                 ))}
               </div>
+            ) : null}
+
+            {cleanKeyPoints.length > 0 && (
+              <section
+                aria-label={t("result.retell.title")}
+                className="rounded-2xl border border-brand-100 bg-brand-50/60 p-5"
+              >
+                <p className="body-4 text-brand-700">{t("result.retell.title")}</p>
+                <p className="caption-2 mt-0.5 text-ink/60">{t("result.retell.hint")}</p>
+                <ul className="mt-3 space-y-2">
+                  {cleanKeyPoints.map((pt, idx) => {
+                    const checked = retellChecked.includes(idx);
+                    return (
+                      <li key={idx}>
+                        <button
+                          type="button"
+                          aria-pressed={checked}
+                          onClick={() => toggleRetellPoint(idx)}
+                          className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                            checked
+                              ? "bg-mint-100 text-mint-700"
+                              : "bg-white text-ink shadow-clay-soft hover:bg-brand-50"
+                          }`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                              checked
+                                ? "border-mint-600 bg-mint-600 text-white"
+                                : "border-brand-300 bg-white"
+                            }`}
+                          >
+                            {checked && <Check className="h-3.5 w-3.5" />}
+                          </span>
+                          <span className={checked ? "line-through opacity-80" : ""}>
+                            {pt}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
             )}
 
             <button
               type="button"
               onClick={finishLesson}
-              className={`button-lg mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-6 py-3 transition active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-                mcqIndices.length === 0 || answeredMcqCount >= mcqIndices.length
+              className={`button-lg mt-2 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-6 py-3 transition active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                totalInteractiveCount === 0 || answeredInteractiveCount >= totalInteractiveCount
                   ? "bg-brand-500 text-white hover:bg-brand-600"
                   : "border border-slate-200 bg-white text-ink hover:bg-brand-50"
               }`}
@@ -684,9 +1088,15 @@ export default function ResultTabs({
                 type="button"
                 onClick={() => {
                   setAnswers({});
+                  setTfAnswers({});
+                  setRetellChecked([]);
                   setRevealedOpen({});
                   setDrillFinished(false);
-                  const next = saveLessonProgress(result.id, { answers: {} });
+                  const next = saveLessonProgress(result.id, {
+                    answers: {},
+                    trueFalseAnswers: {},
+                    retellChecked: [],
+                  });
                   setProgress(next);
                   setActiveStep("read");
                 }}
@@ -752,6 +1162,29 @@ export default function ResultTabs({
           </div>
         </header>
 
+        {/* Main idea & retell plan box */}
+        {(cleanSummary || cleanKeyPoints.length > 0) && (
+          <div className="umai-print-block mb-5 rounded-xl border border-[#DDD6F3] bg-white px-4 py-3">
+            <p className="text-[9.5pt] font-bold text-[#513B96]">
+              {t("result.print.summaryTitle")}
+            </p>
+            {cleanSummary && (
+              <p className="mt-1 text-[9.8pt] font-medium leading-snug text-[#1E1B2E]">
+                {cleanSummary}
+              </p>
+            )}
+            {cleanKeyPoints.length > 0 && (
+              <ol className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-[8.8pt] text-slate-700">
+                {cleanKeyPoints.map((pt, i) => (
+                  <li key={i}>
+                    <span className="font-bold text-[#6E56B8]">{i + 1}.</span> {pt}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
+
         {/* Section 1: Reading passage */}
         <div className="mb-6">
           <div className="umai-print-heading mb-2.5">
@@ -763,7 +1196,7 @@ export default function ResultTabs({
             </p>
           </div>
           <div className="umai-print-reading space-y-3.5 rounded-xl border border-[#E6E1DC] border-l-[3.5px] border-l-[#6E56B8] bg-[#FAF8F5] px-5 py-4 text-[#18181B]">
-            {readableParagraphs.map((para, i) => (
+            {printParagraphs.map((para, i) => (
               <p key={i}>{para}</p>
             ))}
           </div>
@@ -890,6 +1323,43 @@ export default function ResultTabs({
           </div>
         )}
 
+        {/* Section 3B: True / False quick check */}
+        {trueFalseItems.length > 0 && (
+          <div className="umai-print-block mb-6 rounded-xl border border-slate-200 bg-white px-4 py-3">
+            <h2 className="umai-print-heading mb-2 text-[11pt] font-bold tracking-tight text-[#1E1B2E]">
+              {t("result.print.tfTitle")}
+            </h2>
+            <ul className="space-y-2">
+              {trueFalseItems.map((item, idx) => (
+                <li
+                  key={idx}
+                  className="flex items-center justify-between gap-4 border-t border-slate-100 pt-2 text-[9.5pt] first:border-t-0 first:pt-0"
+                >
+                  <span className="text-[#1E1B2E]">
+                    {idx + 1}. {item.statement}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-3 text-[9pt] font-semibold text-slate-700">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-3.5 w-3.5 rounded-[3px] border-[1.5px] border-[#6E56B8]"
+                      />
+                      {t("result.print.tfYes")}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block h-3.5 w-3.5 rounded-[3px] border-[1.5px] border-[#6E56B8]"
+                      />
+                      {t("result.print.tfNo")}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {/* Section 4: Child self-check strip */}
         <footer className="umai-print-block rounded-xl border border-[#D4E9DC] bg-[#F3FAF6] px-4 py-3">
           <p className="text-[9pt] font-bold text-[#1E5637]">
@@ -899,7 +1369,9 @@ export default function ResultTabs({
             {[
               t("result.print.checkRead"),
               ...(result.key_terms.length > 0 ? [t("result.print.checkTerms")] : []),
-              ...(printQuestions.length > 0 ? [t("result.print.checkQuestions")] : []),
+              ...(printQuestions.length > 0 || trueFalseItems.length > 0
+                ? [t("result.print.checkQuestions")]
+                : []),
             ].map((label) => (
               <span key={label} className="inline-flex items-center gap-2">
                 <span
@@ -913,17 +1385,30 @@ export default function ResultTabs({
         </footer>
 
         {/* Tear-off answer key for parent / teacher */}
-        {printQuestions.some((q) => q.answer) && (
+        {(printQuestions.some((q) => q.answer) || trueFalseItems.length > 0) && (
           <div className="umai-print-block mt-5 border-t border-dashed border-slate-300 pt-2.5 text-[7.8pt] leading-relaxed text-slate-500">
             <p className="mb-1 font-semibold uppercase tracking-wide text-slate-400">
               {t("result.print.answerKey")}
             </p>
-            <p>
-              {printQuestions
-                .map((q, i) => (q.answer ? `${i + 1}) ${q.answer}` : ""))
-                .filter(Boolean)
-                .join("  ·  ")}
-            </p>
+            {printQuestions.some((q) => q.answer) && (
+              <p>
+                {printQuestions
+                  .map((q, i) => (q.answer ? `${i + 1}) ${q.answer}` : ""))
+                  .filter(Boolean)
+                  .join("  ·  ")}
+              </p>
+            )}
+            {trueFalseItems.length > 0 && (
+              <p className="mt-0.5">
+                {t("result.print.tfTitle")}{" "}
+                {trueFalseItems
+                  .map(
+                    (tf, i) =>
+                      `${i + 1}) ${t(tf.is_true ? "result.print.tfYes" : "result.print.tfNo")}`,
+                  )
+                  .join("  ·  ")}
+              </p>
+            )}
           </div>
         )}
       </section>

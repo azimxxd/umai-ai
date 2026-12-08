@@ -16,6 +16,11 @@ from schemas import LLMPedagogy
 
 _NUMBER_RE = re.compile(r"\d[\d.,:%-]*")
 _THOUSANDS_SPACE_RE = re.compile(r"(?<=\d)[\s\u00a0](?=\d{3}(?!\d))")
+_LIST_BULLET_NUM_RE = re.compile(r"(?m)^\s*\d{1,2}[.)]\s+")
+_TASK_LABEL_NUM_RE = re.compile(
+    r"(?i)(?:\b\d{1,2}\s*-\s*(?:тапсырма|жаттығу)\b|\b(?:задание|упражнение|тапсырма|жаттығу)\s*№?\s*\d{1,2}\b)"
+)
+_STANDALONE_PAGE_NUM_RE = re.compile(r"(?m)^\s*\d{1,4}\s*$")
 _WORD_RE = re.compile(r"\b[^\W\d_]+\b", re.UNICODE)
 _LETTER_RE = re.compile(r"[^\W\d_]", re.UNICODE)
 _PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
@@ -53,18 +58,27 @@ def _stem(word: str) -> str:
     return word[:_STEM_LEN] if len(word) > _STEM_LEN else word
 
 
-def _extract_number_tokens(text: str) -> set[str]:
-    collapsed = _THOUSANDS_SPACE_RE.sub("", text or "")
+def _strip_structural_numbers(text: str) -> str:
+    """Remove textbook layout numbering (list bullets, task headers, standalone page numbers)."""
+    cleaned = _STANDALONE_PAGE_NUM_RE.sub(" ", text or "")
+    cleaned = _TASK_LABEL_NUM_RE.sub(" ", cleaned)
+    cleaned = _LIST_BULLET_NUM_RE.sub(" ", cleaned)
+    return cleaned
+
+
+def _extract_number_tokens(text: str, *, ignore_structural: bool = False) -> set[str]:
+    source = _strip_structural_numbers(text) if ignore_structural else (text or "")
+    collapsed = _THOUSANDS_SPACE_RE.sub("", source)
     tokens = {_normalize_number_token(t) for t in _NUMBER_RE.findall(collapsed)}
     tokens.discard("")
     return tokens
 
 
 def _check_numbers_lost(corrected_source: str, easy: str, very_easy: str) -> Issue | None:
-    tokens = _extract_number_tokens(corrected_source)
+    tokens = _extract_number_tokens(corrected_source, ignore_structural=True)
     missing = []
     for name, text in (("easy", easy), ("very_easy", very_easy)):
-        present = _extract_number_tokens(text)
+        present = _extract_number_tokens(text, ignore_structural=False)
         absent = sorted(tokens - present)
         if absent:
             missing.append(f"{name}: {', '.join(absent)}")

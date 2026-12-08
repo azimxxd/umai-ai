@@ -29,15 +29,22 @@ _LOW_CONFIDENCE_THRESHOLD = 60
 _WORD_RE = re.compile(r"[0-9A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]+")
 _THINK_BLOCK_RE = re.compile(r"<think>.*?</think>\s*", flags=re.DOTALL | re.IGNORECASE)
 _CHAR_LOOP_RE = re.compile(r"(.{24,}?)\1{2,}", flags=re.DOTALL)
+_HYPHEN_WRAP_RE = re.compile(
+    r"([A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі])-\s*\n\s*([a-zа-яёәғқңөұүһі])"
+)
+_SENTENCE_END_CHARS = ".!?…»\"'"
 
 _VISION_OCR_PROMPT = """\
-You are transcribing a photo of ONE school textbook page from Kazakhstan (Russian and/or Kazakh Cyrillic).
-Rules:
-- Output ONLY the plain text visibly printed on this image.
+You are extracting the reading text from a photo of a school textbook (one page or a two-page spread) from Kazakhstan (Russian and/or Kazakh Cyrillic) for a child reading assistant.
+Layout filtering rules:
+- If the image contains a connected reading passage (textbook paragraph, story, or article, including one continuing from the left page to the right page), transcribe ONLY that connected reading passage in natural reading order (plus its title/author attribution if printed with it).
+- Omit page chrome and unrelated task clutter: standalone page numbers, running headers/footers, QR codes, rubric tags (e.g. ОҚЫЛЫМ, ТЫҢДАЛЫМ, АЙТЫЛЫМ, ЖАЗЫЛЫМ, МӘТІНМЕН ЖҰМЫС), matching/fill-in tables, and separate listening/speaking exercise lists.
+- ONLY if the image has NO connected reading passage at all (pure worksheet/exercises), transcribe the main exercise text without page numbers or headers/footers.
+Accuracy rules:
 - Preserve exact spelling, numbers, dates, names, and Kazakh Cyrillic letters (ә, ғ, қ, ң, ө, ұ, ү, һ, і).
-- Keep natural paragraph breaks (blank line between paragraphs).
+- Keep natural paragraph breaks (blank line between paragraphs) and seamlessly join sentences that wrap across columns or pages.
 - NEVER invent, guess, extrapolate, or continue text beyond what is visibly printed.
-- Stop immediately after the last printed word on the page.
+- Stop immediately after the last printed word of the extracted passage.
 - Do NOT translate, summarize, add commentary, or wrap output in markdown."""
 
 
@@ -116,6 +123,28 @@ def _find_loop_cut_index(units: list[str], jaccard_threshold: float = 0.55) -> i
             jaccard_run_len = 0
 
     return None
+
+
+def _dehyphenate(text: str) -> str:
+    """Repair words hyphenated across printed line breaks (e.g. 'та-\\nрихтан' -> 'тарихтан')."""
+    return _HYPHEN_WRAP_RE.sub(r"\1\2", text)
+
+
+def _join_spread_pages(pages: list[str]) -> str:
+    """Join multi-page spread outputs cleanly, stitching sentences split across the spine."""
+    cleaned = [_dehyphenate(p).strip() for p in pages if p and p.strip()]
+    if not cleaned:
+        return ""
+    merged = cleaned[0]
+    for nxt in cleaned[1:]:
+        if merged and merged[-1] not in _SENTENCE_END_CHARS and nxt[0].islower():
+            if merged.endswith("-"):
+                merged = merged[:-1] + nxt
+            else:
+                merged = f"{merged} {nxt}"
+        else:
+            merged = f"{merged}\n\n{nxt}"
+    return merged.strip()
 
 
 def _detect_and_trim_repetition_loop(text: str) -> tuple[str, bool]:
@@ -214,8 +243,8 @@ def _encode_vision_jpeg(image: Image.Image) -> bytes:
     return out.getvalue()
 
 
-def _prepare_vision_pages(image_bytes: bytes) -> list[bytes]:
-    """Open, EXIF-orient, and split wide 2-page spreads into left/right pages."""
+def _prepare_vision_pages(image_bytes: bytes, *, split_spread: bool = True) -> list[bytes]:
+    """Open, EXIF-orient, and optionally split wide 2-page spreads into left/right pages."""
     try:
         image = Image.open(io.BytesIO(image_bytes))
     except Exception as exc:
@@ -229,7 +258,7 @@ def _prepare_vision_pages(image_bytes: bytes) -> list[bytes]:
         image = image.convert("RGB")
 
     width, height = image.size
-    if height > 0 and width > height * _SPREAD_ASPECT_RATIO:
+    if split_spread and height > 0 and width > height * _SPREAD_ASPECT_RATIO:
         left = image.crop((0, 0, int(width * 0.51), height))
         right = image.crop((int(width * 0.49), 0, width, height))
         logger.info("Vision OCR detected wide spread (%dx%d) — splitting into 2 pages", width, height)
@@ -257,6 +286,7 @@ async def _transcribe_vision_page(
     max_tokens: int = 3000,
     use_freq_penalty: bool = True,
     use_low_reasoning: bool = False,
+    allow_rate_limit_wait: bool = True,
 ) -> tuple[str, int, bool]:
     from openai import BadRequestError, RateLimitError
 
@@ -285,7 +315,7 @@ async def _transcribe_vision_page(
         req_kwargs["reasoning_effort"] = "low"
 
     response = None
-    for _ in range(4):
+    for attempt in range(4):
         try:
             response = await client.chat.completions.create(**req_kwargs)
             break
@@ -304,7 +334,7 @@ async def _transcribe_vision_page(
                 logger.warning("Vision OCR hitting provider OTPM cap; retrying page with max_tokens=900")
                 req_kwargs["max_tokens"] = 900
                 continue
-            if _ < 2:
+            if allow_rate_limit_wait and attempt < 2 and "exceeded your current quota" not in err:
                 logger.warning("Vision OCR rate-limited (429); waiting 4.0s before retry")
                 await asyncio.sleep(4.0)
                 continue
@@ -324,51 +354,74 @@ async def _transcribe_vision_page(
 
 
 async def _extract_text_vision(image_bytes: bytes) -> str:
-    from openai import AsyncOpenAI
+    from openai import APIStatusError, AsyncOpenAI, RateLimitError
 
     cfg = _resolve_vision_config()
     if cfg is None:
         raise RuntimeError("Vision OCR is not configured")
     api_key, base_url, model = cfg
-    pages = await asyncio.to_thread(_prepare_vision_pages, image_bytes)
     is_gemini = "generativelanguage.googleapis.com" in (base_url or "")
+    # Gemini handles high-res full spreads natively in 1 call (halving RPM usage and
+    # reading cross-spine sentences seamlessly); smaller OpenAI-compat models benefit
+    # from splitting wide 2-page spreads into separate pages.
+    pages = await asyncio.to_thread(_prepare_vision_pages, image_bytes, split_spread=not is_gemini)
+
+    model_candidates = [model]
+    if is_gemini:
+        for fallback_model in (
+            "gemini-3.5-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+            "gemini-flash-lite-latest",
+            "gemini-flash-latest",
+        ):
+            if fallback_model not in model_candidates:
+                model_candidates.append(fallback_model)
 
     client = AsyncOpenAI(
         api_key=api_key,
         base_url=base_url,
         timeout=45.0,
-        max_retries=2,
+        max_retries=0,
     )
     try:
         effective_max_tokens = 8192 if is_gemini else 3000
         use_freq_penalty = not is_gemini
-        if is_gemini and len(pages) > 1:
-            raw_results = await asyncio.gather(
-                *(
-                    _transcribe_vision_page(
+        raw_pages: list[str] = []
+        for idx, jpeg_bytes in enumerate(pages):
+            if idx > 0 and is_gemini:
+                await asyncio.sleep(0.5)
+            last_exc: Exception | None = None
+            raw_page = ""
+            for m_idx, active_model in enumerate(model_candidates):
+                try:
+                    raw_page, effective_max_tokens, use_freq_penalty = await _transcribe_vision_page(
                         client,
-                        model,
+                        active_model,
                         jpeg_bytes,
                         max_tokens=effective_max_tokens,
-                        use_freq_penalty=False,
-                        use_low_reasoning=True,
+                        use_freq_penalty=use_freq_penalty,
+                        use_low_reasoning=is_gemini,
+                        allow_rate_limit_wait=(m_idx == len(model_candidates) - 1),
                     )
-                    for jpeg_bytes in pages
-                )
-            )
-            raw_pages = [r[0] for r in raw_results]
-        else:
-            raw_pages = []
-            for jpeg_bytes in pages:
-                raw_page, effective_max_tokens, use_freq_penalty = await _transcribe_vision_page(
-                    client,
-                    model,
-                    jpeg_bytes,
-                    max_tokens=effective_max_tokens,
-                    use_freq_penalty=use_freq_penalty,
-                    use_low_reasoning=is_gemini,
-                )
-                raw_pages.append(raw_page)
+                    last_exc = None
+                    break
+                except (RateLimitError, APIStatusError) as exc:
+                    status = getattr(exc, "status_code", 0)
+                    retryable = isinstance(exc, RateLimitError) or status in (429, 500, 502, 503, 504)
+                    last_exc = exc
+                    if retryable and m_idx < len(model_candidates) - 1:
+                        logger.warning(
+                            "Vision OCR model %s unavailable (%s); falling back to %s",
+                            active_model,
+                            status or type(exc).__name__,
+                            model_candidates[m_idx + 1],
+                        )
+                        continue
+                    raise
+            if last_exc is not None:
+                raise last_exc
+            raw_pages.append(raw_page)
 
         extracted_pages: list[str] = []
         for idx, raw_page in enumerate(raw_pages, start=1):
@@ -383,7 +436,7 @@ async def _extract_text_vision(image_bytes: bytes) -> str:
                 )
             if cleaned_page:
                 extracted_pages.append(cleaned_page)
-        combined = "\n\n".join(extracted_pages).strip()
+        combined = _join_spread_pages(extracted_pages)
         combined, was_trimmed_all = _detect_and_trim_repetition_loop(combined)
         if was_trimmed_all:
             logger.warning("Vision OCR combined spread trimmed cross-page repetition loop")

@@ -38,6 +38,26 @@ class ValidationTests(unittest.TestCase):
                 "kk",
             )
         )
+        # Structural page/task numbering is ignored while factual dates remain strictly required
+        src_with_chrome = "120\n\n6-тапсырма. Мәтінді оқы.\n1. 1465 жылы Қазақ хандығы құрылды."
+        self.assertFalse(
+            validate_adaptation(
+                src_with_chrome,
+                LLMPedagogy(easy="1465 жылы Қазақ хандығы құрылды.", very_easy="Хандық 1465 жылы құрылды."),
+                "kk",
+            )
+        )
+        self.assertIn(
+            "numbers_lost",
+            [
+                i.code
+                for i in validate_adaptation(
+                    src_with_chrome,
+                    LLMPedagogy(easy="Қазақ хандығы ертеде құрылды.", very_easy="Хандық ертеде құрылды."),
+                    "kk",
+                )
+            ],
+        )
 
     def test_hallucinated_term_and_evidence_are_rejected(self):
         ped = LLMPedagogy(easy="Растение пьёт воду.", very_easy="Растение пьёт воду.",
@@ -630,6 +650,16 @@ class VisionOcrTests(unittest.IsolatedAsyncioTestCase):
         single_buf = io.BytesIO()
         Image.new("RGB", (800, 1200), color="white").save(single_buf, format="JPEG")
         self.assertEqual(len(ocr._prepare_vision_pages(single_buf.getvalue())), 1)
+
+    def test_spread_join_stitches_split_sentences_and_repairs_line_hyphens(self):
+        from services import ocr
+
+        p1 = "Атқа міну мәдениеті та-\nрихтан белгілі. «Ботай» қонысында"
+        p2 = "жүргізілген қазба жұмыстары ер-тұрман мен үзеңгіні тапты."
+        merged = ocr._join_spread_pages([p1, p2])
+        self.assertIn("тарихтан белгілі.", merged)
+        self.assertIn("«Ботай» қонысында жүргізілген", merged)
+        self.assertIn("ер-тұрман", merged)
 
     async def test_tts_retries_transient_stream_failure(self):
         from services import tts

@@ -73,7 +73,8 @@ type Phase = "assemble" | "say";
 
 export default function LettersGame() {
   const { lang, t } = useLang();
-  const tts = useTtsAudio(lang);
+  // Picture words are Russian-only, so material audio and ASR stay "ru" regardless of UI language.
+  const tts = useTtsAudio("ru");
   const [queue, setQueue] = useState<string[]>(() => buildSession());
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("assemble");
@@ -87,7 +88,7 @@ export default function LettersGame() {
   const [recorded, setRecorded] = useState(false);
 
   const current = queue[index];
-  const voice = useVoiceAnswer({ accept: current ? [current] : [], lang });
+  const voice = useVoiceAnswer({ accept: current ? [current] : [], lang: "ru" });
 
   // Reset per-round state when moving to a new word.
   useEffect(() => {

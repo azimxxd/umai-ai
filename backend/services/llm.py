@@ -294,7 +294,7 @@ async def _run_hf(
         raise HTTPException(status_code=500, detail=_PROVIDER_KEY_ERRORS["hf"])
 
     client = AsyncOpenAI(
-        base_url="https://router.huggingface.co/v1",
+        base_url=settings.hf_base_url,
         api_key=settings.hf_token,
         timeout=90.0,
     )
@@ -422,7 +422,7 @@ async def generate_word_drill_words(
         return []
 
     client = AsyncOpenAI(
-        base_url="https://router.huggingface.co/v1",
+        base_url=settings.hf_base_url,
         api_key=settings.hf_token,
         timeout=60.0,
     )
@@ -745,7 +745,7 @@ async def generate_twisters(sound: str, language: str) -> list[str]:
         lang_name=_LANG_NAMES.get(language, _LANG_NAMES["ru"]), sound=sound
     )
     client = AsyncOpenAI(
-        base_url="https://router.huggingface.co/v1",
+        base_url=settings.hf_base_url,
         api_key=settings.hf_token,
         timeout=60.0,
     )

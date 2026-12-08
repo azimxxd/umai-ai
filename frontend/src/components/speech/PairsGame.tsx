@@ -84,7 +84,8 @@ function starsFor(accuracy: number): 1 | 2 | 3 {
 
 export default function PairsGame() {
   const { lang, t } = useLang();
-  const { play, playing, loading } = useTtsAudio(lang);
+  // Pair words are Russian-only: always voice them in Russian.
+  const { play, playing, loading } = useTtsAudio("ru");
 
   const pairs = useMemo(() => buildPairs(), []);
   const [rounds, setRounds] = useState<Round[]>(() => buildSession(pairs));

@@ -92,7 +92,7 @@ function starsFor(avgAccuracy: number): 1 | 2 | 3 {
 export default function SoundStartGame() {
   const { lang, t } = useLang();
   const instructionAudio = useTtsAudio(lang);
-  const wordAudio = useTtsAudio(lang);
+  const wordAudio = useTtsAudio("ru"); // picture words are Russian-only
 
   const [rounds, setRounds] = useState<Round[]>([]);
   const [index, setIndex] = useState(0);

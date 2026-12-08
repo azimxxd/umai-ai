@@ -278,6 +278,7 @@ async def _run_hf(
     model_cls: type[_T],
     max_tokens: int,
     temperature: float,
+    prefer_model: str = "",
 ) -> _T:
     """Shared Hugging Face router runner (router.huggingface.co, OpenAI-compatible,
     free tier): walks settings.hf_model_chain, retrying each model once on
@@ -285,9 +286,13 @@ async def _run_hf(
     second attempt) and riding out transient transport errors with backoff
     before moving to the next model.
 
+    A rate limit (429) moves to the next model at once, because free tiers
+    count quotas per model; only the last model waits for its quota.
+    ``prefer_model`` is tried first (e.g. a lighter model for checks).
+
     Raises HTTPException(502) if every model in the chain is exhausted.
     """
-    from openai import AsyncOpenAI
+    from openai import AsyncOpenAI, RateLimitError
 
     settings = get_settings()
     if not settings.hf_token:
@@ -297,16 +302,24 @@ async def _run_hf(
         base_url=settings.hf_base_url,
         api_key=settings.hf_token,
         timeout=90.0,
+        max_retries=0,
     )
+    chain = settings.hf_model_chain
+    if prefer_model and prefer_model in chain:
+        chain = [prefer_model] + [m for m in chain if m != prefer_model]
+    elif prefer_model:
+        chain = [prefer_model] + chain
 
     system = system_prompt + _HF_JSON_INSTRUCTION.format(
         schema=json.dumps(model_cls.model_json_schema(), ensure_ascii=False)
     )
 
     last_error: Exception | None = None
-    for model in settings.hf_model_chain:
+    for index, model in enumerate(chain):
+        is_last = index == len(chain) - 1
         validation_attempts = 0
         transient_attempts = 0
+        rate_limit_waits = 0
         messages = [
             {"role": "system", "content": system},
             {"role": "user", "content": user_content},
@@ -354,6 +367,17 @@ async def _run_hf(
                         ),
                     },
                 ]
+            except RateLimitError as exc:
+                last_error = exc
+                if not is_last:
+                    logger.warning("HF model %s rate-limited, switching to next model", model)
+                    break
+                rate_limit_waits += 1
+                if rate_limit_waits > 2:
+                    break
+                delay = _retry_after(exc)
+                logger.warning("HF model %s rate-limited (last model), waiting %.1fs", model, delay)
+                await asyncio.sleep(delay)
             except Exception as exc:  # transport/provider error
                 last_error = exc
                 transient_attempts += 1
@@ -492,6 +516,15 @@ async def generate_word_drill_words(
 
     logger.warning("Word-drill LLM unavailable; using heuristic fallback: %s", last_error)
     return []
+
+
+def _retry_after(exc: Exception, cap: float = 20.0) -> float:
+    """Seconds to wait from a 429's Retry-After header, capped; 5s if missing."""
+    try:
+        value = float(exc.response.headers.get("retry-after", "5"))  # type: ignore[attr-defined]
+    except (AttributeError, TypeError, ValueError):
+        value = 5.0
+    return max(1.0, min(value, cap))
 
 
 # Per-model retries for transient transport errors (connection blips), with
@@ -765,6 +798,7 @@ async def check_faithfulness(corrected_source: str, pedagogy: LLMPedagogy) -> li
             model_cls=LLMFaithCheck,
             max_tokens=2000,
             temperature=0.0,
+            prefer_model=settings.fact_check_model.strip(),
         )
     except Exception as exc:
         logger.warning("Fact check unavailable, skipping: %s", exc)

@@ -300,7 +300,10 @@ async def adapt(
             else:
                 pedagogy = drop_unanswerable_questions(retry)
                 issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
-                faith_issues = await _fact_check(corrected_source, pedagogy)
+                # Re-check facts only when the first draft had invented ones: each
+                # check is another LLM call against a rate-limited free tier.
+                if faith_issues:
+                    faith_issues = await _fact_check(corrected_source, pedagogy)
         pedagogy, faith_unresolved = apply_faith_fixes(pedagogy, faith_issues)
         if faith_issues:
             pedagogy = drop_unanswerable_questions(pedagogy)

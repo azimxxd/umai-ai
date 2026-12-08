@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     adapt_rate_per_hour: int = 40
     # Second LLM pass that flags facts the source page does not support.
     fact_check_enabled: bool = True
+    # Model tried first for the fact check (a lighter one keeps the main model's quota free).
+    fact_check_model: str = ""
     # Audio not referenced by any history row is deleted after this many hours.
     audio_orphan_hours: float = 48
     adapt_max_chars: int = 8000

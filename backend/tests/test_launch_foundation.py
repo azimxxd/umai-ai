@@ -48,6 +48,38 @@ class ValidationTests(unittest.TestCase):
         self.assertNotIn("options_missing_answer", [i.code for i in validate_adaptation(src, ped, "ru")])
 
 
+class RateLimitTests(unittest.IsolatedAsyncioTestCase):
+    async def test_rate_limited_model_hands_over_to_next_one_at_once(self):
+        import httpx
+        import openai
+        from services import llm
+        calls = []
+
+        class FakeCompletions:
+            async def create(self, model, **_):
+                calls.append(model)
+                if model == "big":
+                    request = httpx.Request("POST", "https://example.test")
+                    raise openai.RateLimitError("429", response=httpx.Response(429, request=request, headers={"retry-after": "30"}), body=None)
+                message = type("M", (), {"content": '{"issues": []}'})
+                return type("R", (), {"choices": [type("C", (), {"message": message})]})
+
+        class FakeClient:
+            def __init__(self, **kwargs):
+                self.chat = type("Chat", (), {"completions": FakeCompletions()})
+
+        with patch.object(openai, "AsyncOpenAI", FakeClient), \
+             patch.object(llm.get_settings(), "hf_token", "x"), \
+             patch.object(llm.get_settings(), "hf_model", "big"), \
+             patch.object(llm.get_settings(), "hf_fallback_models", "small"):
+            result = await llm._run_hf("s", "u", llm.LLMFaithCheck, 100, 0.0)
+            self.assertEqual(result.issues, [])
+            self.assertEqual(calls, ["big", "small"])
+            calls.clear()
+            await llm._run_hf("s", "u", llm.LLMFaithCheck, 100, 0.0, prefer_model="small")
+            self.assertEqual(calls, ["small"])
+
+
 class MigrationTests(unittest.TestCase):
     def test_backup_is_restorable_with_wal_and_does_not_overwrite(self):
         with tempfile.TemporaryDirectory() as directory:

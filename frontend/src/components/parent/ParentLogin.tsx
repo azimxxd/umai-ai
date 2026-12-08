@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import { parentLogin } from "@/lib/parentApi";
 import { setParentNick, setParentToken } from "@/lib/parentAuth";
+import LangSwitch from "@/components/shared/LangSwitch";
 
 export default function ParentLogin({ onSuccess }: { onSuccess: () => void }) {
   const { t } = useLang();
@@ -41,6 +42,9 @@ export default function ParentLogin({ onSuccess }: { onSuccess: () => void }) {
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-8">
       <div className="flex w-full max-w-sm flex-col items-center gap-6">
+        <div className="self-end">
+          <LangSwitch />
+        </div>
         <div className="flex flex-col items-center gap-1 text-center">
           <div className="mb-2 grid h-12 w-12 place-items-center rounded-xl bg-brand-100 text-brand-700">
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />

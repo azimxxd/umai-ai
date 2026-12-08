@@ -13,6 +13,7 @@ import {
   timingsUrlFromAudio,
 } from "./api";
 import { getToken } from "./auth";
+import { getNetworkErrorMessage, getServerErrorMessage } from "./i18n";
 import { saveReadingSession } from "./sync";
 
 export type { WordTiming };
@@ -46,13 +47,19 @@ export const DEFAULT_READING: ReadingSettings = {
 
 export function getReadingSettings(): ReadingSettings {
   if (typeof window === "undefined") return DEFAULT_READING;
+  const appDark =
+    typeof document !== "undefined" &&
+    document.documentElement.classList.contains("theme-dark");
+  const fallback: ReadingSettings = appDark
+    ? { ...DEFAULT_READING, theme: "dark" }
+    : DEFAULT_READING;
   try {
     const raw = window.localStorage.getItem(KEY);
-    if (!raw) return DEFAULT_READING;
+    if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<ReadingSettings>;
-    return { ...DEFAULT_READING, ...parsed };
+    return { ...fallback, ...parsed };
   } catch {
-    return DEFAULT_READING;
+    return fallback;
   }
 }
 
@@ -229,6 +236,77 @@ export function splitSyllables(
   return syllables.filter((part) => part.length > 0);
 }
 
+/** Strip leading/trailing non-letter characters for word-tap lookup. */
+export function cleanWordToken(raw: string): string {
+  return raw.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+}
+
+function commonPrefixLength(a: string, b: string): number {
+  const len = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < len && a[i] === b[i]) i += 1;
+  return i;
+}
+
+const KZ_DEVOICE: Record<string, string> = {
+  "б": "п",
+  "ғ": "қ",
+  "г": "к",
+};
+
+function normalizeStem(w: string): string {
+  const folded = w.replace(/ё/g, "е");
+  if (folded.length >= 3) {
+    const last = folded[folded.length - 1];
+    if (last in KZ_DEVOICE) {
+      return folded.slice(0, -1) + KZ_DEVOICE[last];
+    }
+  }
+  return folded;
+}
+
+/**
+ * Match a tapped word token against `key_terms` (including inflected forms
+ * such as "осадки"/"осадков", "звёзды"/"звезды", or Kazakh voicing suffixes).
+ */
+export function findMatchingKeyTerm(
+  rawWord: string,
+  keyTerms?: KeyTerm[],
+): KeyTerm | null {
+  const cleaned = cleanWordToken(rawWord).toLowerCase();
+  if (cleaned.length < 2 || !keyTerms?.length) return null;
+  const normCleaned = normalizeStem(cleaned);
+
+  for (const kt of keyTerms) {
+    const sources = [kt.term, kt.base_form].filter(
+      (s): s is string => typeof s === "string" && s.trim().length > 0,
+    );
+    for (const source of sources) {
+      const tokens = source
+        .split(/\s+/)
+        .map((w) => cleanWordToken(w).toLowerCase())
+        .filter((w) => w.length >= 2);
+      const candidateWords =
+        tokens.length > 1 ? tokens.filter((w) => w.length >= 4) : tokens;
+
+      for (const cand of candidateWords) {
+        const normCand = normalizeStem(cand);
+        if (normCand === normCleaned || cand === cleaned) return kt;
+        if (normCleaned.length >= 4 && normCand.length >= 4) {
+          const minLen = Math.min(normCleaned.length, normCand.length);
+          const maxLen = Math.max(normCleaned.length, normCand.length);
+          if (minLen / maxLen < 0.6) continue;
+          const needed = Math.max(4, minLen - 2);
+          if (commonPrefixLength(normCleaned, normCand) >= needed) {
+            return kt;
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
 // ---------- TTS client ----------
 
 export interface TTSResult {
@@ -304,11 +382,11 @@ export async function postTTS(
       body: JSON.stringify({ text, language }),
     });
   } catch {
-    throw new ApiError("Сервер недоступен.", 0);
+    throw new ApiError(getNetworkErrorMessage(), 0);
   }
 
   if (!response.ok) {
-    let detail = `Ошибка сервера (${response.status})`;
+    let detail = getServerErrorMessage(response.status);
     try {
       const body = (await response.json()) as { detail?: string };
       if (body.detail) detail = body.detail;
@@ -342,11 +420,11 @@ export async function postWordDrill(
       body: JSON.stringify({ text, language, key_terms: keyTerms }),
     });
   } catch {
-    throw new ApiError("Сервер недоступен.", 0);
+    throw new ApiError(getNetworkErrorMessage(), 0);
   }
 
   if (!response.ok) {
-    let detail = `Ошибка сервера (${response.status})`;
+    let detail = getServerErrorMessage(response.status);
     try {
       const body = (await response.json()) as { detail?: string };
       if (body.detail) detail = body.detail;
@@ -384,11 +462,11 @@ export async function fetchReadingSessions(
       },
     );
   } catch {
-    throw new ApiError("Сервер недоступен.", 0);
+    throw new ApiError(getNetworkErrorMessage(), 0);
   }
 
   if (!response.ok) {
-    let detail = `Ошибка сервера (${response.status})`;
+    let detail = getServerErrorMessage(response.status);
     try {
       const body = (await response.json()) as { detail?: string };
       if (body.detail) detail = body.detail;

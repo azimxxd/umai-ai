@@ -72,9 +72,9 @@ async def synthesize_with_timings(
         return "", []
 
     if not timings:
-        logger.warning("TTS produced no WordBoundary timings for %s (voice=%s)", file_id, voice)
-        _cleanup_files(tmp_mp3_path, mp3_path, json_path)
-        return "", []
+        logger.warning("TTS produced no WordBoundary timings for %s (voice=%s) — keeping mp3", file_id, voice)
+        tmp_mp3_path.replace(mp3_path)
+        return f"/static/audio/{file_id}.mp3", []
 
     tmp_mp3_path.replace(mp3_path)
 

@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from auth_schemas import NICK_PATTERN, PARENT_CODE_PATTERN, PIN_PATTERN
+from auth_schemas import LessonCompletionOut, NICK_PATTERN, PARENT_CODE_PATTERN, PIN_PATTERN
 
 
 class ParentLoginIn(BaseModel):
@@ -41,6 +41,7 @@ class ParentOverviewOut(BaseModel):
     stats: StatsOut
     history_count: int
     activity_dates: list[str]
+    completed_lessons: list[LessonCompletionOut] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------

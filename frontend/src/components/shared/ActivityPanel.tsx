@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import type { AppIcon } from "@/components/icons";
 
 export type ActivityArt =
@@ -92,89 +91,5 @@ export function ActivityAction({
       <Icon className="relative z-10 h-5 w-5 shrink-0" aria-hidden="true" />
       <span className="relative z-10 min-w-0">{label}</span>
     </Link>
-  );
-}
-
-export function ActivityPanel({
-  title,
-  subtitle,
-  icon: Icon,
-  art,
-  tone,
-  children,
-  className = "",
-  layout = "wide",
-}: {
-  title: string;
-  subtitle?: string;
-  icon: AppIcon;
-  art: ActivityArt;
-  tone: ActivityTone;
-  children: ReactNode;
-  className?: string;
-  layout?: "wide" | "compact";
-}) {
-  const header = (
-    <div className="flex items-start gap-3">
-      <span className={`inline-flex rounded-2xl p-2 ${TONE[tone].icon}`}>
-        <Icon className="h-5 w-5" aria-hidden="true" />
-      </span>
-      <div className="min-w-0">
-        <h2 className="text-heading font-bold text-ink">{title}</h2>
-        {subtitle && (
-          <p className="mt-1 text-sm font-semibold text-ink/60">
-            {subtitle}
-          </p>
-        )}
-      </div>
-    </div>
-  );
-
-  const image = (
-    <div className="relative min-h-[8.5rem] overflow-hidden sm:min-h-full">
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: `url(${ACTIVITY_ART[art]})` }}
-      />
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 bg-transparent"
-      />
-    </div>
-  );
-
-  if (layout === "compact") {
-    return (
-      <article
-        className={`relative min-h-[13.25rem] overflow-hidden rounded-blob bg-white shadow-clay-soft ${className}`}
-      >
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url(${ACTIVITY_ART[art]})` }}
-        />
-        <span
-          aria-hidden="true"
-          className="absolute inset-0 bg-white/75"
-        />
-        <div className="relative z-10 flex min-h-[13.25rem] min-w-0 flex-col justify-between gap-4 p-6">
-          {header}
-          <div className="max-w-[13rem]">{children}</div>
-        </div>
-      </article>
-    );
-  }
-
-  return (
-    <article className={`overflow-hidden rounded-blob bg-white shadow-clay-soft ${className}`}>
-      <div className="grid sm:grid-cols-[minmax(0,1fr)_12.5rem]">
-        <div className="flex min-w-0 flex-col gap-4 p-6">
-          {header}
-          {children}
-        </div>
-        {image}
-      </div>
-    </article>
   );
 }

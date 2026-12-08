@@ -183,7 +183,8 @@ body {
 .theme-dark .bg-brand-50\/40 {
   background-color: rgba(110, 86, 184, 0.1) !important;
 }
-.theme-dark .bg-brand-50\/60 {
+.theme-dark .bg-brand-50\/60,
+.theme-dark .bg-brand-50\/70 {
   background-color: rgba(110, 86, 184, 0.14) !important;
 }
 .theme-dark .bg-brand-100\/70 {
@@ -255,11 +256,19 @@ body {
 .theme-dark .hover\:bg-coral-100:hover {
   background-color: rgba(244, 63, 94, 0.32) !important;
 }
-.theme-dark .hover\:bg-mint-100:hover {
+.theme-dark .hover\:bg-mint-100:hover,
+.theme-dark .hover\:bg-mint-100\/80:hover {
   background-color: rgba(52, 211, 153, 0.3) !important;
 }
-.theme-dark .hover\:bg-sunny-300:hover {
+.theme-dark .hover\:bg-sunny-300:hover,
+.theme-dark .hover\:bg-sunny-300\/60:hover {
   background-color: rgba(251, 191, 36, 0.32) !important;
+}
+.theme-dark .hover\:bg-sky-100:hover {
+  background-color: rgba(56, 189, 248, 0.24) !important;
+}
+.theme-dark .text-slate-200 {
+  color: rgba(255, 255, 255, 0.22) !important;
 }
 
 /* Neutral slate surfaces (inactive tabs, secondary buttons, skeletons,
@@ -493,8 +502,39 @@ body {
   opacity: 0.35;
 }
 
+.rm-word-interactive {
+  cursor: pointer;
+}
+
+.rm-word-interactive:not(.rm-word-active):not(.rm-word-read):not(.rm-word-selected):hover {
+  background: var(--rm-choice);
+}
+
+.rm-word-interactive:focus-visible {
+  outline: 2px solid var(--rm-highlight-text);
+  outline-offset: 2px;
+}
+
+.rm-word-term {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: var(--rm-highlight-text);
+}
+
+.rm-word-selected {
+  background: var(--rm-notice);
+  outline: 2px solid var(--rm-highlight-text);
+}
+
+.rm-para-dim {
+  opacity: 0.24;
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .rm-word {
+  .rm-word,
+  .rm-para-dim {
     transition: none;
   }
 }
@@ -532,3 +572,27 @@ body {
 
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
+
+@media print {
+  body,
+  .theme-dark body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+
+  nav,
+  aside,
+  audio {
+    display: none !important;
+  }
+
+  .umai-print-sheet {
+    display: block !important;
+    color: #111111 !important;
+    background: #ffffff !important;
+  }
+
+  .umai-print-block {
+    break-inside: avoid;
+  }
+}

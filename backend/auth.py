@@ -36,11 +36,19 @@ def hash_secret(raw: str) -> str:
     return bcrypt.hashpw(raw.encode("utf-8"), bcrypt.gensalt(rounds=12)).decode("utf-8")
 
 
+_DUMMY_HASH = hash_secret("umai-dummy-timing-guard")
+
+
 def verify_secret(raw: str, hashed: str) -> bool:
     try:
         return bcrypt.checkpw(raw.encode("utf-8"), hashed.encode("utf-8"))
     except ValueError:
         return False
+
+
+def verify_dummy_secret(raw: str) -> None:
+    """Burn constant bcrypt work when user or secret is missing to avoid timing leaks."""
+    verify_secret(raw, _DUMMY_HASH)
 
 
 # ---------------------------------------------------------------------------
@@ -356,3 +364,29 @@ def clear_login_lock(nick: str) -> None:
     """Alias for the child-login nick lock, used by change-pin so a
     PIN-locked child can log in immediately with the new PIN."""
     _clear(f"login:nick:{nick}")
+
+
+def ensure_reading_session_not_limited(user_id: int) -> None:
+    _ensure_not_locked(f"reading:user:{user_id}")
+
+
+def note_reading_session_attempt(user_id: int) -> None:
+    _note_failure(
+        f"reading:user:{user_id}",
+        120,
+        _TTS_WINDOW_SECONDS,
+        _TTS_WINDOW_SECONDS,
+    )
+
+
+def ensure_stt_not_limited(request: Request) -> None:
+    _ensure_not_locked(f"stt:ip:{_client_ip(request)}")
+
+
+def note_stt_attempt(request: Request) -> None:
+    _note_failure(
+        f"stt:ip:{_client_ip(request)}",
+        60,
+        _TTS_WINDOW_SECONDS,
+        _TTS_WINDOW_SECONDS,
+    )

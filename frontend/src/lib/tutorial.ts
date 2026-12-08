@@ -16,6 +16,7 @@
 const SEEN_KEY = "umai.tutorialSeen";
 const FORCE_KEY = "umai.tutorialForceOpen";
 const OPEN_EVENT = "umai:tutorial-open";
+export const TUTORIAL_SEEN_EVENT = "umai:tutorial-seen";
 
 export function hasSeenTutorial(): boolean {
   if (typeof window === "undefined") return true;
@@ -33,6 +34,7 @@ export function markTutorialSeen(): void {
   } catch {
     // storage full/blocked — tutorial just reappears next visit, harmless
   }
+  window.dispatchEvent(new Event(TUTORIAL_SEEN_EVENT));
 }
 
 /** Requests the tutorial to (re)open regardless of the seen-flag — used by

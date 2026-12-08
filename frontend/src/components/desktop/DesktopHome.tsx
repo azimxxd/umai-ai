@@ -7,8 +7,6 @@ import {
   CalendarHeart,
   Camera,
   Clock,
-  Headphones,
-  Layers,
 } from "@/components/icons";
 import type { Flashcard } from "@/lib/api";
 import {
@@ -33,8 +31,8 @@ const langChip = (language: string) =>
     ? { label: "ҚАЗ", className: "bg-mint-100 text-mint-500" }
     : { label: "РУС", className: "bg-sky-100 text-sky-500" };
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("ru-RU", {
+const formatDate = (iso: string, lang: string) =>
+  new Date(iso).toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU", {
     day: "numeric",
     month: "long",
   });
@@ -56,28 +54,7 @@ export default function DesktopHome() {
     lastKindDay: {},
   });
   const tick = useProfileTick();
-  const { t } = useLang();
-
-  const STAT_BARS = [
-    {
-      key: "adapted" as keyof Stats,
-      label: t("home.stats.adapted"),
-      icon: BookOpen,
-      className: "bg-mint-500",
-    },
-    {
-      key: "flipped" as keyof Stats,
-      label: t("home.stats.flipped"),
-      icon: Layers,
-      className: "bg-sky-500",
-    },
-    {
-      key: "listened" as keyof Stats,
-      label: t("home.stats.listened"),
-      icon: Headphones,
-      className: "bg-brand-500",
-    },
-  ];
+  const { lang, t } = useLang();
 
   useEffect(() => {
     setHistory(getHistory());
@@ -97,8 +74,6 @@ export default function DesktopHome() {
   }, [history]);
 
   const recent = history.slice(0, 6);
-  const maxStat = Math.max(stats.adapted, stats.flipped, stats.listened, 1);
-  const hasStats = stats.adapted + stats.flipped + stats.listened > 0;
 
   return (
     <DesktopShell>
@@ -166,11 +141,11 @@ export default function DesktopHome() {
                   return (
                     <li key={h.id}>
                       <Link
-                        href="/dashboard"
+                        href={`/dashboard?id=${encodeURIComponent(h.id)}`}
                         className="flex h-full flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="caption-4 text-ink/60">{formatDate(h.date)}</span>
+                          <span className="caption-4 text-ink/60">{formatDate(h.date, lang)}</span>
                           <span className={`caption-3 rounded-full px-2 py-0.5 ${chip.className}`}>
                             {chip.label}
                           </span>
@@ -216,46 +191,6 @@ export default function DesktopHome() {
               </div>
             )}
           </section>
-
-          {/* Statistics: only once there is something to show */}
-          {hasStats && (
-            <section
-              aria-label={t("home.stats.aria")}
-              className="rounded-3xl bg-white p-6 shadow-clay-soft"
-            >
-              <h2 className="heading-6 mb-4 text-ink">{t("home.stats.title")}</h2>
-              <div className="flex flex-col gap-4">
-                {STAT_BARS.map(({ key, label, icon: Icon, className }) => {
-                  const value = stats[key];
-                  const pct = Math.round((value / maxStat) * 100);
-                  return (
-                    <div key={key}>
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className="body-5 flex items-center gap-2 text-ink/70">
-                          <Icon className="h-4 w-4 text-ink/60" aria-hidden="true" />
-                          {label}
-                        </p>
-                        <p className="body-4 tabular-nums text-ink">{value}</p>
-                      </div>
-                      <div
-                        role="progressbar"
-                        aria-valuenow={value}
-                        aria-valuemin={0}
-                        aria-valuemax={maxStat}
-                        aria-label={label}
-                        className="h-2 overflow-hidden rounded-full bg-slate-100"
-                      >
-                        <div
-                          className={`h-full origin-left rounded-full transition-transform duration-500 ${className}`}
-                          style={{ transform: `scaleX(${value === 0 ? 0 : Math.max(pct, 8) / 100})` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
         </div>
       </div>
     </DesktopShell>

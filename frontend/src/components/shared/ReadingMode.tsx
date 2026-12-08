@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  ArrowLeft,
+  ArrowRight,
   Mic,
   Pause,
   Play,
@@ -12,25 +14,31 @@ import {
   Volume2,
   X,
 } from "@/components/icons";
-import { API_URL, ApiError, type WordTiming } from "@/lib/api";
+import { API_URL, ApiError, type KeyTerm, type WordTiming } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 import { useLang } from "@/lib/i18n";
 import type { ReadingKey } from "@/lib/i18n-reading";
 import { recordListen } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
 import { PendingSyncError } from "@/lib/sync";
 import {
+  audioRecordingSupported,
+  fetchServerSttAvailable,
   matchWords,
   speechSupported,
   startRecognition,
+  startServerRecordingRecognition,
   type RecognitionHandle,
 } from "@/lib/speech";
 import {
   DEFAULT_READING,
   buildSentenceFallback,
   buildWords,
+  cleanWordToken,
   fetchReadingSessions,
   fetchTimingsSidecar,
   findActive,
+  findMatchingKeyTerm,
   getReadingSettings,
   postReadingSession,
   postTTS,
@@ -39,6 +47,7 @@ import {
   type ReadingSession,
   type ReadingSettings,
   type SentenceTiming,
+  type Word,
 } from "@/lib/reading";
 
 export interface ReadingModeProps {
@@ -50,6 +59,7 @@ export interface ReadingModeProps {
   timings?: WordTiming[]; // result.timings — inline, preferred (easy level only)
   adaptationId: string; // result.id — used to fetch fresh TTS if no audioUrl
   startInSpeak?: boolean;
+  keyTerms?: KeyTerm[];
   /**
    * v2, additive: easy/very_easy simplification tiers (mirrors
    * AdaptationResponse.levels in lib/api.ts, declared locally here so this
@@ -183,6 +193,7 @@ export default function ReadingMode({
   adaptationId,
   startInSpeak = false,
   levels,
+  keyTerms,
 }: ReadingModeProps) {
   const { lang, t } = useLang();
   const settingsId = useId();
@@ -211,13 +222,29 @@ export default function ReadingMode({
   const [currentTime, setCurrentTime] = useState(0);
   const [overlayMode, setOverlayMode] = useState<OverlayMode>("listen");
   const [speechPhase, setSpeechPhase] = useState<SpeechPhase>("idle");
+  const [serverSttAvailable, setServerSttAvailable] = useState(false);
+  const [speechTranscribing, setSpeechTranscribing] = useState(false);
   const [readWordFlags, setReadWordFlags] = useState<boolean[]>([]);
   const [speechMessage, setSpeechMessage] = useState<ReadingKey | "">("");
   const [speechResult, setSpeechResult] = useState<SpeechResult | null>(null);
   // True while running the no-mic "read aloud + self-report" speak flow.
   const [speechSelfMode, setSpeechSelfMode] = useState(false);
+  const [selectedWord, setSelectedWord] = useState<{
+    wi: number;
+    raw: string;
+    clean: string;
+    syllables: string[];
+    term: KeyTerm | null;
+  } | null>(null);
+  const [wordAudioState, setWordAudioState] = useState<
+    "idle" | "loading" | "playing" | "unavailable"
+  >("idle");
+  const [focusPara, setFocusPara] = useState(0);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const wordAudioElRef = useRef<HTMLAudioElement | null>(null);
+  const wordAudioCacheRef = useRef<Map<string, string>>(new Map());
+  const wordAudioTokenRef = useRef(0);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<RecognitionHandle | null>(null);
@@ -261,12 +288,119 @@ export default function ReadingMode({
     lastIndexRef.current = -1;
   }, []);
 
+  const stopWordAudio = useCallback(() => {
+    wordAudioTokenRef.current += 1;
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Ignore speechSynthesis cancellation issues in restricted browsers.
+      }
+    }
+    if (wordAudioElRef.current) {
+      wordAudioElRef.current.pause();
+      wordAudioElRef.current = null;
+    }
+    setWordAudioState("idle");
+  }, []);
+
+  const closeSelectedWord = useCallback(() => {
+    stopWordAudio();
+    setSelectedWord(null);
+  }, [stopWordAudio]);
+
+  const pronounceWord = useCallback(
+    async (word: string) => {
+      const target = word.trim();
+      if (!target) return;
+      stopWordAudio();
+
+      const mainAudio = audioRef.current;
+      if (mainAudio && !mainAudio.paused) {
+        mainAudio.pause();
+      }
+
+      const token = ++wordAudioTokenRef.current;
+
+      const langPrefix = language === "kk" ? "kk" : "ru";
+      const playBackendTts = async () => {
+        if (!getToken()) {
+          if (wordAudioTokenRef.current === token) setWordAudioState("unavailable");
+          return;
+        }
+        const cacheKey = `${language}:${target.toLowerCase()}`;
+        try {
+          setWordAudioState("loading");
+          let url = wordAudioCacheRef.current.get(cacheKey);
+          if (!url) {
+            const res = await postTTS(target, language);
+            if (wordAudioTokenRef.current !== token) return;
+            url = res.audio_url;
+            wordAudioCacheRef.current.set(cacheKey, url);
+          }
+          const el = new Audio(`${API_URL}${url}`);
+          wordAudioElRef.current = el;
+          el.onended = () => {
+            if (wordAudioTokenRef.current === token) setWordAudioState("idle");
+          };
+          el.onerror = () => {
+            if (wordAudioTokenRef.current === token) setWordAudioState("unavailable");
+          };
+          setWordAudioState("playing");
+          await el.play();
+        } catch {
+          if (wordAudioTokenRef.current === token) setWordAudioState("unavailable");
+        }
+      };
+
+      // Prefer Web Speech API only when a voice for this language actually exists.
+      if (
+        typeof window !== "undefined" &&
+        "speechSynthesis" in window &&
+        typeof SpeechSynthesisUtterance !== "undefined"
+      ) {
+        const voices = window.speechSynthesis.getVoices();
+        const hasVoice = voices.some((v) =>
+          v.lang.toLowerCase().startsWith(langPrefix),
+        );
+        if (hasVoice) {
+          try {
+            const utterance = new SpeechSynthesisUtterance(target);
+            utterance.lang = language === "kk" ? "kk-KZ" : "ru-RU";
+            utterance.rate = 0.75;
+            utterance.onend = () => {
+              if (wordAudioTokenRef.current === token) setWordAudioState("idle");
+            };
+            utterance.onerror = (ev) => {
+              if (wordAudioTokenRef.current !== token) return;
+              if (ev.error === "canceled" || ev.error === "interrupted") {
+                setWordAudioState("idle");
+                return;
+              }
+              void playBackendTts();
+            };
+            setWordAudioState("playing");
+            window.speechSynthesis.speak(utterance);
+            return;
+          } catch {
+            // Fall through to backend TTS if available.
+          }
+        }
+      }
+
+      await playBackendTts();
+    },
+    [language, stopWordAudio],
+  );
+
   const handleClose = useCallback(() => {
     stopRecognition();
+    stopWordAudio();
+    setSelectedWord(null);
     const audio = audioRef.current;
     if (audio) audio.muted = false;
     onClose();
-  }, [onClose, stopRecognition]);
+  }, [onClose, stopRecognition, stopWordAudio]);
 
   // Portal target must wait for client mount (SSR-safe, static export).
   useEffect(() => setMounted(true), []);
@@ -278,6 +412,7 @@ export default function ReadingMode({
     const loaded = getReadingSettings();
     setSettings(loaded);
     setActiveLevelState(hasVeryEasy ? loaded.level : "easy");
+    void fetchServerSttAvailable(API_URL).then(setServerSttAvailable);
   }, [open, hasVeryEasy]);
 
   useEffect(() => {
@@ -301,6 +436,14 @@ export default function ReadingMode({
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (selectedWord) {
+          closeSelectedWord();
+          return;
+        }
+        if (settingsOpen) {
+          setSettingsOpen(false);
+          return;
+        }
         handleClose();
         return;
       }
@@ -324,7 +467,7 @@ export default function ReadingMode({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, handleClose]);
+  }, [open, handleClose, selectedWord, closeSelectedWord, settingsOpen]);
 
   // Lock body scroll while open.
   useEffect(() => {
@@ -342,6 +485,7 @@ export default function ReadingMode({
       speechSaveTokenRef.current += 1;
       autoSpeakKeyRef.current = "";
       stopRecognition();
+      stopWordAudio();
       const audio = audioRef.current;
       if (audio) audio.muted = false;
       setOverlayMode("listen");
@@ -350,6 +494,8 @@ export default function ReadingMode({
       setSpeechResult(null);
       setSpeechSelfMode(false);
       setReadWordFlags([]);
+      setSelectedWord(null);
+      setFocusPara(0);
       readWordFlagsRef.current = [];
       speechStartedAtRef.current = 0;
       speechFinishedRef.current = false;
@@ -358,13 +504,76 @@ export default function ReadingMode({
 
     return () => {
       stopRecognition();
+      stopWordAudio();
     };
-  }, [open, stopRecognition]);
+  }, [open, stopRecognition, stopWordAudio]);
 
   const words = useMemo(
     () => buildWords(activeText, resolvedTimings),
     [activeText, resolvedTimings],
   );
+
+  const { paragraphs, paraByWi } = useMemo(() => {
+    const groups: Array<{
+      index: number;
+      items: Array<{ word: Word; wi: number; term: KeyTerm | null }>;
+    }> = [{ index: 0, items: [] }];
+    const map = new Map<number, number>();
+
+    words.forEach((word, wi) => {
+      if (word.isSpace && word.text.includes("\n")) {
+        if (groups[groups.length - 1].items.length > 0) {
+          groups.push({ index: groups.length, items: [] });
+        }
+        return;
+      }
+      const pIdx = groups.length - 1;
+      const term = word.isSpace ? null : findMatchingKeyTerm(word.text, keyTerms);
+      groups[pIdx].items.push({ word, wi, term });
+      map.set(wi, pIdx);
+    });
+
+    if (groups.length > 1 && groups[groups.length - 1].items.length === 0) {
+      groups.pop();
+    }
+
+    // Fallback: if the text has no newlines (e.g. single-block passages), split into
+    // sentence chunks so Reading Window focus navigation still works step-by-step.
+    if (groups.length === 1 && groups[0].items.length > 0) {
+      const sentenceGroups: typeof groups = [{ index: 0, items: [] }];
+      const sentenceMap = new Map<number, number>();
+      for (const item of groups[0].items) {
+        if (
+          item.word.isSpace &&
+          sentenceGroups[sentenceGroups.length - 1].items.length === 0
+        ) {
+          continue;
+        }
+        const sIdx = sentenceGroups.length - 1;
+        sentenceGroups[sIdx].items.push(item);
+        sentenceMap.set(item.wi, sIdx);
+        if (!item.word.isSpace && /[.!?…]$/.test(item.word.text)) {
+          sentenceGroups.push({ index: sentenceGroups.length, items: [] });
+        }
+      }
+      if (
+        sentenceGroups.length > 1 &&
+        sentenceGroups[sentenceGroups.length - 1].items.length === 0
+      ) {
+        sentenceGroups.pop();
+      }
+      if (sentenceGroups.length > 1) {
+        return { paragraphs: sentenceGroups, paraByWi: sentenceMap };
+      }
+    }
+
+    return { paragraphs: groups, paraByWi: map };
+  }, [words, keyTerms]);
+
+  useEffect(() => {
+    setFocusPara(0);
+    closeSelectedWord();
+  }, [activeText, adaptationId, closeSelectedWord]);
 
   const searchableWords = useMemo(() => {
     const withIndex: { start_ms: number; wordIndex: number }[] = [];
@@ -565,7 +774,7 @@ export default function ReadingMode({
     const container = containerRef.current;
     if (!container) return;
 
-    if (!settings.readingWindow || activeWordIndices.size === 0) {
+    if (!settings.readingWindow || !isPlaying || activeWordIndices.size === 0) {
       container.querySelectorAll(".rm-word-dim").forEach((el) => {
         el.classList.remove("rm-word-dim");
       });
@@ -588,7 +797,32 @@ export default function ReadingMode({
       const dim = Math.abs(el.offsetTop - activeTop) > halfLine;
       el.classList.toggle("rm-word-dim", dim);
     });
-  }, [activeWordIndices, settings.readingWindow]);
+  }, [activeWordIndices, isPlaying, settings.readingWindow]);
+
+  // Keep chunk focus synced while audio is playing, and scroll manual focus chunk into view.
+  useEffect(() => {
+    if (!settings.readingWindow || !isPlaying || activeWordIndices.size === 0) return;
+    let firstIndex = Infinity;
+    activeWordIndices.forEach((idx) => {
+      if (idx < firstIndex) firstIndex = idx;
+    });
+    const pIdx = paraByWi.get(firstIndex);
+    if (typeof pIdx === "number") setFocusPara(pIdx);
+  }, [activeWordIndices, isPlaying, paraByWi, settings.readingWindow]);
+
+  useEffect(() => {
+    if (!open || !settings.readingWindow || isPlaying || paragraphs.length <= 1) {
+      return;
+    }
+    const el = containerRef.current?.querySelector<HTMLElement>(
+      `[data-para="${focusPara}"]`,
+    );
+    el?.scrollIntoView({
+      block: "center",
+      inline: "nearest",
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
+  }, [open, focusPara, settings.readingWindow, isPlaying, paragraphs.length, reducedMotion]);
 
   // ---------- apply settings: playbackRate ----------
   useEffect(() => {
@@ -789,13 +1023,20 @@ export default function ReadingMode({
     [finishSpeechSession, stopRecognition],
   );
 
+  const useServerStt =
+    serverSttAvailable &&
+    audioRecordingSupported() &&
+    (language === "kk" || !speechSupported());
+
   const startSpeechSession = useCallback(() => {
     speechTargetsRef.current = speechTargets;
     const targets = speechTargets.targetWords;
-    if (targets.length === 0 || !speechSupported()) return;
+    const canRecord = useServerStt || speechSupported();
+    if (targets.length === 0 || !canRecord) return;
 
     speechSaveTokenRef.current += 1;
     stopRecognition();
+    closeSelectedWord();
 
     const audio = audioRef.current;
     if (audio) {
@@ -812,33 +1053,46 @@ export default function ReadingMode({
     setReadWordFlags(emptyFlags);
     setSpeechResult(null);
     setSpeechMessage("");
+    setSpeechTranscribing(false);
     setSpeechSelfMode(false);
     setOverlayMode("speak");
     setSpeechPhase("listening");
 
     const token = speechTokenRef.current + 1;
     speechTokenRef.current = token;
-    const handle = startRecognition({
-      lang: language === "kk" ? "kk" : "ru",
-      onResult: (spokenWords, final) => {
+    const callbacks = {
+      lang: (language === "kk" ? "kk" : "ru") as "kk" | "ru",
+      onResult: (spokenWords: string[], final: boolean) => {
         if (speechTokenRef.current !== token) return;
         if (!final) return;
         const currentTargets = speechTargetsRef.current.targetWords;
-        const matches = matchWords(currentTargets, spokenWords);
-        const next = matches;
+        const next = matchWords(currentTargets, spokenWords);
         readWordFlagsRef.current = next;
         setReadWordFlags(next);
       },
       onError: () => {
         if (speechTokenRef.current !== token) return;
+        setSpeechTranscribing(false);
         setSpeechMessage("reading.speech.recognitionError");
         endSpeechSessionGracefully(true);
       },
       onEnd: () => {
         if (speechTokenRef.current !== token) return;
+        setSpeechTranscribing(false);
         endSpeechSessionGracefully(false);
       },
-    });
+    };
+    const handle = useServerStt
+      ? startServerRecordingRecognition({
+          ...callbacks,
+          apiUrl: API_URL,
+          onTranscribing: () => {
+            if (speechTokenRef.current !== token) return;
+            setSpeechTranscribing(true);
+            setSpeechMessage("reading.speech.transcribing");
+          },
+        })
+      : startRecognition(callbacks);
 
     if (speechTokenRef.current !== token) {
       try {
@@ -857,11 +1111,13 @@ export default function ReadingMode({
     }
     recognitionRef.current = handle;
   }, [
+    closeSelectedWord,
     endSpeechSessionGracefully,
     language,
     resetAudioHighlight,
     speechTargets,
     stopRecognition,
+    useServerStt,
   ]);
 
   const handleStopSpeech = useCallback(() => {
@@ -870,11 +1126,16 @@ export default function ReadingMode({
       finishSpeechSession(matchedCount, true);
       return;
     }
+    if (useServerStt && recognitionRef.current) {
+      // Trigger upload + Whisper transcription; onResult/onEnd will finish cleanly.
+      recognitionRef.current.stop();
+      return;
+    }
     stopRecognition();
     speechStartedAtRef.current = 0;
     setSpeechPhase("idle");
     setSpeechMessage("reading.speech.retryReady");
-  }, [finishSpeechSession, stopRecognition]);
+  }, [finishSpeechSession, stopRecognition, useServerStt]);
 
   // No-mic fallback: time the reading and let the child confirm completion.
   const startSelfReportSession = useCallback(() => {
@@ -884,6 +1145,7 @@ export default function ReadingMode({
 
     speechSaveTokenRef.current += 1;
     stopRecognition();
+    closeSelectedWord();
 
     const audio = audioRef.current;
     if (audio) {
@@ -905,7 +1167,7 @@ export default function ReadingMode({
     setSpeechSelfMode(true);
     setOverlayMode("speak");
     setSpeechPhase("listening");
-  }, [resetAudioHighlight, speechTargets, stopRecognition]);
+  }, [closeSelectedWord, resetAudioHighlight, speechTargets, stopRecognition]);
 
   const handleSelfReportDone = useCallback(() => {
     const targets = speechTargetsRef.current.targetWords;
@@ -919,13 +1181,14 @@ export default function ReadingMode({
 
   // Start the supported read-aloud flow.
   const beginSpeech = useCallback(() => {
-    if (speechSupported()) startSpeechSession();
+    if (speechSupported() || useServerStt) startSpeechSession();
     else startSelfReportSession();
-  }, [startSelfReportSession, startSpeechSession]);
+  }, [startSelfReportSession, startSpeechSession, useServerStt]);
 
   const returnToListenMode = useCallback(() => {
     speechSaveTokenRef.current += 1;
     stopRecognition();
+    closeSelectedWord();
     const audio = audioRef.current;
     if (audio) audio.muted = false;
     resetAudioHighlight();
@@ -938,7 +1201,7 @@ export default function ReadingMode({
     setSpeechSelfMode(false);
     setSpeechPhase("idle");
     setOverlayMode("listen");
-  }, [resetAudioHighlight, stopRecognition]);
+  }, [closeSelectedWord, resetAudioHighlight, stopRecognition]);
 
   useEffect(() => {
     if (overlayMode !== "speak" || speechPhase !== "listening") return;
@@ -990,13 +1253,38 @@ export default function ReadingMode({
     setCurrentTime(audio.currentTime);
   }, []);
 
+  const handleWordTap = useCallback(
+    (wi: number, raw: string, term: KeyTerm | null) => {
+      const mainAudio = audioRef.current;
+      if (mainAudio && !mainAudio.paused) {
+        mainAudio.pause();
+      }
+      if (selectedWord?.wi === wi) {
+        closeSelectedWord();
+        return;
+      }
+      stopWordAudio();
+      const clean = cleanWordToken(raw) || raw;
+      const syllables = splitSyllables(clean, language);
+      setSelectedWord({ wi, raw, clean, syllables, term });
+    },
+    [closeSelectedWord, language, selectedWord?.wi, stopWordAudio],
+  );
+
   if (!mounted || !open) return null;
 
   const hasAudio = audioState === "ready" && !!resolvedAudioUrl;
   const fontSize = FONT_SCALE[settings.fontSize];
   const hasSpeechTargets = totalSpeechWords > 0;
-  const micSupported = speechSupported();
+  const micSupported = speechSupported() || useServerStt;
   const textLang = language === "kk" ? "kk" : "ru";
+  const canTapWord =
+    overlayMode === "listen" ||
+    (overlayMode === "speak" && speechPhase !== "listening");
+  const manualFocusActive =
+    settings.readingWindow &&
+    !isPlaying &&
+    paragraphs.length > 1;
 
   const chromeButtonClass =
     "border border-[var(--rm-stroke)] bg-[var(--rm-panel)] enabled:hover:bg-[var(--rm-choice-hover)]";
@@ -1211,29 +1499,74 @@ export default function ReadingMode({
             wordSpacing: `${settings.wordSpacing}em`,
           }}
         >
-          {words.map((w, i) =>
-            w.isSpace ? (
-              <span key={i}>{w.text}</span>
-            ) : (
-              <span
-                key={i}
-                data-wi={i}
-                className={[
-                  "rm-word",
-                  overlayMode === "speak" && readWordIndices.has(i)
-                    ? "rm-word-read"
-                    : "",
-                  overlayMode === "listen" && activeWordIndices.has(i)
-                    ? "rm-word-active"
-                    : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
+          {paragraphs.map((p) => {
+            const isDimmedPara = manualFocusActive && focusPara !== p.index;
+            return (
+              <p
+                key={p.index}
+                data-para={p.index}
+                onClick={isDimmedPara ? () => setFocusPara(p.index) : undefined}
+                className={`mb-5 last:mb-0 ${
+                  isDimmedPara ? "rm-para-dim cursor-pointer" : ""
+                }`}
               >
-                {settings.syllables ? renderSyllableText(w.text, language) : w.text}
-              </span>
-            ),
-          )}
+                {p.items.map(({ word: w, wi, term }) =>
+                  w.isSpace ? (
+                    <span key={wi}>{w.text}</span>
+                  ) : (
+                    <span
+                      key={wi}
+                      data-wi={wi}
+                      role={canTapWord ? "button" : undefined}
+                      tabIndex={canTapWord ? 0 : undefined}
+                      onClick={
+                        isDimmedPara
+                          ? (e) => {
+                              e.stopPropagation();
+                              setFocusPara(p.index);
+                            }
+                          : canTapWord
+                            ? (e) => {
+                                e.stopPropagation();
+                                handleWordTap(wi, w.text, term);
+                              }
+                            : undefined
+                      }
+                      onKeyDown={
+                        !isDimmedPara && canTapWord
+                          ? (e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleWordTap(wi, w.text, term);
+                              }
+                            }
+                          : undefined
+                      }
+                      className={[
+                        "rm-word",
+                        !isDimmedPara && canTapWord ? "rm-word-interactive" : "",
+                        term ? "rm-word-term" : "",
+                        selectedWord?.wi === wi ? "rm-word-selected" : "",
+                        overlayMode === "speak" && readWordIndices.has(wi)
+                          ? "rm-word-read"
+                          : "",
+                        overlayMode === "listen" && activeWordIndices.has(wi)
+                          ? "rm-word-active"
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      {settings.syllables
+                        ? renderSyllableText(w.text, language)
+                        : w.text}
+                    </span>
+                  ),
+                )}
+              </p>
+            );
+          })}
         </div>
       </div>
 
@@ -1264,6 +1597,103 @@ export default function ReadingMode({
           }}
           onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
         />
+      )}
+
+      {selectedWord && (
+        <section
+          aria-label={selectedWord.clean}
+          className="mx-4 mb-2 rounded-2xl border border-[var(--rm-stroke)] bg-[var(--rm-panel)] p-4 shadow-clay-soft sm:mx-auto sm:w-full sm:max-w-2xl"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5" lang={textLang}>
+              {selectedWord.syllables.map((syl, idx) => (
+                <span
+                  key={`${syl}-${idx}`}
+                  className="title-2 rounded-xl bg-[var(--rm-choice)] px-2.5 py-1 text-[color:var(--rm-text)]"
+                >
+                  {syl}
+                </span>
+              ))}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void pronounceWord(selectedWord.clean)}
+                disabled={wordAudioState === "loading"}
+                aria-label={t("reading.word.listen")}
+                className={`${ACTION_CLASS} ${PRIMARY_CLASS} min-h-11 px-3`}
+              >
+                <Volume2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{t("reading.word.listen")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={closeSelectedWord}
+                aria-label={t("reading.word.close")}
+                className={`${ICON_BUTTON_CLASS} ${SECONDARY_CLASS} h-11 w-11 min-h-11 min-w-11`}
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          {selectedWord.term ? (
+            <div className="mt-3 space-y-1.5" lang={textLang}>
+              <p className="body-2 text-[color:var(--rm-text)]">
+                {selectedWord.term.explanation}
+              </p>
+              {selectedWord.term.example && (
+                <p className="body-5 text-[color:var(--rm-muted)]">
+                  <span className="font-semibold">{t("reading.word.example")}:</span>{" "}
+                  {selectedWord.term.example}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="body-5 mt-2 text-[color:var(--rm-muted)]">
+              {t("reading.word.syllablesHint")}
+            </p>
+          )}
+
+          {wordAudioState === "unavailable" && (
+            <p role="status" className="caption-2 mt-2 text-[color:var(--rm-muted)]">
+              {t("reading.word.audioUnavailable")}
+            </p>
+          )}
+        </section>
+      )}
+
+      {manualFocusActive && (
+        <div className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-2xl border border-[var(--rm-stroke)] bg-[var(--rm-panel)] px-3 py-2 sm:mx-auto sm:w-full sm:max-w-2xl">
+          <button
+            type="button"
+            disabled={focusPara <= 0}
+            onClick={() => setFocusPara((p) => Math.max(0, p - 1))}
+            aria-label={t("reading.focus.prev")}
+            className={`${ACTION_CLASS} ${SECONDARY_CLASS} min-h-11 px-3`}
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{t("reading.focus.prev")}</span>
+          </button>
+          <span className="caption-1 text-[color:var(--rm-muted)]">
+            {t("reading.focus.progress", {
+              current: focusPara + 1,
+              total: paragraphs.length,
+            })}
+          </span>
+          <button
+            type="button"
+            disabled={focusPara >= paragraphs.length - 1}
+            onClick={() =>
+              setFocusPara((p) => Math.min(paragraphs.length - 1, p + 1))
+            }
+            aria-label={t("reading.focus.next")}
+            className={`${ACTION_CLASS} ${SECONDARY_CLASS} min-h-11 px-3`}
+          >
+            <span className="hidden sm:inline">{t("reading.focus.next")}</span>
+            <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+        </div>
       )}
 
       <div className="max-h-[60dvh] min-h-0 overflow-y-auto overscroll-contain rounded-t-2xl border border-[var(--rm-stroke)] bg-[var(--rm-surface)] px-4 py-3 sm:px-6">
@@ -1381,6 +1811,7 @@ export default function ReadingMode({
                   ) : (
                     <button
                       type="button"
+                      disabled={speechTranscribing}
                       onClick={handleStopSpeech}
                       className={`${ACTION_CLASS} ${SECONDARY_CLASS}`}
                     >

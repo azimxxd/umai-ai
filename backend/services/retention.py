@@ -27,9 +27,15 @@ def _file_id(path: Path) -> str | None:
 
 
 def remove_audio(audio_dir: Path, ids: list[str]) -> None:
+    base = audio_dir.resolve()
     for file_id in ids:
+        if not file_id or "/" in file_id or "\\" in file_id or ".." in file_id:
+            continue
         for suffix in _SUFFIXES:
-            (audio_dir / f"{file_id}{suffix}").unlink(missing_ok=True)
+            target = (base / f"{file_id}{suffix}").resolve()
+            if target.parent != base:
+                continue
+            target.unlink(missing_ok=True)
 
 
 def prune_audio(audio_dir: Path, db: Session, max_age_hours: float, now: float | None = None) -> int:
@@ -55,9 +61,19 @@ def prune_audio(audio_dir: Path, db: Session, max_age_hours: float, now: float |
 
 def delete_account(db: Session, user, audio_dir: Path) -> None:
     """Remove a child account with its stats, history, reading sessions and audio."""
+    from services import screening
+
+    user_id = user.id
     ids = [row.adaptation_id for row in user.history]
     nick = user.nick
     db.delete(user)
     db.commit()
-    remove_audio(audio_dir, ids)
+    screening.clear_cache(user_id)
+    if ids:
+        still_used = set(
+            db.execute(
+                select(HistoryItem.adaptation_id).where(HistoryItem.adaptation_id.in_(ids))
+            ).scalars()
+        )
+        remove_audio(audio_dir, [i for i in ids if i not in still_used])
     logger.info("account deleted: nick=%s, %d history items", nick, len(ids))

@@ -1,14 +1,14 @@
 """Text adaptation via LLM structured outputs.
 
-Provider is selected in config (LLM_PROVIDER=anthropic|openai|hf). All providers
-must return JSON matching the LLMAdaptation schema exactly:
-Anthropic via tool use with tool_choice, OpenAI via response_format json_schema,
-Hugging Face (free router, OpenAI-compatible) via prompt-enforced JSON — strict
-schema mode is not guaranteed across router backends, so we validate and retry.
+Provider is selected in config (LLM_PROVIDER=anthropic|openai|gemini|hf). All providers
+return JSON matching the requested Pydantic schema:
+Anthropic via tool use with tool_choice, OpenAI / Gemini / HF via OpenAI-compatible
+chat completions with prompt-enforced schema validation + focused retry.
 """
 import asyncio
 import json
 import logging
+import re
 from typing import TypeVar
 
 from fastapi import HTTPException
@@ -272,6 +272,190 @@ def _strip_json_fences_any(text: str) -> str:
     return cleaned.strip()
 
 
+async def _run_openai_compat_chain(
+    *,
+    base_url: str,
+    api_key: str,
+    chain: list[str],
+    system_prompt: str,
+    user_content: str,
+    model_cls: type[_T],
+    max_tokens: int,
+    temperature: float,
+    provider_label: str = "HF",
+    root_is_array: bool = False,
+) -> _T:
+    """Shared OpenAI-compatible structured runner across HF, OpenAI, and Gemini."""
+    from openai import AsyncOpenAI, RateLimitError
+
+    client = AsyncOpenAI(
+        base_url=base_url,
+        api_key=api_key,
+        timeout=90.0,
+        max_retries=0,
+    )
+    system = system_prompt + _HF_JSON_INSTRUCTION.format(
+        schema=json.dumps(model_cls.model_json_schema(), ensure_ascii=False)
+    )
+    strip_fn = _strip_json_fences_any if root_is_array else _strip_json_fences
+    last_error: Exception | None = None
+
+    try:
+        for index, model in enumerate(chain):
+            is_last = index == len(chain) - 1
+            validation_attempts = 0
+            transient_attempts = 0
+            rate_limit_waits = 0
+            messages = [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user_content},
+            ]
+            while True:
+                content: str | None = ""
+                try:
+                    response = await client.chat.completions.create(
+                        model=model,
+                        max_tokens=max_tokens,
+                        temperature=temperature,
+                        messages=messages,
+                    )
+                    content = response.choices[0].message.content
+                    if not content:
+                        raise ValueError(f"{provider_label} response was empty")
+                    return model_cls.model_validate_json(strip_fn(content))
+                except (ValidationError, ValueError, json.JSONDecodeError) as exc:
+                    last_error = exc
+                    validation_attempts += 1
+                    logger.warning(
+                        "%s output invalid (model=%s, attempt %d): %s",
+                        provider_label, model, validation_attempts, exc,
+                    )
+                    if validation_attempts >= 2:
+                        break
+                    if isinstance(exc, ValidationError):
+                        validation_details = "; ".join(
+                            f"field '{'.'.join(str(part) for part in error['loc'])}': "
+                            f"{error['type']} ({error['msg']})"
+                            for error in exc.errors(include_input=False)
+                        )
+                    else:
+                        validation_details = "invalid JSON output"
+                    messages = [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": user_content},
+                        {"role": "assistant", "content": content or ""},
+                        {
+                            "role": "user",
+                            "content": (
+                                f"Validation error: {validation_details}\n"
+                                "Return ONLY the complete, corrected JSON matching the schema."
+                            ),
+                        },
+                    ]
+                except RateLimitError as exc:
+                    last_error = exc
+                    if not is_last:
+                        logger.warning("%s model %s rate-limited, switching to next model", provider_label, model)
+                        break
+                    rate_limit_waits += 1
+                    if rate_limit_waits > 2:
+                        break
+                    delay = _retry_after(exc)
+                    logger.warning("%s model %s rate-limited (last model), waiting %.1fs", provider_label, model, delay)
+                    await asyncio.sleep(delay)
+                except Exception as exc:
+                    last_error = exc
+                    transient_attempts += 1
+                    if transient_attempts > _TRANSIENT_RETRIES:
+                        logger.warning(
+                            "%s model %s failed %d times (%s) — next model",
+                            provider_label, model, transient_attempts, exc,
+                        )
+                        break
+                    delay = _TRANSIENT_BACKOFF_BASE**transient_attempts
+                    logger.warning(
+                        "%s model %s transient error (retry %d/%d in %.1fs): %s",
+                        provider_label, model, transient_attempts, _TRANSIENT_RETRIES, delay, exc,
+                    )
+                    await asyncio.sleep(delay)
+    finally:
+        close = getattr(client, "close", None)
+        if callable(close):
+            await close()
+
+    logger.error("All %s models exhausted: %s", provider_label, last_error)
+    raise HTTPException(
+        status_code=502,
+        detail="Сервис ИИ временно перегружен. Попробуйте чуть позже.",
+    )
+
+
+async def _run_anthropic_structured(
+    *,
+    system_prompt: str,
+    user_content: str,
+    model_cls: type[_T],
+    max_tokens: int,
+    temperature: float,
+) -> _T:
+    from anthropic import AsyncAnthropic
+
+    settings = get_settings()
+    client = AsyncAnthropic(api_key=settings.anthropic_api_key, timeout=90.0)
+    tool_name = "structured_output"
+    schema = model_cls.model_json_schema()
+    last_error: Exception | None = None
+    validation_attempts = 0
+    transient_attempts = 0
+
+    try:
+        while True:
+            try:
+                response = await client.messages.create(
+                    model=settings.anthropic_model,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    system=system_prompt,
+                    messages=[{"role": "user", "content": user_content}],
+                    tools=[
+                        {
+                            "name": tool_name,
+                            "description": "Return structured output matching the schema.",
+                            "input_schema": schema,
+                        }
+                    ],
+                    tool_choice={"type": "tool", "name": tool_name},
+                )
+                for block in response.content:
+                    if block.type == "tool_use" and block.name == tool_name:
+                        return model_cls.model_validate(block.input)
+                raise ValueError("Anthropic response contained no tool_use block")
+            except (ValidationError, ValueError) as exc:
+                last_error = exc
+                validation_attempts += 1
+                logger.warning("Anthropic structured output invalid (attempt %d): %s", validation_attempts, exc)
+                if validation_attempts >= 2:
+                    break
+            except Exception as exc:
+                last_error = exc
+                transient_attempts += 1
+                if transient_attempts > _TRANSIENT_RETRIES:
+                    break
+                delay = _TRANSIENT_BACKOFF_BASE**transient_attempts
+                logger.warning("Anthropic transient error (retry %d): %s", transient_attempts, exc)
+                await asyncio.sleep(delay)
+    finally:
+        close = getattr(client, "close", None)
+        if callable(close):
+            await close()
+
+    logger.error("Anthropic call failed: %s", last_error)
+    raise HTTPException(
+        status_code=502,
+        detail="Сервис ИИ временно перегружен. Попробуйте чуть позже.",
+    )
+
+
 async def _run_hf(
     system_prompt: str,
     user_content: str,
@@ -282,122 +466,83 @@ async def _run_hf(
 ) -> _T:
     """Shared Hugging Face router runner (router.huggingface.co, OpenAI-compatible,
     free tier): walks settings.hf_model_chain, retrying each model once on
-    invalid/unparseable output (feeding the validation error back for a focused
-    second attempt) and riding out transient transport errors with backoff
-    before moving to the next model.
-
-    A rate limit (429) moves to the next model at once, because free tiers
-    count quotas per model; only the last model waits for its quota.
-    ``prefer_model`` is tried first (e.g. a lighter model for checks).
-
-    Raises HTTPException(502) if every model in the chain is exhausted.
+    invalid/unparseable output and riding out transient transport errors.
     """
-    from openai import AsyncOpenAI, RateLimitError
-
     settings = get_settings()
     if not settings.hf_token:
         raise HTTPException(status_code=500, detail=_PROVIDER_KEY_ERRORS["hf"])
 
-    client = AsyncOpenAI(
-        base_url=settings.hf_base_url,
-        api_key=settings.hf_token,
-        timeout=90.0,
-        max_retries=0,
-    )
     chain = settings.hf_model_chain
     if prefer_model and prefer_model in chain:
         chain = [prefer_model] + [m for m in chain if m != prefer_model]
     elif prefer_model:
         chain = [prefer_model] + chain
 
-    system = system_prompt + _HF_JSON_INSTRUCTION.format(
-        schema=json.dumps(model_cls.model_json_schema(), ensure_ascii=False)
+    return await _run_openai_compat_chain(
+        base_url=settings.hf_base_url,
+        api_key=settings.hf_token,
+        chain=chain,
+        system_prompt=system_prompt,
+        user_content=user_content,
+        model_cls=model_cls,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        provider_label="HF",
     )
 
-    last_error: Exception | None = None
-    for index, model in enumerate(chain):
-        is_last = index == len(chain) - 1
-        validation_attempts = 0
-        transient_attempts = 0
-        rate_limit_waits = 0
-        messages = [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user_content},
-        ]
-        while True:
-            try:
-                response = await client.chat.completions.create(
-                    model=model,
-                    max_tokens=max_tokens,
-                    temperature=temperature,
-                    messages=messages,
-                )
-                content = response.choices[0].message.content
-                if not content:
-                    raise ValueError("HF response was empty")
-                return model_cls.model_validate_json(_strip_json_fences(content))
-            except (ValidationError, ValueError, json.JSONDecodeError) as exc:
-                last_error = exc
-                validation_attempts += 1
-                logger.warning(
-                    "HF output invalid (model=%s, attempt %d): %s",
-                    model, validation_attempts, exc,
-                )
-                if validation_attempts >= 2:
-                    break  # bad output from this model -> try next model
-                # Focused retry: feed the validation error back and demand full JSON.
-                if isinstance(exc, ValidationError):
-                    validation_details = "; ".join(
-                        f"field '{'.'.join(str(part) for part in error['loc'])}': "
-                        f"{error['type']} ({error['msg']})"
-                        for error in exc.errors(include_input=False)
-                    )
-                else:
-                    validation_details = "invalid JSON output"
-                messages = [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user_content},
-                    {"role": "assistant", "content": content or ""},
-                    {
-                        "role": "user",
-                        "content": (
-                            f"Validation error: {validation_details}\n"
-                            "Return ONLY the complete, corrected JSON object "
-                            "matching the schema."
-                        ),
-                    },
-                ]
-            except RateLimitError as exc:
-                last_error = exc
-                if not is_last:
-                    logger.warning("HF model %s rate-limited, switching to next model", model)
-                    break
-                rate_limit_waits += 1
-                if rate_limit_waits > 2:
-                    break
-                delay = _retry_after(exc)
-                logger.warning("HF model %s rate-limited (last model), waiting %.1fs", model, delay)
-                await asyncio.sleep(delay)
-            except Exception as exc:  # transport/provider error
-                last_error = exc
-                transient_attempts += 1
-                if transient_attempts > _TRANSIENT_RETRIES:
-                    logger.warning(
-                        "HF model %s failed %d times (%s) — next model",
-                        model, transient_attempts, exc,
-                    )
-                    break
-                delay = _TRANSIENT_BACKOFF_BASE**transient_attempts
-                logger.warning(
-                    "HF model %s transient error (retry %d/%d in %.1fs): %s",
-                    model, transient_attempts, _TRANSIENT_RETRIES, delay, exc,
-                )
-                await asyncio.sleep(delay)
 
-    logger.error("All HF models exhausted: %s", last_error)
-    raise HTTPException(
-        status_code=502,
-        detail=f"Не удалось получить ответ от ИИ: {last_error}",
+async def _run_structured(
+    system_prompt: str,
+    user_content: str,
+    model_cls: type[_T],
+    max_tokens: int,
+    temperature: float,
+    prefer_model: str = "",
+) -> _T:
+    """Route structured JSON requests across configured LLM_PROVIDER (hf|openai|gemini|anthropic)."""
+    settings = get_settings()
+    if not _provider_key_present(settings):
+        raise HTTPException(status_code=500, detail=_PROVIDER_KEY_ERRORS[settings.llm_provider])
+
+    if settings.llm_provider == "hf":
+        return await _run_hf(
+            system_prompt=system_prompt,
+            user_content=user_content,
+            model_cls=model_cls,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            prefer_model=prefer_model,
+        )
+    if settings.llm_provider == "openai":
+        return await _run_openai_compat_chain(
+            base_url="https://api.openai.com/v1",
+            api_key=settings.openai_api_key,
+            chain=[settings.openai_model],
+            system_prompt=system_prompt,
+            user_content=user_content,
+            model_cls=model_cls,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            provider_label="OpenAI",
+        )
+    if settings.llm_provider == "gemini":
+        return await _run_openai_compat_chain(
+            base_url=settings.gemini_base_url,
+            api_key=settings.gemini_api_key,
+            chain=[settings.gemini_model],
+            system_prompt=system_prompt,
+            user_content=user_content,
+            model_cls=model_cls,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            provider_label="Gemini",
+        )
+    return await _run_anthropic_structured(
+        system_prompt=system_prompt,
+        user_content=user_content,
+        model_cls=model_cls,
+        max_tokens=max_tokens,
+        temperature=temperature,
     )
 
 
@@ -407,8 +552,8 @@ class _WordDrillLLMItem(BaseModel):
     phrase: str = Field(min_length=1)
 
 
-class _WordDrillLLMResponse(RootModel[list[_WordDrillLLMItem]]):
-    pass
+class _WordDrillLLMItems(BaseModel):
+    items: list[_WordDrillLLMItem] = Field(default_factory=list)
 
 
 _WORD_DRILL_PROMPT = """\
@@ -418,104 +563,40 @@ Pick the 5 most useful words for a child to train from the provided candidate
 list. Prefer long, curriculum-like words that help syllabic decoding. Do not
 invent words outside the candidate list.
 
-For each selected word return:
+For each selected word return in "items":
 - word: exactly one candidate word;
 - syllables: the word split into readable Cyrillic syllables; joining the
   syllables must recreate the word exactly, ignoring case and ё/е;
-- phrase: a short, simple example phrase in the same language that uses the word.
-
-OUTPUT FORMAT. Respond with ONLY a valid JSON array, no markdown fences, no
-commentary. Shape:
-[{{"word":"...","syllables":["...","..."],"phrase":"..."}}]
-"""
+- phrase: a short, simple example phrase (under 15 words) in the same language that uses the word."""
 
 
 async def generate_word_drill_words(
     candidates: list[str], language: str
 ) -> list[dict[str, object]]:
-    """Select drill words and syllables with the HF router.
+    """Select drill words and syllables via the configured LLM provider.
 
-    This is best-effort: callers must validate every item and provide a
-    deterministic fallback, so LLM/provider failures return [] instead of
-    surfacing to the endpoint.
+    Best-effort: returns [] on any failure so deterministic fallback runs.
     """
-    from openai import AsyncOpenAI
-
     settings = get_settings()
-    if not settings.hf_token or not candidates:
+    if not _provider_key_present(settings) or not candidates:
         return []
 
-    client = AsyncOpenAI(
-        base_url=settings.hf_base_url,
-        api_key=settings.hf_token,
-        timeout=60.0,
-    )
-
     user = json.dumps(
-        {
-            "language": language,
-            "candidates": candidates,
-        },
+        {"language": language, "candidates": candidates},
         ensure_ascii=False,
     )
-
-    last_error: Exception | None = None
-    for model in settings.hf_model_chain:
-        validation_attempts = 0
-        transient_attempts = 0
-        while True:
-            try:
-                response = await client.chat.completions.create(
-                    model=model,
-                    max_tokens=900,
-                    temperature=0.2,
-                    messages=[
-                        {"role": "system", "content": _WORD_DRILL_PROMPT},
-                        {"role": "user", "content": user},
-                    ],
-                )
-                content = response.choices[0].message.content
-                if not content:
-                    raise ValueError("HF response was empty")
-                parsed = _WordDrillLLMResponse.model_validate_json(
-                    _strip_json_fences_any(content)
-                )
-                return [item.model_dump() for item in parsed.root]
-            except (ValidationError, ValueError, json.JSONDecodeError) as exc:
-                last_error = exc
-                validation_attempts += 1
-                logger.warning(
-                    "Word-drill LLM output invalid (model=%s, attempt %d): %s",
-                    model,
-                    validation_attempts,
-                    exc,
-                )
-                if validation_attempts >= 2:
-                    break
-            except Exception as exc:
-                last_error = exc
-                transient_attempts += 1
-                if transient_attempts > _TRANSIENT_RETRIES:
-                    logger.warning(
-                        "Word-drill model %s failed %d times (%s) — next model",
-                        model,
-                        transient_attempts,
-                        exc,
-                    )
-                    break
-                delay = _TRANSIENT_BACKOFF_BASE**transient_attempts
-                logger.warning(
-                    "Word-drill model %s transient error (retry %d/%d in %.1fs): %s",
-                    model,
-                    transient_attempts,
-                    _TRANSIENT_RETRIES,
-                    delay,
-                    exc,
-                )
-                await asyncio.sleep(delay)
-
-    logger.warning("Word-drill LLM unavailable; using heuristic fallback: %s", last_error)
-    return []
+    try:
+        parsed = await _run_structured(
+            system_prompt=_WORD_DRILL_PROMPT,
+            user_content=user,
+            model_cls=_WordDrillLLMItems,
+            max_tokens=900,
+            temperature=0.2,
+        )
+        return [item.model_dump() for item in parsed.items]
+    except Exception as exc:
+        logger.warning("Word-drill LLM unavailable; using heuristic fallback: %s", exc)
+        return []
 
 
 def _retry_after(exc: Exception, cap: float = 20.0) -> float:
@@ -540,6 +621,7 @@ _PROVIDERS = {
 _PROVIDER_KEY_ERRORS = {
     "anthropic": "ANTHROPIC_API_KEY не задан в backend/.env.",
     "openai": "OPENAI_API_KEY не задан в backend/.env.",
+    "gemini": "GEMINI_API_KEY не задан в backend/.env.",
     "hf": "HF_TOKEN не задан в backend/.env.",
 }
 
@@ -549,8 +631,9 @@ def _provider_key_present(settings) -> bool:
         {
             "anthropic": settings.anthropic_api_key,
             "openai": settings.openai_api_key,
+            "gemini": settings.gemini_api_key,
             "hf": settings.hf_token,
-        }[settings.llm_provider]
+        }.get(settings.llm_provider, "")
     )
 
 
@@ -618,16 +701,24 @@ async def adapt_text(raw_text: str) -> LLMAdaptation:
     logger.error("All LLM models exhausted: %s", last_error)
     raise HTTPException(
         status_code=502,
-        detail=f"Не удалось получить адаптацию от ИИ: {last_error}",
+        detail="Сервис ИИ временно перегружен. Попробуйте чуть позже.",
     )
 
 
-# Kazakh-only Cyrillic letters (never appear in Russian) — presence means "kk".
+# Kazakh-only Cyrillic letters (never appear in Russian) — presence indicates "kk".
 _KK_ONLY_LETTERS = set("әғқңөұүһі" + "әғқңөұүһі".upper())
+_SAFE_HINT_CHARS_RE = re.compile(r"[^\w\s\-]", flags=re.UNICODE)
 
 
 def _detect_language_heuristic(text: str) -> str:
-    return "kk" if any(ch in _KK_ONLY_LETTERS for ch in text) else "ru"
+    kk_count = sum(1 for ch in text if ch in _KK_ONLY_LETTERS)
+    if kk_count >= 2:
+        return "kk"
+    if kk_count == 1:
+        alpha_count = sum(1 for ch in text if ch.isalpha())
+        if alpha_count < 40:
+            return "kk"
+    return "ru"
 
 
 def _normalize_language(value: str, corrected_source: str) -> str:
@@ -642,6 +733,11 @@ def _normalize_language(value: str, corrected_source: str) -> str:
 _MAX_SUSPICIOUS_WORDS_IN_PROMPT = 20
 
 
+def _sanitize_hint_token(raw: str) -> str:
+    cleaned = _SAFE_HINT_CHARS_RE.sub("", raw.replace("\n", " ").replace("\r", " ")).strip()
+    return cleaned[:32]
+
+
 def _append_suspicious_words(user_content: str, suspicious_words: list[str] | None) -> str:
     """Append a low-confidence-words hint after the <textbook_page> block.
 
@@ -649,7 +745,11 @@ def _append_suspicious_words(user_content: str, suspicious_words: list[str] | No
     """
     if not suspicious_words:
         return user_content
-    words = suspicious_words[:_MAX_SUSPICIOUS_WORDS_IN_PROMPT]
+    words = [w for w in (_sanitize_hint_token(s) for s in suspicious_words) if w][
+        :_MAX_SUSPICIOUS_WORDS_IN_PROMPT
+    ]
+    if not words:
+        return user_content
     hint = (
         "\n\nOCR flagged these words as low-confidence (fix them with priority "
         "if they look wrong): " + ", ".join(words)
@@ -660,24 +760,16 @@ def _append_suspicious_words(user_content: str, suspicious_words: list[str] | No
 async def correct_ocr(
     raw_text: str, suspicious_words: list[str] | None = None
 ) -> LLMCorrection:
-    """OCR post-correction step (HF path only).
-
-    NEVER raises: on missing token or total LLM failure, falls back to the raw
-    OCR text with a heuristically detected language (Kazakh-only letters -> "kk").
-
-    suspicious_words: optional low-confidence words from OCR (see
-    ocr.extract_text_with_confidence) — passed along as a priority hint to the
-    correction model, appended after the <textbook_page> block.
-    """
+    """OCR post-correction step across configured providers."""
     settings = get_settings()
     raw_text = raw_text[: settings.adapt_max_chars]
     heuristic_lang = _detect_language_heuristic(raw_text)
 
-    if not settings.hf_token:
+    if not _provider_key_present(settings):
         return LLMCorrection(language=heuristic_lang, corrected_source=raw_text)
 
     try:
-        result = await _run_hf(
+        result = await _run_structured(
             system_prompt=CORRECTION_SYSTEM_PROMPT,
             user_content=_append_suspicious_words(_wrap_page(raw_text), suspicious_words),
             model_cls=LLMCorrection,
@@ -725,8 +817,8 @@ async def adapt_pedagogy(
     """
     settings = get_settings()
 
-    if not settings.hf_token:
-        raise HTTPException(status_code=500, detail=_PROVIDER_KEY_ERRORS["hf"])
+    if not _provider_key_present(settings):
+        raise HTTPException(status_code=500, detail=_PROVIDER_KEY_ERRORS[settings.llm_provider])
 
     corrected_source = corrected_source[: settings.adapt_max_chars]
     lang_label = _PEDAGOGY_LANG_LABEL.get(language, _PEDAGOGY_LANG_LABEL["ru"])
@@ -740,7 +832,7 @@ async def adapt_pedagogy(
         LEARN_PEDAGOGY_SYSTEM_PROMPT if mode == "learn_to_read" else PEDAGOGY_SYSTEM_PROMPT
     )
 
-    return await _run_hf(
+    return await _run_structured(
         system_prompt=system_prompt,
         user_content=user_content,
         model_cls=LLMPedagogy,
@@ -776,13 +868,9 @@ removes good content for a child.
 
 
 async def check_faithfulness(corrected_source: str, pedagogy: LLMPedagogy) -> list[FaithIssue]:
-    """Second-opinion fact check of an adaptation against its source.
-
-    Returns a list of FaithIssue. Never raises: on provider failure returns []
-    (the deterministic validation still runs), and logs the failure.
-    """
+    """Second-opinion fact check of an adaptation against its source."""
     settings = get_settings()
-    if not settings.hf_token:
+    if not _provider_key_present(settings):
         return []
     adaptation = pedagogy.model_dump(include={"easy", "very_easy", "key_terms", "questions"})
     user_content = (
@@ -792,7 +880,7 @@ async def check_faithfulness(corrected_source: str, pedagogy: LLMPedagogy) -> li
         + "\n</adaptation>"
     )
     try:
-        result = await _run_hf(
+        result = await _run_structured(
             system_prompt=_FAITH_SYSTEM_PROMPT,
             user_content=user_content,
             model_cls=LLMFaithCheck,
@@ -811,63 +899,31 @@ _TWISTER_PROMPT = """\
 скороговорки на {lang_name} языке для тренировки звука «{sound}» у ребёнка \
 6-10 лет. Требования: одна строка каждая, 4-10 простых слов, тренируемый звук \
 встречается часто, без сложных или взрослых слов, можно рифмованные слоговые \
-("ша-ша-ша — ...").
-Ответ — ТОЛЬКО валидный JSON без пояснений: {{"twisters": ["...", "...", "..."]}}"""
+("ша-ша-ша — ...")."""
 
 _LANG_NAMES = {"ru": "русском", "kk": "казахском"}
 
 
 async def generate_twisters(sound: str, language: str) -> list[str]:
-    """Generate 3 kid-friendly tongue twisters for a target sound (HF chain).
-
-    Only the HF provider is wired here — the free tier this feature is designed
-    around; without an HF token this returns a clean 500.
-    """
-    from openai import AsyncOpenAI
-
+    """Generate 3 kid-friendly tongue twisters for a target sound."""
     from schemas import TwistersResponse
 
     settings = get_settings()
-    if not settings.hf_token:
-        raise HTTPException(status_code=500, detail="HF_TOKEN не задан в backend/.env.")
+    if not _provider_key_present(settings):
+        raise HTTPException(status_code=500, detail=_PROVIDER_KEY_ERRORS[settings.llm_provider])
 
+    safe_sound = _sanitize_hint_token(sound)[:3]
     system = _TWISTER_PROMPT.format(
-        lang_name=_LANG_NAMES.get(language, _LANG_NAMES["ru"]), sound=sound
+        lang_name=_LANG_NAMES.get(language, _LANG_NAMES["ru"]), sound=safe_sound
     )
-    client = AsyncOpenAI(
-        base_url=settings.hf_base_url,
-        api_key=settings.hf_token,
-        timeout=60.0,
+    parsed = await _run_structured(
+        system_prompt=system,
+        user_content=f"Звук: {safe_sound}",
+        model_cls=TwistersResponse,
+        max_tokens=500,
+        temperature=0.8,
     )
-
-    last_error: Exception | None = None
-    for model in settings.hf_model_chain:
-        for _attempt in range(2):
-            try:
-                response = await client.chat.completions.create(
-                    model=model,
-                    max_tokens=500,
-                    temperature=0.8,
-                    messages=[
-                        {"role": "system", "content": system},
-                        {"role": "user", "content": f"Звук: {sound}"},
-                    ],
-                )
-                content = response.choices[0].message.content or ""
-                parsed = TwistersResponse.model_validate_json(_strip_json_fences(content))
-                cleaned = [t.strip() for t in parsed.twisters if t.strip()]
-                if not cleaned:
-                    raise ValueError("empty twisters list")
-                return cleaned[:3]
-            except (ValidationError, ValueError, json.JSONDecodeError) as exc:
-                last_error = exc
-                logger.warning("Twister output invalid (model=%s): %s", model, exc)
-            except Exception as exc:
-                last_error = exc
-                logger.warning("Twister model %s failed: %s — next model", model, exc)
-                break
-
-    raise HTTPException(
-        status_code=502,
-        detail=f"Не удалось придумать скороговорки: {last_error}",
-    )
+    cleaned = [t.strip() for t in parsed.twisters if t.strip()]
+    if not cleaned:
+        raise HTTPException(status_code=502, detail="Не удалось придумать скороговорки.")
+    return cleaned[:3]

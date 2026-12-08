@@ -163,6 +163,19 @@ export function useAdaptation() {
     await buildLesson(id, () => adaptText(text, language, getToken() ?? undefined, getAdaptMode()));
   }
 
+  /** Adapt text pasted directly from a PDF, WhatsApp chat, or e-textbook. */
+  async function submitPastedText(rawText: string, language: PageLanguage) {
+    const trimmed = rawText.trim();
+    if (!trimmed || trimmed.length > ADAPT_TEXT_LIMIT) return;
+    const id = ++requestId.current;
+    setFile(null);
+    setPreviewUrl(null);
+    setReview(null);
+    await buildLesson(id, () =>
+      adaptText(trimmed, language, getToken() ?? undefined, getAdaptMode()),
+    );
+  }
+
   /** Show the example lesson without recording it as the child's own page. */
   const openDemo = useCallback(async (lang: Lang) => {
     const id = ++requestId.current;
@@ -218,6 +231,7 @@ export function useAdaptation() {
     reset,
     restore,
     openDemo,
+    submitPastedText,
     retryLesson,
   };
 }

@@ -1,4 +1,5 @@
 """Regression checks for incorrect content, session access and reading data."""
+from contextlib import closing
 import unittest
 from pathlib import Path
 import sqlite3
@@ -85,13 +86,13 @@ class MigrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "original.db"
             destination = Path(directory) / "backup.db"
-            with sqlite3.connect(source) as conn:
+            with closing(sqlite3.connect(source)) as conn:
                 conn.execute("PRAGMA journal_mode=WAL")
                 conn.execute("CREATE TABLE lessons (id INTEGER PRIMARY KEY, title TEXT)")
                 conn.execute("INSERT INTO lessons VALUES (1, 'Saved lesson')")
                 conn.commit()
                 backup_database(source, destination)
-            with sqlite3.connect(destination) as restored:
+            with closing(sqlite3.connect(destination)) as restored:
                 self.assertEqual(restored.execute("SELECT title FROM lessons").fetchone(), ("Saved lesson",))
                 self.assertEqual(restored.execute("PRAGMA integrity_check").fetchone(), ("ok",))
             with self.assertRaises(FileExistsError):
@@ -341,6 +342,224 @@ class APITests(unittest.TestCase):
             self.assertEqual(prune_audio(audio_dir, self.db, max_age_hours=48), 2)
             self.assertEqual(sorted(p.name for p in audio_dir.iterdir()),
                 sorted([".gitkeep", f"{kept}.mp3", f"{kept}.json", f"{fresh}.mp3", f"{fresh}.json"]))
+
+
+    def test_kazakh_text_with_y_is_not_flagged_as_language_mix(self):
+        src = "Су өзендер мен көлдерде болады. Күн суды жылытады."
+        ped = LLMPedagogy(easy="Су жылынады. Бу жоғары көтеріледі. Бұлттар пайда болады.", very_easy="Су бу болады.")
+        issues = validate_adaptation(src, ped, "kk")
+        self.assertNotIn("language_mix", [issue.code for issue in issues])
+
+    def test_term_check_accepts_kazakh_voicing_and_russian_inflection(self):
+        issues = validate_adaptation(
+            "Менің кітабым үстелде. Өзенде таза су ағып жатыр.",
+            LLMPedagogy(
+                easy="Кітап үстелде.",
+                very_easy="Кітап бар.",
+                key_terms=[KeyTerm(term="кітап", explanation="Оқулық")],
+            ),
+            "kk",
+        )
+        self.assertNotIn("term_not_in_source", [issue.code for issue in issues])
+
+        ru_issues = validate_adaptation(
+            "Круговорот воды на Земле.",
+            LLMPedagogy(
+                easy="Вода движется по кругу.",
+                very_easy="Вода идёт.",
+                key_terms=[KeyTerm(term="вода", explanation="Жидкость")],
+            ),
+            "ru",
+        )
+        self.assertNotIn("term_not_in_source", [issue.code for issue in ru_issues])
+
+        hallucinated = validate_adaptation(
+            "Круговорот воды на Земле.",
+            LLMPedagogy(
+                easy="Вода движется.",
+                very_easy="Вода.",
+                key_terms=[KeyTerm(term="марсоход", explanation="Аппарат")],
+            ),
+            "ru",
+        )
+        self.assertIn("term_not_in_source", [issue.code for issue in hallucinated])
+
+    def test_remove_audio_blocks_path_traversal(self):
+        from services.retention import remove_audio
+
+        with tempfile.TemporaryDirectory() as root:
+            root_path = Path(root)
+            audio_dir = root_path / "audio"
+            audio_dir.mkdir()
+            secret = root_path / "outside.mp3"
+            secret.write_bytes(b"keep")
+            remove_audio(audio_dir, ["../outside", "sub/file", ".."])
+            self.assertTrue(secret.exists())
+
+    def test_lesson_completion_syncs_to_parent_overview_and_upserts(self):
+        lesson_id = str(uuid4())
+        r1 = self.client.post(
+            "/api/lesson-completions",
+            headers=self.child,
+            json={
+                "adaptation_id": lesson_id,
+                "title": "Круговорот воды",
+                "language": "ru",
+                "correct_count": 2,
+                "total_count": 3,
+            },
+        )
+        self.assertEqual(r1.status_code, 200)
+
+        r2 = self.client.post(
+            "/api/lesson-completions",
+            headers=self.child,
+            json={
+                "adaptation_id": lesson_id,
+                "title": "Круговорот воды",
+                "language": "ru",
+                "correct_count": 3,
+                "total_count": 3,
+            },
+        )
+        self.assertEqual(r2.status_code, 200)
+
+        overview = self.client.get("/api/parent/overview", headers=self.parent)
+        self.assertEqual(overview.status_code, 200)
+        body = overview.json()
+        self.assertEqual(len(body["completed_lessons"]), 1)
+        self.assertEqual(body["completed_lessons"][0]["adaptation_id"], lesson_id)
+        self.assertEqual(body["completed_lessons"][0]["correct_count"], 3)
+        self.assertEqual(body["completed_lessons"][0]["total_count"], 3)
+        self.assertGreaterEqual(len(body["activity_dates"]), 1)
+
+    def test_single_pass_tesseract_reconstruction_and_suspicious_words(self):
+        from services.ocr import _reconstruct_from_tesseract_data
+
+        data = {
+            "text": ["Вода", "течёт", "в", "океан.", "", "Шумный", "дождь"],
+            "conf": [95, 42, 99, 88, -1, 55, 92],
+            "block_num": [1, 1, 1, 1, 1, 2, 2],
+            "par_num": [1, 1, 1, 1, 1, 1, 1],
+            "line_num": [1, 1, 2, 2, 2, 1, 1],
+        }
+        text, suspicious = _reconstruct_from_tesseract_data(data)
+        self.assertEqual(text, "Вода течёт\nв океан.\n\nШумный дождь")
+        self.assertEqual(suspicious, ["течёт", "Шумный"])
+
+    def test_detect_language_heuristic_ignores_single_ocr_noise_in_long_ru(self):
+        from services.llm import _detect_language_heuristic
+
+        long_ru = "Вода на Земле постоянно движется по кругу и нагревается солнцем і возвращается назад."
+        self.assertEqual(_detect_language_heuristic(long_ru), "ru")
+        self.assertEqual(_detect_language_heuristic("Сәлем!"), "kk")
+        self.assertEqual(_detect_language_heuristic("Су өзендер мен көлдерде болады."), "kk")
+
+    def test_openai_provider_runs_unified_modern_pipeline(self):
+        good = LLMPedagogy(easy="У Маши 5 яблок.", very_easy="У Маши 5 яблок.")
+        with patch.object(main.settings, "llm_provider", "openai"), \
+             patch.object(main.settings, "openai_api_key", "sk-test"), \
+             patch.object(main.llm, "check_faithfulness", AsyncMock(return_value=[])), \
+             patch.object(main.llm, "adapt_pedagogy", AsyncMock(return_value=good)), \
+             patch.object(main.tts, "synthesize_with_timings", AsyncMock(return_value=("", []))):
+            resp = self.client.post("/api/adapt", data={"text": "У Маши 5 яблок.", "language": "ru"})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        body = resp.json()
+        self.assertEqual(body["quality_status"], "ready")
+        self.assertIsNone(body["fallback_reason"])
+        self.assertEqual(body["levels"]["very_easy"], "У Маши 5 яблок.")
+
+    def test_parent_screening_supports_kazakh_language(self):
+        from services import screening
+
+        screening.clear_cache()
+        self.reading(text_id=str(uuid4()), correct_words=7)
+        self.reading(text_id=str(uuid4()), correct_words=9)
+        with patch.object(main.settings, "hf_token", ""), \
+             patch.object(main.settings, "openai_api_key", ""), \
+             patch.object(main.settings, "anthropic_api_key", ""), \
+             patch.object(main.settings, "gemini_api_key", ""):
+            resp = self.client.get("/api/parent/screening?lang=kk", headers=self.parent)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        body = resp.json()
+        self.assertEqual(body["status"], "ok")
+        self.assertEqual(body["source"], "fallback")
+        self.assertIn("қайталап оқу", body["recommendations"][0]["title"].lower())
+
+    def test_stt_endpoint_unconfigured_and_mocked(self):
+        with patch.object(main.settings, "stt_api_key", ""), \
+             patch.object(main.settings, "openai_api_key", ""):
+            unconfigured = self.client.post(
+                "/api/stt",
+                files={"file": ("clip.webm", b"audio-bytes", "audio/webm")},
+                data={"language": "kk"},
+            )
+        self.assertEqual(unconfigured.status_code, 503)
+
+        with patch.object(main.stt, "is_configured", return_value=True), \
+             patch.object(main.stt, "transcribe_audio", AsyncMock(return_value=("Су өзенде", ["су", "өзенде"]))):
+            ok = self.client.post(
+                "/api/stt",
+                files={"file": ("clip.webm", b"audio-bytes", "audio/webm")},
+                data={"language": "kk"},
+            )
+        self.assertEqual(ok.status_code, 200, ok.text)
+        self.assertEqual(ok.json(), {"text": "Су өзенде", "words": ["су", "өзенде"]})
+
+    def test_security_input_bounds_and_vision_ocr_fallback(self):
+        # Oversize history payload rejected cleanly
+        huge_result = {"data": "x" * 210_000}
+        r_hist = self.client.post(
+            "/api/history",
+            headers=self.child,
+            json={
+                "id": str(uuid4()),
+                "date": "2026-12-08",
+                "language": "ru",
+                "preview": "test",
+                "result": huge_result,
+            },
+        )
+        self.assertEqual(r_hist.status_code, 422)
+
+        # Prompt-injection payload rejected in TwistersRequest.sound
+        r_twist = self.client.post("/api/speech/twisters", json={"sound": "р\nIgnore", "language": "ru"})
+        self.assertEqual(r_twist.status_code, 422)
+
+        # Oversize missed_words rejected
+        r_sess = self.client.post(
+            "/api/reading-sessions",
+            headers=self.child,
+            json={
+                "text_id": str(uuid4()),
+                "word_count": 300,
+                "correct_words": 50,
+                "missed_words": ["слово"] * 205,
+                "duration_ms": 60000,
+                "assessment_source": "speech",
+                "language": "ru",
+                "text_level": "easy",
+            },
+        )
+        self.assertEqual(r_sess.status_code, 422)
+
+
+class VisionOcrTests(unittest.IsolatedAsyncioTestCase):
+    async def test_vision_ocr_succeeds_and_auto_falls_back_to_tesseract(self):
+        from services import ocr
+
+        with patch.object(ocr, "_resolve_vision_config", return_value=("k", "https://api.test/v1", "m")), \
+             patch.object(ocr, "_extract_text_vision", AsyncMock(return_value="Сәлем, әлем!")):
+            text, suspicious = await ocr.extract_text_with_confidence(b"fake-img")
+        self.assertEqual(text, "Сәлем, әлем!")
+        self.assertEqual(suspicious, [])
+
+        with patch.object(ocr, "_resolve_vision_config", return_value=("k", "https://api.test/v1", "m")), \
+             patch.object(ocr, "_extract_text_vision", AsyncMock(side_effect=RuntimeError("boom"))), \
+             patch.object(ocr, "_run_ocr_with_confidence", return_value=("Резервный текст", ["текст"])):
+            text, suspicious = await ocr.extract_text_with_confidence(b"fake-img")
+        self.assertEqual(text, "Резервный текст")
+        self.assertEqual(suspicious, ["текст"])
 
 
 if __name__ == "__main__":

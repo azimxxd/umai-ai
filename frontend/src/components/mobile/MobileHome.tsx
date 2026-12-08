@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarHeart, Camera, Flame, Star } from "@/components/icons";
+import { ArrowRight, CalendarHeart, Camera, Flame, Star } from "@/components/icons";
 import type { Flashcard } from "@/lib/api";
 import {
   getHistory,
@@ -18,6 +18,7 @@ import { getNextActivitySuggestion } from "@/lib/suggest";
 import { useProfileTick } from "@/lib/useProfileSync";
 import { useLang } from "@/lib/i18n";
 import { isNative } from "@/lib/platform";
+import { hasSeenTutorial, TUTORIAL_SEEN_EVENT } from "@/lib/tutorial";
 import BottomNav from "@/components/mobile/BottomNav";
 import FlipCard from "@/components/shared/FlipCard";
 import InstallHint from "@/components/mobile/InstallHint";
@@ -40,8 +41,9 @@ export default function MobileHome() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [history, setHistory] = useState<HistoryEntry[] | null>(null);
   const [activity, setActivity] = useState<ActivityData | null>(null);
+  const [tutorialSeen, setTutorialSeen] = useState(false);
   const tick = useProfileTick();
-  const { t } = useLang();
+  const { lang, t } = useLang();
 
   // localStorage is client-only — read after mount, like MobileProfile.
   useEffect(() => {
@@ -49,7 +51,14 @@ export default function MobileHome() {
     setStats(getStats());
     setHistory(getHistory());
     setActivity(getActivity());
+    setTutorialSeen(hasSeenTutorial());
   }, [tick]);
+
+  useEffect(() => {
+    const onSeen = () => setTutorialSeen(true);
+    window.addEventListener(TUTORIAL_SEEN_EVENT, onSeen);
+    return () => window.removeEventListener(TUTORIAL_SEEN_EVENT, onSeen);
+  }, []);
 
   const cards = useMemo(
     () => (history ? allFlashcards(history) : []),
@@ -86,6 +95,7 @@ export default function MobileHome() {
 
   const { level } = getLevel(stats);
   const suggestion = getNextActivitySuggestion(history, activity);
+  const latestLesson = history[0] ?? null;
 
   const captureHref = isNative() ? "/dashboard?action=capture" : "/dashboard?action=pick";
 
@@ -104,7 +114,9 @@ export default function MobileHome() {
             </div>
             <div>
               <h1 className="heading-5 text-ink">
-                {t("home.greeting", { name: profile.name })}
+                {t("home.greeting", {
+                  name: profile.name === "Ученик" ? t("profile.name.default") : profile.name,
+                })}
               </h1>
               <p className="body-6 text-ink/60">{t("home.subgreeting")}</p>
             </div>
@@ -132,8 +144,10 @@ export default function MobileHome() {
           </div>
         </header>
 
-        <InstallHint />
-        <A11yOnboarding />
+        {tutorialSeen && (history.length > 0 || activity.dates.length > 0) && (
+          <InstallHint />
+        )}
+        {tutorialSeen && <A11yOnboarding />}
         <TutorialOverlay />
 
         {/* ---------- What's next (single suggested action) ---------- */}
@@ -160,13 +174,43 @@ export default function MobileHome() {
               </span>
             </span>
           </Link>
-          {history !== null && history.length === 0 && (
+          {history !== null && history.length === 0 ? (
             <Link
               href="/dashboard?action=demo"
               className="mt-3 flex min-h-12 flex-col justify-center gap-0.5 rounded-2xl border border-slate-200 bg-white px-5 py-3 transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             >
               <span className="button-sm text-brand-700">{t("demo.open")}</span>
               <span className="caption-5 text-ink/60">{t("demo.hint")}</span>
+            </Link>
+          ) : latestLesson && (
+            <Link
+              href={`/dashboard?id=${encodeURIComponent(latestLesson.id)}`}
+              className="mt-3 flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="mb-1 flex items-center gap-2">
+                  <span className="caption-3 text-brand-700">{t("home.continue.title")}</span>
+                  <span className="caption-4 text-ink/50">
+                    {new Date(latestLesson.date).toLocaleDateString(
+                      lang === "kk" ? "kk-KZ" : "ru-RU",
+                      { day: "numeric", month: "long" },
+                    )}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      latestLesson.language === "kk"
+                        ? "bg-mint-100 text-mint-500"
+                        : "bg-sky-100 text-sky-500"
+                    }`}
+                  >
+                    {latestLesson.language === "kk" ? "ҚАЗ" : "РУС"}
+                  </span>
+                </span>
+                <span className="body-6 line-clamp-2 block text-ink/75">
+                  {latestLesson.preview || t("home.recent.fallback")}
+                </span>
+              </span>
+              <ArrowRight className="h-5 w-5 shrink-0 text-brand-600" aria-hidden="true" />
             </Link>
           )}
         </section>

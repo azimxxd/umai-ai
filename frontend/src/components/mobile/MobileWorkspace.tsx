@@ -15,12 +15,13 @@ import {
   type AppIcon,
 } from "@/components/icons";
 import { useAdaptation, getAdaptMode, setAdaptMode } from "@/lib/useAdaptation";
-import type { AdaptMode } from "@/lib/api";
+import type { AdaptMode, PageLanguage } from "@/lib/api";
 import { isNative, takePhoto } from "@/lib/platform";
 import { useLang } from "@/lib/i18n";
 import type { HistoryEntry } from "@/lib/profile";
 import BottomNav from "@/components/mobile/BottomNav";
 import UploadZone from "@/components/shared/UploadZone";
+import PasteTextPanel from "@/components/shared/PasteTextPanel";
 import OcrReview, { OcrReviewSkeleton } from "@/components/shared/OcrReview";
 import ResultSkeleton from "@/components/shared/ResultSkeleton";
 import ResultTabs from "@/components/shared/ResultTabs";
@@ -149,23 +150,32 @@ function MobileWorkspaceInner() {
     reset,
     restore,
     openDemo,
+    submitPastedText,
     retryLesson,
   } = useAdaptation();
 
   const router = useRouter();
   const searchParams = useSearchParams();
   const action = searchParams.get("action");
+  const entryIdParam = searchParams.get("id");
   const [autoPick, setAutoPick] = useState(false);
   const [mode, setMode] = useState<AdaptMode>(getAdaptMode);
+  const [inputMode, setInputMode] = useState<"photo" | "text">("photo");
+  const [pastedText, setPastedText] = useState("");
+  const [pasteLang, setPasteLang] = useState<PageLanguage>("ru");
   const handledRef = useRef(false);
+  const pendingRestoreIdRef = useRef<string | null>(null);
   const { lang, t } = useLang();
+
+  useEffect(() => {
+    setPasteLang(lang === "kk" ? "kk" : "ru");
+  }, [lang]);
 
   const handleModeChange = (m: AdaptMode) => {
     setAdaptMode(m);
     setMode(m);
   };
 
-  const captureHref = isNative() ? "/dashboard?action=capture" : "/dashboard?action=pick";
   const busy = status === "recognizing" || status === "loading";
   const showReview = review !== null && (status === "review" || status === "error");
   const showReviewPanel = status === "recognizing" || showReview;
@@ -174,14 +184,16 @@ function MobileWorkspaceInner() {
 
   // Handle deep links from the home screen once, then clean the URL.
   useEffect(() => {
-    if (!action) {
+    if (!action && !entryIdParam) {
       handledRef.current = false;
       return;
     }
     if (handledRef.current) return;
     handledRef.current = true;
 
-    if (action === "pick") {
+    if (entryIdParam) {
+      pendingRestoreIdRef.current = entryIdParam;
+    } else if (action === "pick") {
       setAutoPick(true);
     } else if (action === "demo") {
       void openDemo(lang);
@@ -193,12 +205,22 @@ function MobileWorkspaceInner() {
     }
 
     router.replace("/dashboard");
-  }, [action, acceptFile, openDemo, lang, router]);
+  }, [action, entryIdParam, acceptFile, openDemo, lang, router]);
+
+  useEffect(() => {
+    const targetId = pendingRestoreIdRef.current;
+    if (!targetId || history.length === 0) return;
+    const match = history.find((item) => item.id === targetId);
+    if (match) {
+      pendingRestoreIdRef.current = null;
+      restore(match);
+    }
+  }, [history, restore]);
 
   return (
     <>
       <div className="flex min-h-screen flex-col bg-paper pb-24">
-        <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
+        <header className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 print:hidden">
           <div className="flex min-w-0 items-center gap-3">
             <Link
               href="/"
@@ -225,43 +247,57 @@ function MobileWorkspaceInner() {
           {!showReview && (
             <section
               aria-label={t("workspace.upload.aria")}
-              className={`flex flex-col gap-4 ${status === "idle" ? "" : "order-2 lg:order-none"}`}
+              className={`flex flex-col gap-4 print:hidden ${status === "idle" ? "" : "order-2 lg:order-none"}`}
             >
-              {!file && (
-                <Link
-                  href={captureHref}
-                  className="button-lg flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  <Camera className="h-5 w-5" aria-hidden="true" />
-                  {t("workspace.captureCta")}
-                </Link>
-              )}
+              <div className="flex gap-2 rounded-2xl bg-white p-1.5 shadow-clay-soft" role="tablist">
+                {(["photo", "text"] as const).map((tab) => {
+                  const active = inputMode === tab;
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setInputMode(tab)}
+                      className={`button-sm flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                        active ? "bg-brand-500 text-white" : "text-ink/70 hover:bg-brand-50"
+                      }`}
+                    >
+                      {tab === "photo" ? (
+                        <Camera className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <BookOpen className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      {t(`workspace.input.${tab}`)}
+                    </button>
+                  );
+                })}
+              </div>
 
-              <UploadZone
-                key={file ? "has-file" : "empty"}
-                previewUrl={previewUrl}
-                onFile={(candidate) => {
-                  setAutoPick(false);
-                  acceptFile(candidate);
-                }}
-                disabled={busy}
-                autoOpenPick={autoPick && !file}
-                compact
-              />
+              {inputMode === "photo" ? (
+                <UploadZone
+                  key={file ? "has-file" : "empty"}
+                  previewUrl={previewUrl}
+                  onFile={(candidate) => {
+                    setAutoPick(false);
+                    acceptFile(candidate);
+                  }}
+                  disabled={busy}
+                  autoOpenPick={autoPick && !file}
+                />
+              ) : (
+                <PasteTextPanel
+                  text={pastedText}
+                  language={pasteLang}
+                  disabled={busy}
+                  onTextChange={setPastedText}
+                  onLanguageChange={setPasteLang}
+                />
+              )}
 
               <AdaptModeSwitch mode={mode} onChange={handleModeChange} t={t} />
 
-              {!file && status === "idle" && (
-                <button
-                  type="button"
-                  onClick={() => void openDemo(lang)}
-                  className="button-sm min-h-12 rounded-2xl border border-slate-200 bg-white px-5 text-brand-700 transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  {t("demo.open")}
-                </button>
-              )}
-
-              {file && (
+              {inputMode === "photo" && file && (
                 <div className="flex gap-3">
                   {(status === "idle" || status === "success") && (
                     <button
@@ -283,6 +319,30 @@ function MobileWorkspaceInner() {
                   </button>
                 </div>
               )}
+
+              {inputMode === "text" && (
+                <button
+                  type="button"
+                  disabled={busy || !pastedText.trim()}
+                  onClick={() => void submitPastedText(pastedText, pasteLang)}
+                  className="button-lg flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-ink/40"
+                >
+                  <BookOpen className="h-5 w-5" aria-hidden="true" />
+                  {t("workspace.action.adapt")}
+                </button>
+              )}
+
+              {status === "idle" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void openDemo(lang)}
+                  className="flex min-h-12 flex-col items-start justify-center gap-0.5 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-left transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <span className="button-sm text-brand-700">{t("demo.open")}</span>
+                  <span className="caption-5 text-ink/60">{t("demo.hint")}</span>
+                </button>
+              )}
             </section>
           )}
 
@@ -290,7 +350,7 @@ function MobileWorkspaceInner() {
             {status !== "idle" && (
               <section
                 aria-label={t(showReviewPanel ? "review.title" : "workspace.result.aria")}
-                className="flex min-h-[20rem] flex-col rounded-3xl bg-white shadow-clay-soft"
+                className="flex min-h-[20rem] flex-col rounded-3xl bg-white shadow-clay-soft print:shadow-none"
               >
                 {status === "recognizing" && <OcrReviewSkeleton />}
                 {showReview && (

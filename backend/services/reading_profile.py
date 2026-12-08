@@ -153,9 +153,17 @@ def compact_profile_hint(profile: ReadingProfile) -> str | None:
     hint = "Approximate speech recognition estimates: " + ", ".join(lead_bits) + "."
 
     if profile.top_missed_words:
-        hint += " Frequently missed words: " + ", ".join(profile.top_missed_words[:5]) + "."
+        safe_words = [
+            "".join(ch for ch in w if ch.isalpha() or ch in ("-", " "))[:32].strip()
+            for w in profile.top_missed_words[:5]
+        ]
+        safe_words = [w for w in safe_words if w]
+        if safe_words:
+            hint += " Frequently missed words: " + ", ".join(safe_words) + "."
     if profile.problem_letters:
-        hint += " Difficult letters: " + ", ".join(profile.problem_letters) + "."
+        safe_letters = [ch for ch in profile.problem_letters if ch.isalpha()][:5]
+        if safe_letters:
+            hint += " Difficult letters: " + ", ".join(safe_letters) + "."
     if profile.top_missed_words or profile.problem_letters:
         hint += " Keep sentences short and explain such words before use."
 

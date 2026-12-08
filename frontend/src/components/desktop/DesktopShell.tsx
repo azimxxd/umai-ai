@@ -45,7 +45,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       {/* ---------- Sidebar ---------- */}
-      <aside className="sticky top-0 flex h-screen w-64 flex-shrink-0 flex-col justify-between bg-white p-6 shadow-clay-soft">
+      <aside className="sticky top-0 flex h-screen w-64 flex-shrink-0 flex-col justify-between bg-white p-6 shadow-clay-soft print:hidden">
         <div>
           <Link
             href="/"
@@ -106,9 +106,9 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
 
       {/* ---------- Main area ---------- */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-4 px-8 pt-6">
+        <header className="flex items-center justify-between gap-4 px-8 pt-6 print:hidden">
           <p className="heading-6 truncate text-ink">
-            {t("nav.hello", { name: profile?.name ?? "друг" })}
+            {t("nav.hello", { name: profile?.name && profile.name !== "Ученик" ? profile.name : t("profile.name.default") })}
           </p>
           <Link
             href="/profile"

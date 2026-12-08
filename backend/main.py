@@ -26,6 +26,8 @@ from auth_schemas import (
     DeleteMeIn,
     HistoryItemIn,
     HistoryItemOut,
+    LessonCompletionIn,
+    LessonCompletionOut,
     LoginIn,
     MeUpdateIn,
     RecoverIn,
@@ -36,7 +38,7 @@ from auth_schemas import (
 )
 from config import get_settings
 from db import get_db, init_db
-from models import HistoryItem, ReadingSession, User, UserStats
+from models import HistoryItem, LessonCompletion, ReadingSession, User, UserStats
 from parent import router as parent_router
 from schemas import (
     AdaptationResponse,
@@ -57,7 +59,7 @@ from schemas import (
     WordDrillResponse,
     WordTiming,
 )
-from services import llm, ocr, reading_profile, retention, tts, word_drill
+from services import llm, ocr, reading_profile, retention, stt, tts, word_drill
 from services.validation import (
     apply_faith_fixes,
     drop_unanswerable_questions,
@@ -127,7 +129,12 @@ async def _on_shutdown() -> None:
 
 @app.get("/api/health")
 async def health() -> dict:
-    return {"status": "ok", "llm_provider": settings.llm_provider}
+    return {
+        "status": "ok",
+        "llm_provider": settings.llm_provider,
+        "vision_ocr_available": ocr.is_vision_configured(),
+        "stt_available": stt.is_configured(),
+    }
 
 
 def derive_flashcards(questions: list[Question], limit: int = 4) -> list[Flashcard]:
@@ -152,12 +159,20 @@ async def _read_image(file: UploadFile) -> bytes:
             status_code=422,
             detail="Ожидается изображение (PNG, JPEG). Получен другой тип файла.",
         )
-    image_bytes = await file.read()
-    if len(image_bytes) > settings.max_upload_bytes:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Файл слишком большой (максимум {settings.max_upload_bytes // (1024 * 1024)} МБ).",
-        )
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(64 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > settings.max_upload_bytes:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Файл слишком большой (максимум {settings.max_upload_bytes // (1024 * 1024)} МБ).",
+            )
+        chunks.append(chunk)
+    image_bytes = b"".join(chunks)
     if not image_bytes:
         raise HTTPException(status_code=422, detail="Пустой файл.")
     return image_bytes
@@ -176,14 +191,9 @@ async def recognize(
     auth.ensure_adapt_not_limited(request)
     auth.note_adapt_attempt(request)
     image_bytes = await _read_image(file)
-    if settings.llm_provider == "hf":
-        raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
-        correction = await llm.correct_ocr(raw_text, suspicious_words)
-        text, language = correction.corrected_source, correction.language
-    else:
-        text = await ocr.extract_text(image_bytes)
-        suspicious_words = []
-        language = llm._detect_language_heuristic(text)
+    raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
+    correction = await llm.correct_ocr(raw_text, suspicious_words)
+    text, language = correction.corrected_source, correction.language
     # Only words still present after correction are worth the adult's attention.
     lowered = text.casefold()
     suspicious = [w for w in dict.fromkeys(suspicious_words) if w and w.casefold() in lowered][:20]
@@ -240,119 +250,95 @@ async def adapt(
     quality_status = "ready"
     fallback_reason = None
 
-    if settings.llm_provider == "hf":
-        if checked_text is not None:
-            # The adult already checked this text: no OCR and no LLM correction.
-            corrected_source = checked_text
-            language = language if language in ("ru", "kk") else llm._detect_language_heuristic(checked_text)
-        else:
-            image_bytes = await _read_image(file)
-            raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
-            correction = await llm.correct_ocr(raw_text, suspicious_words)
-            language, corrected_source = correction.language, correction.corrected_source
-        profile_hint = None
-        if user is not None:
-            profile_hint = reading_profile.compact_profile_hint(
-                reading_profile.build_profile(user.id, db)
-            )
-        logger.info(
-            "adapt: profile_hint present=%s for user=%s checked_text=%s",
-            profile_hint is not None,
-            user.id if user else None,
-            checked_text is not None,
+    if checked_text is not None:
+        # The adult already checked this text: no OCR and no LLM correction.
+        corrected_source = checked_text
+        language = language if language in ("ru", "kk") else llm._detect_language_heuristic(checked_text)
+    else:
+        image_bytes = await _read_image(file)
+        raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
+        correction = await llm.correct_ocr(raw_text, suspicious_words)
+        language, corrected_source = correction.language, correction.corrected_source
+    profile_hint = None
+    if user is not None:
+        profile_hint = reading_profile.compact_profile_hint(
+            reading_profile.build_profile(user.id, db)
         )
+    logger.info(
+        "adapt: profile_hint present=%s for user=%s checked_text=%s",
+        profile_hint is not None,
+        user.id if user else None,
+        checked_text is not None,
+    )
+    try:
+        pedagogy = await llm.adapt_pedagogy(
+            corrected_source,
+            language,
+            profile_hint=profile_hint,
+            mode=mode,
+        )
+    except HTTPException as exc:
+        logger.warning("Pedagogy adaptation degraded to corrected source: %s", exc.detail)
+        fallback_reason = "provider_unavailable"
+        pedagogy = LLMPedagogy(
+            easy=corrected_source,
+            very_easy=corrected_source,
+            key_terms=[],
+            questions=[],
+        )
+
+    pedagogy = drop_unanswerable_questions(pedagogy)
+    issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
+    faith_issues = [] if fallback_reason else await _fact_check(corrected_source, pedagogy)
+    retry_hint = " ".join(
+        h for h in (format_crit_hint(issues), format_faith_hint(faith_issues)) if h
+    ) or None
+    if retry_hint and fallback_reason is None:
         try:
-            pedagogy = await llm.adapt_pedagogy(
+            retry = await llm.adapt_pedagogy(
                 corrected_source,
                 language,
                 profile_hint=profile_hint,
+                validation_hint=retry_hint,
                 mode=mode,
             )
         except HTTPException as exc:
-            logger.warning("Pedagogy adaptation degraded to corrected source: %s", exc.detail)
-            fallback_reason = "provider_unavailable"
-            pedagogy = LLMPedagogy(
-                easy=corrected_source,
-                very_easy=corrected_source,
-                key_terms=[],
-                questions=[],
+            logger.warning(
+                "Pedagogy validation retry degraded to first draft: %s", exc.detail
             )
-
+        else:
+            pedagogy = drop_unanswerable_questions(retry)
+            issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
+            if faith_issues:
+                faith_issues = await _fact_check(corrected_source, pedagogy)
+    pedagogy, faith_unresolved = apply_faith_fixes(pedagogy, faith_issues)
+    if faith_issues:
         pedagogy = drop_unanswerable_questions(pedagogy)
         issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
-        faith_issues = [] if fallback_reason else await _fact_check(corrected_source, pedagogy)
-        retry_hint = " ".join(
-            h for h in (format_crit_hint(issues), format_faith_hint(faith_issues)) if h
-        ) or None
-        if retry_hint and fallback_reason is None:
-            try:
-                retry = await llm.adapt_pedagogy(
-                    corrected_source,
-                    language,
-                    profile_hint=profile_hint,
-                    validation_hint=retry_hint,
-                    mode=mode,
-                )
-            except HTTPException as exc:
-                logger.warning(
-                    "Pedagogy validation retry degraded to first draft: %s", exc.detail
-                )
-            else:
-                pedagogy = drop_unanswerable_questions(retry)
-                issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
-                # Re-check facts only when the first draft had invented ones: each
-                # check is another LLM call against a rate-limited free tier.
-                if faith_issues:
-                    faith_issues = await _fact_check(corrected_source, pedagogy)
-        pedagogy, faith_unresolved = apply_faith_fixes(pedagogy, faith_issues)
-        if faith_issues:
-            pedagogy = drop_unanswerable_questions(pedagogy)
-            issues = validate_adaptation(corrected_source, pedagogy, language, mode=mode)
-        retried = retry_hint is not None
-        crit_count = sum(1 for issue in issues if issue.severity == "crit")
-        logger.info(
-            "adapt validation: mode=%s %d issues (%d crit) facts=%d unresolved=%d retried=%s codes=%s",
-            mode,
-            len(issues),
-            crit_count,
-            len(faith_issues),
-            faith_unresolved,
-            retried,
-            [issue.code for issue in issues],
-        )
+    retried = retry_hint is not None
+    crit_count = sum(1 for issue in issues if issue.severity == "crit")
+    logger.info(
+        "adapt validation: mode=%s %d issues (%d crit) facts=%d unresolved=%d retried=%s codes=%s",
+        mode,
+        len(issues),
+        crit_count,
+        len(faith_issues),
+        faith_unresolved,
+        retried,
+        [issue.code for issue in issues],
+    )
 
-        if crit_count:
-            fallback_reason = fallback_reason or "quality_failed"
-        if fallback_reason:
-            quality_status = "source_only"
-            pedagogy = LLMPedagogy(easy=corrected_source, very_easy=corrected_source)
-        elif issues or faith_unresolved:
-            quality_status = "needs_review"
-
-        easy, very_easy = pedagogy.easy, pedagogy.very_easy
-        key_terms, questions = pedagogy.key_terms, pedagogy.questions
-        flashcards = derive_flashcards(questions)
-    else:
-        if checked_text is not None:
-            raw_text = checked_text
-        else:
-            raw_text = await ocr.extract_text(await _read_image(file))
-        legacy = await llm.adapt_text(raw_text)
-        language, corrected_source = legacy.language, raw_text
-        easy = very_easy = legacy.simplified_text
-        key_terms, questions, flashcards = legacy.key_terms, [], legacy.flashcards
-        issues = validate_adaptation(
-            corrected_source,
-            LLMPedagogy(easy=easy, very_easy=very_easy, key_terms=key_terms),
-            language, mode=mode,
-        )
+    if crit_count:
+        fallback_reason = fallback_reason or "quality_failed"
+    if fallback_reason:
+        quality_status = "source_only"
+        pedagogy = LLMPedagogy(easy=corrected_source, very_easy=corrected_source)
+    elif issues or faith_unresolved:
         quality_status = "needs_review"
-        fallback_reason = "legacy_provider"
-        if any(issue.severity == "crit" for issue in issues):
-            easy = very_easy = corrected_source
-            key_terms, flashcards = [], []
-            quality_status = "source_only"
-            fallback_reason = "quality_failed"
+
+    easy, very_easy = pedagogy.easy, pedagogy.very_easy
+    key_terms, questions = pedagogy.key_terms, pedagogy.questions
+    flashcards = derive_flashcards(questions)
 
     # TTS only ever narrates the "easy" level.
     audio_url, timings = await tts.synthesize_with_timings(easy, language, result_id)
@@ -426,6 +412,48 @@ async def word_drill_endpoint(
     )
 
 
+_STT_MAX_BYTES = 5 * 1024 * 1024
+
+
+@app.post(
+    "/api/stt",
+    responses={422: {"model": ErrorResponse}, 429: {"model": ErrorResponse}, 502: {"model": ErrorResponse}, 503: {"model": ErrorResponse}},
+)
+async def stt_endpoint(
+    request: Request,
+    file: UploadFile = File(...),
+    language: str = Form("ru"),
+) -> dict:
+    """Server-side speech transcription (Whisper / Groq) for Kazakh & Russian reading."""
+    auth.ensure_stt_not_limited(request)
+    auth.note_stt_attempt(request)
+    if not stt.is_configured():
+        raise HTTPException(status_code=503, detail="Серверное распознавание речи не настроено.")
+
+    ctype = (file.content_type or "").lower()
+    if not (ctype.startswith("audio/") or ctype.startswith("video/webm") or ctype == "application/octet-stream"):
+        raise HTTPException(status_code=422, detail="Ожидается аудиозапись.")
+
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(64 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > _STT_MAX_BYTES:
+            raise HTTPException(status_code=422, detail="Аудиозапись слишком большая (максимум 5 МБ).")
+        chunks.append(chunk)
+    audio_bytes = b"".join(chunks)
+    if not audio_bytes:
+        raise HTTPException(status_code=422, detail="Пустая аудиозапись.")
+
+    text, words = await stt.transcribe_audio(
+        audio_bytes, file.filename or "speech.webm", ctype, language
+    )
+    return {"text": text, "words": words}
+
+
 @app.post(
     "/api/speech/twisters",
     response_model=TwistersResponse,
@@ -476,6 +504,8 @@ def create_reading_session(
     user: User = Depends(auth.get_current_user),
     db: Session = Depends(get_db),
 ) -> ReadingSessionOut:
+    auth.ensure_reading_session_not_limited(user.id)
+    auth.note_reading_session_attempt(user.id)
     client_id = str(payload.client_id) if payload.client_id else None
     if client_id:
         existing = db.scalar(select(ReadingSession).where(
@@ -605,7 +635,11 @@ def login(payload: LoginIn, request: Request, db: Session = Depends(get_db)) -> 
     unauthorized = HTTPException(status_code=401, detail="Неверный никнейм или PIN.")
 
     user = db.execute(select(User).where(User.nick == payload.nick)).scalar_one_or_none()
-    if user is None or not auth.verify_secret(payload.pin, user.pin_hash):
+    if user is None:
+        auth.verify_dummy_secret(payload.pin)
+        auth.note_login_failure(payload.nick, request)
+        raise unauthorized
+    if not auth.verify_secret(payload.pin, user.pin_hash):
         auth.note_login_failure(payload.nick, request)
         raise unauthorized
 
@@ -625,11 +659,11 @@ def recover(payload: RecoverIn, request: Request, db: Session = Depends(get_db))
     unauthorized = HTTPException(status_code=401, detail="Неверный никнейм или родительский код.")
 
     user = db.execute(select(User).where(User.nick == payload.nick)).scalar_one_or_none()
-    if (
-        user is None
-        or user.parent_code_hash is None
-        or not auth.verify_secret(payload.parent_code, user.parent_code_hash)
-    ):
+    if user is None or user.parent_code_hash is None:
+        auth.verify_dummy_secret(payload.parent_code)
+        auth.note_recover_failure(payload.nick, request)
+        raise unauthorized
+    if not auth.verify_secret(payload.parent_code, user.parent_code_hash):
         auth.note_recover_failure(payload.nick, request)
         raise unauthorized
 
@@ -638,6 +672,7 @@ def recover(payload: RecoverIn, request: Request, db: Session = Depends(get_db))
     user.child_session_version += 1
     db.commit()
     db.refresh(user)
+    auth.clear_login_lock(user.nick)
 
     token = auth.create_token(user)
     return AuthResponse(token=token, user=UserOut(name=user.name, avatar=user.avatar, nick=user.nick))
@@ -775,9 +810,9 @@ def add_history(
             result_json=json.dumps(payload.result, ensure_ascii=False),
         )
     )
-    db.commit()
+    db.flush()
 
-    # Trim: keep only the newest MAX_HISTORY_PER_USER rows for this user.
+    # Trim in the same transaction: keep only the newest MAX_HISTORY_PER_USER rows.
     all_ids = (
         db.execute(
             select(HistoryItem.id)
@@ -790,6 +825,60 @@ def add_history(
     stale_ids = all_ids[MAX_HISTORY_PER_USER:]
     if stale_ids:
         db.execute(delete(HistoryItem).where(HistoryItem.id.in_(stale_ids)))
-        db.commit()
+    db.commit()
 
     return _list_history(user.id, db)
+
+
+# ---------------------------------------------------------------------------
+# Completed lessons
+# ---------------------------------------------------------------------------
+
+def _lesson_completion_out(row: LessonCompletion) -> LessonCompletionOut:
+    dt = row.completed_at
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return LessonCompletionOut(
+        adaptation_id=row.adaptation_id,
+        title=row.title,
+        language=row.language,
+        correct_count=row.correct_count,
+        total_count=row.total_count,
+        completed_at=dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+    )
+
+
+@app.post("/api/lesson-completions", response_model=LessonCompletionOut)
+def upsert_lesson_completion(
+    payload: LessonCompletionIn,
+    user: User = Depends(auth.get_current_user),
+    db: Session = Depends(get_db),
+) -> LessonCompletionOut:
+    existing = db.scalar(
+        select(LessonCompletion).where(
+            LessonCompletion.user_id == user.id,
+            LessonCompletion.adaptation_id == payload.adaptation_id,
+        )
+    )
+    now = datetime.now(timezone.utc)
+    if existing is not None:
+        existing.title = payload.title
+        existing.language = payload.language
+        existing.correct_count = payload.correct_count
+        existing.total_count = payload.total_count
+        existing.completed_at = now
+        row = existing
+    else:
+        row = LessonCompletion(
+            user_id=user.id,
+            adaptation_id=payload.adaptation_id,
+            title=payload.title,
+            language=payload.language,
+            correct_count=payload.correct_count,
+            total_count=payload.total_count,
+            completed_at=now,
+        )
+        db.add(row)
+    db.commit()
+    db.refresh(row)
+    return _lesson_completion_out(row)

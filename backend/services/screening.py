@@ -6,39 +6,35 @@ Two-stage design, both defensive:
    trend, re-read improvement, recurring missed words, session frequency,
    accuracy. No LLM, no I/O; fully unit-testable from a list of sessions.
 
-2. LLM stage (HF free router, same conventions as services/llm.py:
-   prompt-enforced JSON, fence stripping, model-chain fallback, transient
-   retry) turns the *metrics summary* — never a raw child-data dump — into
-   parent-facing recommendations in Russian. If the LLM is unavailable or
-   returns junk, a template-based fallback built from the metric buckets is
-   used, so the endpoint NEVER 5xxs because of the model.
+2. LLM stage (routed via services.llm._run_structured across any configured
+   provider) turns the *metrics summary* — never a raw child-data dump — into
+   parent-facing recommendations in Russian or Kazakh. If the LLM is unavailable
+   or returns junk, a localized template fallback is used so the endpoint
+   NEVER 5xxs because of the model.
 
-Results are cached per child for 24h (in-memory), invalidated early when new
-sessions arrive, so re-opening the cabinet does not burn the free tier.
+Results are cached per (child, lang) for 24h (in-memory), invalidated early when
+new sessions arrive.
 
-CRITICAL: output is framed as observations, NOT a medical diagnosis. The
-prompt forbids diagnostic wording ("дислексия у вашего ребёнка" etc.) and asks
-to suggest a specialist only for *persistent* difficulty. See _SYSTEM_PROMPT.
+CRITICAL: output is framed as observations, NOT a medical diagnosis.
 """
 from __future__ import annotations
 
-import json
 import logging
 import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from config import get_settings
-from services.reading_assessment import comparable_sessions
 from parent_schemas import (
     RecommendationOut,
     ScreeningMetricsOut,
     ScreeningOut,
     ScreeningWordOut,
 )
+from services.reading_assessment import comparable_sessions
 
 logger = logging.getLogger(__name__)
 
@@ -52,10 +48,6 @@ _MAX_DIFFICULT_WORDS = 8
 _RECURRING_MIN_SESSIONS = 2
 _CACHE_TTL_SECONDS = 24 * 60 * 60
 
-
-# ---------------------------------------------------------------------------
-# Plain snapshot of a ReadingSession (decoupled from the ORM / db session)
-# ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class SessionSnapshot:
@@ -89,10 +81,6 @@ def snapshot(session) -> SessionSnapshot:
         text_level=session.text_level,
     )
 
-
-# ---------------------------------------------------------------------------
-# Deterministic analysis
-# ---------------------------------------------------------------------------
 
 def _normalize_word(raw: str) -> str:
     """Lowercase, trim surrounding punctuation. Returns '' for junk (no letters)."""
@@ -129,8 +117,6 @@ def analyze(sessions: list[SessionSnapshot]) -> ScreeningMetricsOut:
     days_since_last = (now.date() - ordered[-1].created_at.date()).days if ordered else None
     assessed = comparable_sessions(ordered)
 
-    # --- WCPM trend over COLD reads (trial 1 only): re-reads inflate speed, so
-    #     the honest fluency signal is the first, unrehearsed pass of each text.
     cold = [s for s in assessed if s.trial_number == 1]
     cold_wcpm = [s.wcpm for s in cold]
     trend: str | None = None
@@ -144,7 +130,6 @@ def analyze(sessions: list[SessionSnapshot]) -> ScreeningMetricsOut:
             s = _slope(cold_wcpm)
             trend = "up" if s >= _TREND_DEADBAND else "down" if s <= -_TREND_DEADBAND else "flat"
 
-    # --- Re-read improvement: per text, best later trial vs trial 1.
     by_text: dict[str, dict[int, float]] = {}
     for s in assessed:
         by_text.setdefault(s.text_id, {})[s.trial_number] = s.wcpm
@@ -158,7 +143,6 @@ def analyze(sessions: list[SessionSnapshot]) -> ScreeningMetricsOut:
     reread_avg_gain = sum(gains) / len(gains) if gains else None
     reread_improved = (reread_avg_gain > 0) if gains else None
 
-    # --- Recurring missed words: counted per distinct session.
     word_sessions: dict[str, int] = {}
     for s in assessed:
         seen = {_normalize_word(w) for w in s.missed_words}
@@ -171,7 +155,6 @@ def analyze(sessions: list[SessionSnapshot]) -> ScreeningMetricsOut:
     )[:_MAX_DIFFICULT_WORDS]
     difficult_words = [ScreeningWordOut(word=w, sessions=c) for w, c in recurring]
 
-    # --- Accuracy: mean correct/word_count over sessions with words.
     accs = [s.correct_words / s.word_count for s in assessed if s.word_count > 0]
     accuracy_avg_pct = round(100 * sum(accs) / len(accs), 1) if accs else None
 
@@ -195,10 +178,6 @@ def analyze(sessions: list[SessionSnapshot]) -> ScreeningMetricsOut:
     )
 
 
-# ---------------------------------------------------------------------------
-# LLM stage (Hugging Face free router — mirrors services/llm.py conventions)
-# ---------------------------------------------------------------------------
-
 class _LLMRecommendation(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     why: str = Field(min_length=1, max_length=400)
@@ -212,7 +191,7 @@ class ScreeningLLMOutput(BaseModel):
     recommendations: list[_LLMRecommendation] = Field(min_length=1, max_length=5)
 
 
-_SYSTEM_PROMPT = """\
+_SYSTEM_PROMPT_RU = """\
 Ты — доброжелательный помощник для РОДИТЕЛЯ младшего школьника в приложении для \
 чтения. Ты получаешь ТОЛЬКО обобщённые метрики чтения ребёнка (без сырых данных) \
 и пишешь короткие, тёплые, практичные рекомендации на русском языке.
@@ -230,81 +209,99 @@ _SYSTEM_PROMPT = """\
 делать и как, простыми шагами на 10-15 минут.
 5. strengths и concerns — короткие фразы (по 1 строке). Если сильных сторон или \
 трудностей не видно — оставь список коротким или пустым, ничего не выдумывай.
+"""
 
-ФОРМАТ ОТВЕТА. Верни ТОЛЬКО валидный JSON без markdown-ограждений и пояснений:
-{schema}
+_SYSTEM_PROMPT_KK = """\
+Сіз бастауыш сынып оқушысының АТА-АНАСЫНА арналған оқу қолданбасындағы \
+мейірімді көмекшісіз. Сізге баланың оқуы туралы ТЕК жалпыланған метрикалар \
+беріледі. Барлық жауапты таза, табиғи ҚАЗАҚ тілінде жазыңыз.
+
+ҚАТАҢ ҚАУІПСІЗДІК ЕРЕЖЕЛЕРІ:
+1. Сіз дәрігер ЕМЕССІЗ және диагноз ҚОЙМАЙСЫЗ. «Балаңызда дислексия бар», \
+«СДВГ/тежелу бар» немесе кез келген медициналық диагноз жазуға ҚАТАҢ ТЫЙЫМ \
+САЛЫНАДЫ. Қорытынды емес, оқу деректері бойынша БАҚЫЛАУ ретінде жазыңыз.
+2. Егер тұрақты қиындықтар байқалса — қорқытпай, «тұрақты қиындықтар кезінде \
+логопедке немесе маманға жүгінген жөн» деп жұмсақ кеңес беріңіз.
+3. Қолдау көрсететін, сабырлы, қарапайым тілмен «Сіз» деп жазыңыз. Баланың \
+еңбегін бағалаңыз.
+4. recommendations — бақыланған деректерге сүйенетін 3-4 НАҚТЫ үй жаттығуы \
+(оқу жылдамдығы, қайталап оқу, қиын сөздер, тұрақтылық). Әрқайсысы 10-15 \
+минуттық қарапайым қадамдармен жазылсын.
+5. strengths пен concerns — қысқа сөйлемдер (1 жолдан). Дерек болмаса тізімді \
+қысқа немесе бос қалдырыңыз, ойдан қоспаңыз.
 """
 
 
-async def generate_recommendations(summary_text: str) -> ScreeningLLMOutput | None:
-    """Ask the HF chain for parent recommendations. Returns None on any failure
-    (caller falls back to templates). Never raises."""
-    from openai import AsyncOpenAI
+async def generate_recommendations(summary_text: str, lang: str = "ru") -> ScreeningLLMOutput | None:
+    """Ask the configured LLM provider for parent recommendations.
+
+    Returns None on missing credentials or failure (caller falls back to templates).
+    """
+    from services import llm
 
     settings = get_settings()
-    if not settings.hf_token:
-        logger.info("Screening LLM skipped: no HF token — using template fallback.")
+    if not llm._provider_key_present(settings):
+        logger.info("Screening LLM skipped: provider key missing — using template fallback.")
         return None
 
-    system = _SYSTEM_PROMPT.format(
-        schema=json.dumps(ScreeningLLMOutput.model_json_schema(), ensure_ascii=False)
-    )
-    client = AsyncOpenAI(
-        base_url="https://router.huggingface.co/v1",
-        api_key=settings.hf_token,
-        timeout=90.0,
-    )
+    system = _SYSTEM_PROMPT_KK if lang == "kk" else _SYSTEM_PROMPT_RU
+    try:
+        return await llm._run_structured(
+            system_prompt=system,
+            user_content=summary_text,
+            model_cls=ScreeningLLMOutput,
+            max_tokens=1200,
+            temperature=0.5,
+        )
+    except Exception as exc:
+        logger.warning("Screening LLM unavailable, using fallback: %s", exc)
+        return None
 
-    last_error: Exception | None = None
-    for model in settings.hf_model_chain:
-        for _attempt in range(2):
-            try:
-                response = await client.chat.completions.create(
-                    model=model,
-                    max_tokens=1200,
-                    temperature=0.5,
-                    messages=[
-                        {"role": "system", "content": system},
-                        {"role": "user", "content": summary_text},
-                    ],
-                )
-                content = response.choices[0].message.content or ""
-                return ScreeningLLMOutput.model_validate_json(_strip_json_fences(content))
-            except (ValidationError, ValueError, json.JSONDecodeError) as exc:
-                last_error = exc
-                logger.warning("Screening LLM output invalid (model=%s): %s", model, exc)
-            except Exception as exc:  # transport/provider error → next model
-                last_error = exc
-                logger.warning("Screening LLM model %s failed: %s — next model", model, exc)
-                break
-
-    logger.warning("Screening LLM exhausted, using fallback. Last error: %s", last_error)
-    return None
-
-
-def _strip_json_fences(text: str) -> str:
-    """Unwrap ``` fences / prefix chatter — same heuristic as services/llm.py."""
-    cleaned = text.strip()
-    if cleaned.startswith("```"):
-        nl = cleaned.find("\n")
-        if nl != -1:
-            cleaned = cleaned[nl + 1:]
-        if cleaned.rstrip().endswith("```"):
-            cleaned = cleaned.rstrip()[:-3]
-    start, end = cleaned.find("{"), cleaned.rfind("}")
-    if start > 0 and end != -1:
-        cleaned = cleaned[start:end + 1]
-    return cleaned.strip()
-
-
-# ---------------------------------------------------------------------------
-# Metrics -> Russian summary for the LLM (NOT a raw child-data dump)
-# ---------------------------------------------------------------------------
 
 _TREND_RU = {"up": "растёт", "flat": "стабильна", "down": "снижается"}
+_TREND_KK = {"up": "өсуде", "flat": "тұрақты", "down": "төмендеуде"}
 
 
-def build_metrics_summary(m: ScreeningMetricsOut) -> str:
+def build_metrics_summary(m: ScreeningMetricsOut, lang: str = "ru") -> str:
+    if lang == "kk":
+        lines = ["Баланың оқу деректерінің жалпы жиынтығы (шикі мәтінсіз):"]
+        freq = (
+            f"- Барлық оқу сессиясы: {m.sessions_total}; соңғы 7 күнде: {m.sessions_last_7d}; "
+            f"сабақ болған күндер: {m.distinct_days}"
+        )
+        if m.days_since_last is not None:
+            freq += f"; соңғы сессия {m.days_since_last} күн бұрын өтті"
+        lines.append(freq + ".")
+
+        if m.wcpm_latest is not None:
+            trend = _TREND_KK.get(m.wcpm_trend or "", "дерек аз")
+            lines.append(
+                f"- Оқу жылдамдығы (минутына сөз, алғашқы оқулар): басында {m.wcpm_first}, "
+                f"қазір {m.wcpm_latest}, ең жақсысы {m.wcpm_best}, орташасы {m.wcpm_average}. Үрдіс: {trend}."
+            )
+        else:
+            lines.append("- Оқу жылдамдығы: әзірге дерек аз.")
+
+        if m.reread_texts:
+            helps = "иә" if m.reread_improved else "әзірге байқалмады"
+            gain = m.reread_avg_gain
+            lines.append(
+                f"- Мәтінді қайталап оқу: {m.reread_texts} мәтінде, орташа өсім "
+                f"{'+' if (gain or 0) >= 0 else ''}{gain} сөз/мин. Қайта оқу көмектеседі: {helps}."
+            )
+        else:
+            lines.append("- Бір мәтінді қайталап оқу әлі болған жоқ.")
+
+        if m.accuracy_avg_pct is not None:
+            lines.append(f"- Оқу дәлдігі (орташа): {m.accuracy_avg_pct}%.")
+
+        if m.difficult_words:
+            words = ", ".join(f"{w.word} ({w.sessions})" for w in m.difficult_words)
+            lines.append(f"- Бірнеше рет қиындық тудырған сөздер: {words}.")
+        else:
+            lines.append("- Қайталанатын қиын сөздер анықталмады.")
+        return "\n".join(lines)
+
     lines = ["Обобщённые данные чтения ребёнка (агрегировано, без сырого текста):"]
     freq = f"- Всего сессий чтения: {m.sessions_total}; за последние 7 дней: {m.sessions_last_7d}; разных дней с занятиями: {m.distinct_days}"
     if m.days_since_last is not None:
@@ -342,14 +339,91 @@ def build_metrics_summary(m: ScreeningMetricsOut) -> str:
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Deterministic fallback (used when the LLM is unavailable / invalid)
-# ---------------------------------------------------------------------------
-
-def build_fallback(m: ScreeningMetricsOut) -> ScreeningLLMOutput:
+def build_fallback(m: ScreeningMetricsOut, lang: str = "ru") -> ScreeningLLMOutput:
     strengths: list[str] = []
     concerns: list[str] = []
     recs: list[_LLMRecommendation] = []
+
+    if lang == "kk":
+        if m.wcpm_trend == "up":
+            strengths.append("Оқу жылдамдығы біртіндеп артып келеді — жақсы өсім бар.")
+        if m.reread_improved:
+            strengths.append("Қайталап оқу көмектеседі: екінші ретте мәтін сенімдірек оқылады.")
+        if m.accuracy_avg_pct is not None and m.accuracy_avg_pct >= 85:
+            strengths.append(f"Оқу дәлдігі жақсы (шамамен {round(m.accuracy_avg_pct)}%).")
+        if m.sessions_last_7d >= 3:
+            strengths.append("Сабақтар жүйелі өтіп жатыр — бұл өте маңызды.")
+
+        if m.wcpm_trend == "down":
+            concerns.append("Соңғы мәтіндерде оқу жылдамдығы сәл төмендеген.")
+        elif m.wcpm_trend == "flat":
+            concerns.append("Оқу жылдамдығы әзірге бір деңгейде тұр.")
+        if m.difficult_words:
+            top = ", ".join(w.word for w in m.difficult_words[:4])
+            concerns.append(f"Бірнеше сабақта қайталанған қиын сөздер: {top}.")
+        if m.accuracy_avg_pct is not None and m.accuracy_avg_pct < 80:
+            concerns.append("Оқу кезінде қателер жиі кездеседі.")
+        if m.sessions_last_7d < 2:
+            concerns.append("Осы аптада оқу жаттығулары аз болды.")
+
+        recs.append(_LLMRecommendation(
+            title="Мәтінді дауыстап қайталап оқу",
+            why="Бір мәтінді 2-3 рет оқу баланың сенімділігі мен жылдамдығын арттырады.",
+            how="Қысқа үзінді таңдаңыз. Бала оны 10 минутта 2-3 рет дауыстап оқып шықсын, әр талпыныс үшін мақтаңыз.",
+        ))
+        if m.difficult_words:
+            top = ", ".join(w.word for w in m.difficult_words[:5])
+            recs.append(_LLMRecommendation(
+                title="Қиын сөздер қоржыны",
+                why=f"Кейбір сөздер қайталап қиындық тудырды: {top}.",
+                how="Осындай 5 сөзді қағазға жазыңыз. Күніне 5 минут буынға бөліп, кейін тұтас оқып жаттығыңыз.",
+            ))
+        recs.append(_LLMRecommendation(
+            title="Кезектесіп бірге оқу",
+            why="Ата-анамен бірге оқу баланың қобалжуын басып, сабырлы қарқын береді.",
+            how="10-15 минут бойы бір-бір сөйлемнен кезектесіп оқыңыз. Жолдан адаспау үшін саусақпен жүргізіп отырыңыз.",
+        ))
+        if m.sessions_last_7d < 3:
+            recs.append(_LLMRecommendation(
+                title="Күн сайын қысқа жаттығу",
+                why="Аптасына бір рет 1 сағаттан гөрі күн сайын 10 минут оқу пайдалырақ.",
+                how="Күнделікті тұрақты уақыт белгілеп (мысалы, кешкі астан кейін), 10 минут бірге оқыңыз.",
+            ))
+        elif not m.difficult_words:
+            recs.append(_LLMRecommendation(
+                title="Жайлы қарқынмен минуттық оқу",
+                why="Сынақ сияқты емес, ойын түрінде санау баланы ынталандырады.",
+                how="1 минут оқып, сөз санын санаңыз. Тек баланың өзінің алдыңғы нәтижесімен ғана салыстырыңыз.",
+            ))
+
+        if m.wcpm_trend == "up":
+            summary = (
+                "Оқу деректері бойынша жақсы өсім байқалады: бала сенімдірек оқи бастады. "
+                "Осы қарқынды үйдегі қысқа әрі тұрақты жаттығулармен қолдаңыз."
+            )
+        elif m.wcpm_trend == "down":
+            summary = (
+                "Соңғы мәтіндерде жылдамдық сәл төмендеген — бұл қалыпты жағдай, алаңдауға негіз жоқ. "
+                "Сабырлы, тұрақты жаттығулар қарқынды қайтаруға көмектеседі."
+            )
+        elif m.wcpm_trend == "flat":
+            summary = (
+                "Бала оқумен жүйелі айналысып жүр; жылдамдық әзірге бір деңгейде. "
+                "Үйдегі күн сайынғы қысқа жаттығулар алға жылжуға көмектеседі."
+            )
+        else:
+            summary = "Сабақтар сақталды. Жылдамдық өзгерісін бағалау үшін салыстырмалы алғашқы оқулар әзірге жеткіліксіз."
+        if m.difficult_words or m.wcpm_trend in ("down", "flat"):
+            summary += (
+                " Бұл диагноз емес, тек оқу деректері бойынша бақылаулар. "
+                "Тұрақты қиындықтар кезінде логопедке немесе маманға жүгінген жөн."
+            )
+        return ScreeningLLMOutput(
+            summary=summary,
+            strengths=strengths,
+            concerns=concerns,
+            recommendations=recs[:4],
+        )
 
     if m.wcpm_trend == "up":
         strengths.append("Скорость чтения постепенно растёт — виден прогресс.")
@@ -372,7 +446,6 @@ def build_fallback(m: ScreeningMetricsOut) -> ScreeningLLMOutput:
     if m.sessions_last_7d < 2:
         concerns.append("На этой неделе занятий чтением было мало.")
 
-    # Recommendation bank keyed to observed buckets (3-4 chosen).
     recs.append(_LLMRecommendation(
         title="Повторное чтение вслух",
         why="Перечитывание одного текста 2-3 раза заметно повышает беглость и уверенность.",
@@ -426,12 +499,8 @@ def build_fallback(m: ScreeningMetricsOut) -> ScreeningLLMOutput:
     )
 
 
-# ---------------------------------------------------------------------------
-# 24h in-memory cache (invalidated early when new sessions arrive)
-# ---------------------------------------------------------------------------
-
 _cache_lock = threading.Lock()
-_cache: dict[int, tuple[str, float, ScreeningOut]] = {}
+_cache: dict[tuple[int, str], tuple[str, float, ScreeningOut]] = {}
 
 
 def _signature(sessions: list[SessionSnapshot]) -> str:
@@ -441,9 +510,9 @@ def _signature(sessions: list[SessionSnapshot]) -> str:
     return f"{len(sessions)}:{last.created_at.isoformat()}:{last.wcpm}"
 
 
-def _cache_get(user_id: int, sig: str) -> ScreeningOut | None:
+def _cache_get(user_id: int, lang: str, sig: str) -> ScreeningOut | None:
     with _cache_lock:
-        entry = _cache.get(user_id)
+        entry = _cache.get((user_id, lang))
     if not entry:
         return None
     cached_sig, ts, payload = entry
@@ -452,9 +521,9 @@ def _cache_get(user_id: int, sig: str) -> ScreeningOut | None:
     return payload
 
 
-def _cache_put(user_id: int, sig: str, payload: ScreeningOut) -> None:
+def _cache_put(user_id: int, lang: str, sig: str, payload: ScreeningOut) -> None:
     with _cache_lock:
-        _cache[user_id] = (sig, time.time(), payload)
+        _cache[(user_id, lang)] = (sig, time.time(), payload)
 
 
 def clear_cache(user_id: int | None = None) -> None:
@@ -463,52 +532,53 @@ def clear_cache(user_id: int | None = None) -> None:
         if user_id is None:
             _cache.clear()
         else:
-            _cache.pop(user_id, None)
+            for key in [k for k in _cache if k[0] == user_id]:
+                _cache.pop(key, None)
 
-
-# ---------------------------------------------------------------------------
-# Orchestrator
-# ---------------------------------------------------------------------------
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-async def build_screening(user_id: int, orm_sessions: list) -> ScreeningOut:
+async def build_screening(user_id: int, orm_sessions: list, lang: str = "ru") -> ScreeningOut:
     """Full screening for one child. Never raises on LLM issues."""
+    norm_lang = "kk" if lang == "kk" else "ru"
     sessions = [snapshot(s) for s in orm_sessions]
     sig = _signature(sessions)
 
-    cached = _cache_get(user_id, sig)
+    cached = _cache_get(user_id, norm_lang, sig)
     if cached is not None:
         return cached
 
     metrics = analyze(sessions)
 
-    # Cold start: not enough data to say anything responsibly.
     if metrics.assessed_sessions < MIN_SESSIONS:
+        insufficient_msg = (
+            "Салыстырмалы автобағалау әзірге аз. Бір тілде және бір деңгейдегі мәтін бойынша "
+            "дауысты тануы бар кемінде екі талпыныс қажет. Өзін-өзі бағалау дәлдікті өлшемейді."
+            if norm_lang == "kk"
+            else "Пока мало сопоставимых автооценок. Нужны хотя бы две попытки с распознаванием речи "
+                 "на одном языке и уровне текста. Самоотчёты не измеряют точность."
+        )
         result = ScreeningOut(
             status="insufficient_data",
             sessions_total=metrics.sessions_total,
             generated_at=_now_iso(),
             source="none",
             metrics=metrics,
-            summary=(
-                "Пока мало сопоставимых автооценок. Нужны хотя бы две попытки с распознаванием речи "
-                "на одном языке и уровне текста. Самоотчёты не измеряют точность."
-            ),
+            summary=insufficient_msg,
             strengths=[],
             concerns=[],
             recommendations=[],
         )
-        _cache_put(user_id, sig, result)
+        _cache_put(user_id, norm_lang, sig, result)
         return result
 
-    summary_text = build_metrics_summary(metrics)
-    llm_out = await generate_recommendations(summary_text)
+    summary_text = build_metrics_summary(metrics, lang=norm_lang)
+    llm_out = await generate_recommendations(summary_text, lang=norm_lang)
     source = "ai"
     if llm_out is None:
-        llm_out = build_fallback(metrics)
+        llm_out = build_fallback(metrics, lang=norm_lang)
         source = "fallback"
 
     result = ScreeningOut(
@@ -525,5 +595,5 @@ async def build_screening(user_id: int, orm_sessions: list) -> ScreeningOut:
             for r in llm_out.recommendations
         ],
     )
-    _cache_put(user_id, sig, result)
+    _cache_put(user_id, norm_lang, sig, result)
     return result

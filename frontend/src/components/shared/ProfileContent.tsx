@@ -11,9 +11,11 @@ import {
   HelpCircle,
   Layers,
   Medal,
+  Mic,
   Moon,
   Pencil,
   Settings2,
+  Sparkles,
   Star,
   Trophy,
   Type,
@@ -40,7 +42,7 @@ import LangSwitch from "@/components/shared/LangSwitch";
 import Avatar from "@/components/shared/Avatar";
 import DeleteAccount from "@/components/shared/DeleteAccount";
 import { deleteMe } from "@/lib/authApi";
-import { isAuthed, wipeLocalAccount } from "@/lib/auth";
+import { clearToken, isAuthed, wipeLocalAccount } from "@/lib/auth";
 
 const RATE_OPTIONS: ReadingSettings["rate"][] = [0.75, 1, 1.25];
 const FONT_SIZE_OPTIONS: AppSettings["appFontSize"][] = [1, 2, 3];
@@ -54,6 +56,8 @@ const BADGE_ICONS: Record<string, typeof Star> = {
   "streak-7": Flame,
   "quiz-master": GraduationCap,
   reader: BookOpen,
+  "speech-5": Mic,
+  "speech-master": Sparkles,
 };
 
 const card = "rounded-3xl bg-white p-6 shadow-clay-soft";
@@ -152,10 +156,14 @@ export default function ProfileContent({ wide = false }: { wide?: boolean }) {
             <button
               type="button"
               onClick={() => setEditingName(true)}
-              aria-label={t("profile.name.editHint", { name: profile.name })}
+              aria-label={t("profile.name.editHint", {
+                name: profile.name === "Ученик" ? t("profile.name.default") : profile.name,
+              })}
               className={`heading-5 -ml-2 flex min-h-11 items-center gap-2 rounded-xl px-2 text-left text-ink transition hover:bg-slate-100 ${focusRing}`}
             >
-              <span className="truncate">{profile.name}</span>
+              <span className="truncate">
+                {profile.name === "Ученик" ? t("profile.name.default") : profile.name}
+              </span>
               <Pencil className="h-4 w-4 shrink-0 text-ink/50" aria-hidden="true" />
             </button>
           )}
@@ -240,11 +248,12 @@ export default function ProfileContent({ wide = false }: { wide?: boolean }) {
       <ul className="grid grid-cols-4 gap-3">
         {badges.map((b) => {
           const Icon = BADGE_ICONS[b.id] ?? Star;
+          const label = t(`badge.${b.id}`);
           return (
             <li
               key={b.id}
               className="flex flex-col items-center gap-2 text-center"
-              aria-label={`${b.label}: ${b.isEarned ? t("profile.badges.earned") : t("profile.badges.notEarned")}`}
+              aria-label={`${label}: ${b.isEarned ? t("profile.badges.earned") : t("profile.badges.notEarned")}`}
             >
               <span
                 className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
@@ -253,7 +262,7 @@ export default function ProfileContent({ wide = false }: { wide?: boolean }) {
               >
                 <Icon className="h-6 w-6" aria-hidden="true" />
               </span>
-              <span className={`caption-4 ${b.isEarned ? "text-ink" : "text-ink/50"}`}>{b.label}</span>
+              <span className={`caption-4 ${b.isEarned ? "text-ink" : "text-ink/50"}`}>{label}</span>
             </li>
           );
         })}
@@ -373,6 +382,16 @@ export default function ProfileContent({ wide = false }: { wide?: boolean }) {
       <a href="/privacy" className="body-4 font-semibold text-brand-600 underline underline-offset-2">
         {t("privacy.title")}
       </a>
+      <button
+        type="button"
+        onClick={() => {
+          clearToken();
+          window.location.replace("/login");
+        }}
+        className={`button-sm flex min-h-12 w-full items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-ink transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] ${focusRing}`}
+      >
+        {t("profile.logout")}
+      </button>
       <DeleteAccount
         confirmWith="pin"
         onDelete={deleteMe}

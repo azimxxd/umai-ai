@@ -2,6 +2,7 @@
  * PARENT token — must NOT call authApi.ts's request(authed=true) (that
  * reads the child token via getToken()). See spec §6 (session poisoning). */
 import { API_URL, ApiError } from "./api";
+import { getNetworkErrorMessage, getServerErrorMessage } from "./i18n";
 import { clearParentToken, getParentToken, setParentToken } from "./parentAuth";
 
 export interface ParentLoginOut {
@@ -9,6 +10,15 @@ export interface ParentLoginOut {
   nick: string;
   name: string;
   avatar: string;
+}
+
+export interface CompletedLesson {
+  adaptation_id: string;
+  title: string;
+  language: string;
+  correct_count: number;
+  total_count: number;
+  completed_at: string;
 }
 
 export interface ParentOverview {
@@ -19,6 +29,7 @@ export interface ParentOverview {
   stats: { adapted: number; flipped: number; listened: number };
   history_count: number;
   activity_dates: string[];
+  completed_lessons?: CompletedLesson[];
 }
 
 export interface ScreeningWord {
@@ -64,7 +75,7 @@ export interface Screening {
 }
 
 async function parseErrorDetail(response: Response): Promise<string> {
-  let detail = `Ошибка сервера (${response.status})`;
+  let detail = getServerErrorMessage(response.status);
   try {
     const body = (await response.json()) as { detail?: string };
     if (body.detail) detail = body.detail;
@@ -90,10 +101,7 @@ async function request<T>(
   try {
     response = await fetch(`${API_URL}${path}`, { ...init, headers });
   } catch {
-    throw new ApiError(
-      "Сервер недоступен. Проверьте, что backend запущен на " + API_URL,
-      0,
-    );
+    throw new ApiError(getNetworkErrorMessage(), 0);
   }
 
   if (!response.ok) {
@@ -123,8 +131,8 @@ export function getParentOverview(): Promise<ParentOverview> {
   return request<ParentOverview>("/api/parent/overview", {}, true);
 }
 
-export function getScreening(): Promise<Screening> {
-  return request<Screening>("/api/parent/screening", {}, true);
+export function getScreening(lang: "ru" | "kk" = "ru"): Promise<Screening> {
+  return request<Screening>(`/api/parent/screening?lang=${lang}`, {}, true);
 }
 
 export function changePin(newPin: string): Promise<{ ok: boolean }> {

@@ -19,21 +19,33 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # LLM provider switch: "anthropic", "openai" or "hf" (Hugging Face router, free tier)
-    llm_provider: Literal["anthropic", "openai", "hf"] = "hf"
+    # LLM provider switch: "anthropic", "openai", "gemini" or "hf" (Hugging Face router)
+    llm_provider: Literal["anthropic", "openai", "hf", "gemini"] = "hf"
     anthropic_api_key: str = ""
     openai_api_key: str = ""
+    gemini_api_key: str = ""
     hf_token: str = ""
     # Any OpenAI-compatible endpoint works here (HF router by default)
     hf_base_url: str = "https://router.huggingface.co/v1"
-    anthropic_model: str = "claude-sonnet-5-5"
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    anthropic_model: str = "claude-sonnet-4-5"
     openai_model: str = "gpt-4o"
+    gemini_model: str = "gemini-2.5-flash"
     # Served via the OpenAI-compatible HF router; Qwen is strong in ru/kk
     hf_model: str = "Qwen/Qwen2.5-72B-Instruct"
     # Tried in order when the primary model errors (429/5xx/timeout)
     hf_fallback_models: str = (
         "meta-llama/Llama-3.3-70B-Instruct,Qwen/Qwen2.5-7B-Instruct"
     )
+    # OCR provider switch: "auto" (Vision LLM when configured, else Tesseract), "vision", or "tesseract"
+    ocr_provider: Literal["auto", "vision", "tesseract"] = "auto"
+    vision_ocr_api_key: str = ""
+    vision_ocr_base_url: str = ""
+    vision_ocr_model: str = ""
+    # Optional server-side STT (Whisper / Groq Whisper OpenAI-compatible)
+    stt_api_key: str = ""
+    stt_base_url: str = ""
+    stt_model: str = "whisper-1"
     # Abuse guards for /api/adapt
     # /api/recognize and /api/adapt share this per-IP quota (one page = 2 calls).
     adapt_rate_per_hour: int = 40

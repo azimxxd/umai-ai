@@ -8,13 +8,16 @@ through this router.
 import logging
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import auth
+from auth_schemas import LessonCompletionOut
 from db import get_db
-from models import HistoryItem, ReadingSession, User, UserStats
+from models import HistoryItem, LessonCompletion, ReadingSession, User, UserStats
 from parent_schemas import (
     ChangeCodeIn,
     ChangePinIn,
@@ -46,11 +49,11 @@ def parent_login(payload: ParentLoginIn, request: Request, db: Session = Depends
     unauthorized = HTTPException(status_code=401, detail="Неверный никнейм или родительский код.")
 
     user = db.execute(select(User).where(User.nick == payload.nick)).scalar_one_or_none()
-    if (
-        user is None
-        or user.parent_code_hash is None
-        or not auth.verify_secret(payload.parent_code, user.parent_code_hash)
-    ):
+    if user is None or user.parent_code_hash is None:
+        auth.verify_dummy_secret(payload.parent_code)
+        auth.note_parent_login_failure(payload.nick, request)
+        raise unauthorized
+    if not auth.verify_secret(payload.parent_code, user.parent_code_hash):
         auth.note_parent_login_failure(payload.nick, request)
         raise unauthorized
 
@@ -84,7 +87,42 @@ def parent_overview(user: User = Depends(auth.get_parent), db: Session = Depends
         .scalars()
         .all()
     )
-    activity_dates = sorted(d for d in day_rows if d)[-MAX_ACTIVITY_DAYS:]
+    completion_day_rows = (
+        db.execute(
+            select(func.strftime("%Y-%m-%d", LessonCompletion.completed_at))
+            .where(LessonCompletion.user_id == user.id)
+            .distinct()
+        )
+        .scalars()
+        .all()
+    )
+    activity_dates = sorted({d for d in (*day_rows, *completion_day_rows) if d})[-MAX_ACTIVITY_DAYS:]
+
+    completion_rows = (
+        db.execute(
+            select(LessonCompletion)
+            .where(LessonCompletion.user_id == user.id)
+            .order_by(LessonCompletion.completed_at.desc())
+            .limit(10)
+        )
+        .scalars()
+        .all()
+    )
+    completed_lessons = []
+    for row in completion_rows:
+        dt = row.completed_at
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        completed_lessons.append(
+            LessonCompletionOut(
+                adaptation_id=row.adaptation_id,
+                title=row.title,
+                language=row.language,
+                correct_count=row.correct_count,
+                total_count=row.total_count,
+                completed_at=dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+            )
+        )
 
     created_at = user.created_at
     if created_at.tzinfo is None:
@@ -99,11 +137,13 @@ def parent_overview(user: User = Depends(auth.get_parent), db: Session = Depends
         stats=stats_out,
         history_count=history_count,
         activity_dates=activity_dates,
+        completed_lessons=completed_lessons,
     )
 
 
 @router.get("/parent/screening", response_model=ScreeningOut, responses={401: {}, 403: {}})
 async def parent_screening(
+    lang: Literal["ru", "kk"] = Query("ru"),
     user: User = Depends(auth.get_parent),
     db: Session = Depends(get_db),
 ) -> ScreeningOut:
@@ -111,7 +151,7 @@ async def parent_screening(
 
     Deterministic metrics (pure Python) drive an LLM recommendation pass; on any
     LLM failure a template fallback is used, so this endpoint never 5xxs because
-    of the model. Result is cached per child for 24h (see services.screening).
+    of the model. Result is cached per (child, lang) for 24h.
     """
     sessions = (
         db.execute(
@@ -122,7 +162,7 @@ async def parent_screening(
         .scalars()
         .all()
     )
-    return await screening.build_screening(user.id, list(sessions))
+    return await screening.build_screening(user.id, list(sessions), lang=lang)
 
 
 @router.post("/parent/change-pin", response_model=OkOut, responses={401: {}, 403: {}, 422: {}})

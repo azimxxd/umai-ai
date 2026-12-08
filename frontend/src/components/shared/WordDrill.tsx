@@ -88,12 +88,16 @@ export default function WordDrill({
   language,
   keyTerms,
   onStartReading,
+  onComplete,
+  completeLabel,
 }: {
   adaptationId: string;
   text: string;
   language: string;
   keyTerms: KeyTerm[];
   onStartReading: () => void;
+  onComplete?: () => void;
+  completeLabel?: string;
 }) {
   const { t } = useLang();
   const [state, setState] = useState<LoadState>("loading");
@@ -274,7 +278,14 @@ export default function WordDrill({
       <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-8 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-mint-100 text-mint-700 shadow-clay-soft"><Check className="h-8 w-8" aria-hidden="true" /></div>
         <h2 className="heading-5 text-ink">{t("result.drill.finished", { n: words.length })}</h2>
-        <button type="button" onClick={onStartReading} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-brand-500 px-4 py-3 button-md text-white shadow-clay-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:transition-transform motion-safe:active:scale-[0.98] hover:opacity-90">{t("result.drill.readPage")}</button>
+        {onComplete ? (
+          <>
+            <button type="button" onClick={onComplete} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-brand-500 px-4 py-3 button-md text-white shadow-clay-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:transition-transform motion-safe:active:scale-[0.98] hover:bg-brand-600">{completeLabel ?? t("result.step.nextQuestions")}</button>
+            <button type="button" onClick={onStartReading} className="h-12 w-full rounded-xl bg-white px-6 body-4 text-ink shadow-clay-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:transition-transform motion-safe:active:scale-[0.98] hover:opacity-90">{t("result.drill.readPage")}</button>
+          </>
+        ) : (
+          <button type="button" onClick={onStartReading} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-brand-500 px-4 py-3 button-md text-white shadow-clay-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:transition-transform motion-safe:active:scale-[0.98] hover:opacity-90">{t("result.drill.readPage")}</button>
+        )}
         <button type="button" onClick={resetProgress} className="h-12 rounded-xl bg-white px-6 body-4 text-ink shadow-clay-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:transition-transform motion-safe:active:scale-[0.98] hover:opacity-90">{t("result.drill.restart")}</button>
       </div>
     );

@@ -1,6 +1,7 @@
 /** Typed API client for auth + remote profile/stats/history sync. */
 import { API_URL, ApiError } from "./api";
 import { getToken } from "./auth";
+import { getNetworkErrorMessage, getServerErrorMessage } from "./i18n";
 import type { HistoryEntry, Stats, UserProfile } from "./profile";
 import type { ReadingSession, ReadingSessionPayload } from "./reading";
 
@@ -25,7 +26,7 @@ export interface RegisterPayload {
 }
 
 async function parseErrorDetail(response: Response): Promise<string> {
-  let detail = `Ошибка сервера (${response.status})`;
+  let detail = getServerErrorMessage(response.status);
   try {
     const body = (await response.json()) as { detail?: string };
     if (body.detail) detail = body.detail;
@@ -53,10 +54,7 @@ async function request<T>(
   try {
     response = await fetch(`${API_URL}${path}`, { ...init, headers, signal: controller.signal });
   } catch {
-    throw new ApiError(
-      "Сервер недоступен. Проверьте, что backend запущен на " + API_URL,
-      0,
-    );
+    throw new ApiError(getNetworkErrorMessage(), 0);
   } finally {
     clearTimeout(timeout);
   }
@@ -147,6 +145,28 @@ export function postHistory(entry: HistoryEntry): Promise<HistoryEntry[]> {
   return request<HistoryEntry[]>(
     "/api/history",
     { method: "POST", body: JSON.stringify(entry) },
+    true,
+  );
+}
+
+export interface LessonCompletionPayload {
+  adaptation_id: string;
+  title: string;
+  language: string;
+  correct_count: number;
+  total_count: number;
+}
+
+export interface LessonCompletionOut extends LessonCompletionPayload {
+  completed_at: string;
+}
+
+export function postLessonCompletion(
+  payload: LessonCompletionPayload,
+): Promise<LessonCompletionOut> {
+  return request<LessonCompletionOut>(
+    "/api/lesson-completions",
+    { method: "POST", body: JSON.stringify(payload) },
     true,
   );
 }

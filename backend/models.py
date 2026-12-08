@@ -39,6 +39,10 @@ class User(Base):
         back_populates="user",
         cascade="all, delete-orphan",
     )
+    lesson_completions: Mapped[list["LessonCompletion"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
 
 
 class UserStats(Base):
@@ -101,3 +105,25 @@ class ReadingSession(Base):
     )
 
     user: Mapped["User"] = relationship(back_populates="reading_sessions")
+
+
+class LessonCompletion(Base):
+    __tablename__ = "lesson_completions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "adaptation_id", name="uq_user_lesson_completion"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    adaptation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    language: Mapped[str] = mapped_column(String(8), default="ru", nullable=False)
+    correct_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    completed_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, index=True, nullable=False
+    )
+
+    user: Mapped["User"] = relationship(back_populates="lesson_completions")

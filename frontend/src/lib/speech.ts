@@ -65,6 +65,148 @@ export function speechSupported(): boolean {
   return getRecognitionCtor() !== null;
 }
 
+/** True when MediaRecorder + getUserMedia can capture audio for server STT. */
+export function audioRecordingSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    Boolean(navigator.mediaDevices?.getUserMedia) &&
+    typeof MediaRecorder !== "undefined"
+  );
+}
+
+let cachedServerStt: boolean | null = null;
+
+/** Cached check of GET /api/health -> stt_available. Safe offline (false). */
+export async function fetchServerSttAvailable(apiUrl: string): Promise<boolean> {
+  if (cachedServerStt !== null) return cachedServerStt;
+  try {
+    const res = await fetch(`${apiUrl}/api/health`);
+    if (!res.ok) return false;
+    const data = (await res.json()) as { stt_available?: boolean };
+    cachedServerStt = Boolean(data.stt_available);
+    return cachedServerStt;
+  } catch {
+    return false;
+  }
+}
+
+export async function postAudioTranscription(
+  apiUrl: string,
+  blob: Blob,
+  lang: SpeechLang,
+): Promise<string[]> {
+  const form = new FormData();
+  const ext = blob.type.includes("mp4") ? "m4a" : "webm";
+  form.append("file", blob, `speech.${ext}`);
+  form.append("language", lang);
+  const res = await fetch(`${apiUrl}/api/stt`, { method: "POST", body: form });
+  if (!res.ok) {
+    throw new Error(`STT failed (${res.status})`);
+  }
+  const data = (await res.json()) as { words?: string[]; text?: string };
+  if (Array.isArray(data.words) && data.words.length > 0) {
+    return data.words.map(normalizeWord).filter((w) => w.length > 0);
+  }
+  return wordsFromText(data.text ?? "");
+}
+
+/**
+ * Record child speech via MediaRecorder and transcribe on `stop()` using POST /api/stt.
+ * Especially useful for Kazakh (`kk`) where browser Web Speech API lacks reliable support.
+ */
+export function startServerRecordingRecognition(opts: {
+  apiUrl: string;
+  lang: SpeechLang;
+  onResult: (words: string[], final: boolean) => void;
+  onError: (message: string) => void;
+  onEnd: () => void;
+  onTranscribing?: () => void;
+}): RecognitionHandle | null {
+  if (!audioRecordingSupported()) return null;
+
+  let recorder: MediaRecorder | null = null;
+  let stream: MediaStream | null = null;
+  let stopped = false;
+  let cancelledBeforeReady = false;
+  const chunks: BlobPart[] = [];
+
+  void (async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (cancelledBeforeReady) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      const mimeType =
+        typeof MediaRecorder.isTypeSupported === "function" &&
+        MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : typeof MediaRecorder.isTypeSupported === "function" &&
+              MediaRecorder.isTypeSupported("audio/webm")
+            ? "audio/webm"
+            : "";
+      recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) chunks.push(event.data);
+      };
+
+      recorder.onstop = () => {
+        stream?.getTracks().forEach((track) => track.stop());
+        stream = null;
+        const blob = new Blob(chunks, {
+          type: recorder?.mimeType || "audio/webm",
+        });
+        if (blob.size === 0) {
+          opts.onError(errorMessage("audio-capture"));
+          opts.onEnd();
+          return;
+        }
+        opts.onTranscribing?.();
+        void postAudioTranscription(opts.apiUrl, blob, opts.lang)
+          .then((words) => {
+            opts.onResult(words, true);
+            opts.onEnd();
+          })
+          .catch(() => {
+            opts.onError(errorMessage("network"));
+            opts.onEnd();
+          });
+      };
+
+      recorder.start(500);
+    } catch {
+      stream?.getTracks().forEach((track) => track.stop());
+      stream = null;
+      if (!stopped) {
+        stopped = true;
+        opts.onError(errorMessage("not-allowed"));
+        opts.onEnd();
+      }
+    }
+  })();
+
+  return {
+    stop(): void {
+      if (stopped) return;
+      stopped = true;
+      cancelledBeforeReady = true;
+      if (recorder && recorder.state !== "inactive") {
+        try {
+          recorder.stop();
+        } catch {
+          stream?.getTracks().forEach((track) => track.stop());
+        }
+      } else {
+        stream?.getTracks().forEach((track) => track.stop());
+      }
+    },
+  };
+}
+
 /** lowercase, ё->е, keep only russian/kazakh/latin letters. */
 export function normalizeWord(w: string): string {
   return w.toLocaleLowerCase("ru-RU").replace(/ё/g, "е").replace(LETTERS_ONLY, "");

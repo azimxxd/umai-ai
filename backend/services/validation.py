@@ -20,7 +20,7 @@ _LETTER_RE = re.compile(r"[^\W\d_]", re.UNICODE)
 _PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
 
 _KK_ONLY_LETTERS = set("әғқңөұүһі")
-_RU_ONLY_LETTERS = set("ыэёщ")
+_RU_ONLY_LETTERS = set("эёщ")
 
 _STEM_LEN = 6
 _MAX_SENTENCE_WORDS = 14
@@ -161,15 +161,29 @@ def _check_evidence_not_found(corrected_source: str, questions: list) -> Issue |
     return Issue(code="evidence_not_found", severity="crit", detail="; ".join(bad))
 
 
+_KZ_DEVOICE = str.maketrans({"б": "п", "ғ": "қ", "г": "к"})
+
+
+def _normalize_kz_stem(word: str) -> str:
+    w = word.lower().strip().replace("ё", "е")
+    if len(w) >= 3 and w[-1] in "бғг":
+        w = w[:-1] + w[-1].translate(_KZ_DEVOICE)
+    return w
+
+
 def _check_term_not_in_source(corrected_source: str, key_terms: list) -> Issue | None:
-    source_words = _WORD_RE.findall(corrected_source.lower())
+    source_words = [_normalize_kz_stem(w) for w in _WORD_RE.findall(corrected_source.lower())]
     bad = []
     for item in key_terms:
         term = getattr(item, "term", None)
         if not term:
             continue
         term_words = _WORD_RE.findall(term.lower())
-        stems = [_stem(word) for word in term_words]
+        stems = []
+        for word in term_words:
+            norm = _normalize_kz_stem(word)
+            stem_len = max(3, min(len(norm) - 1, 5)) if len(norm) >= 4 else len(norm)
+            stems.append(norm[:stem_len])
         if not stems or not any(
             all(word.startswith(stem) for word, stem in zip(source_words[i:i + len(stems)], stems))
             for i in range(len(source_words) - len(stems) + 1)

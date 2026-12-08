@@ -6,6 +6,7 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Download,
   Lightbulb,
   Minus,
   Repeat,
@@ -15,6 +16,7 @@ import {
 } from "@/components/icons";
 import { ApiError, getReadingProfile, type ReadingProfile } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
+import LangSwitch from "@/components/shared/LangSwitch";
 import { localDay } from "@/lib/activity";
 import {
   changeCode,
@@ -67,10 +69,10 @@ function buildDayAxis(days: number): string[] {
   return out;
 }
 
-function formatCreatedAt(iso: string): string {
+function formatCreatedAt(iso: string, lang: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("ru-RU", {
+  return d.toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU", {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -105,46 +107,6 @@ function SectionSkeleton({ label }: { label: string }) {
   );
 }
 
-function ReadingProfileDetails({ profile, error }: { profile: ReadingProfile | null; error: string }) {
-  const { t } = useLang();
-  const trend = profile?.wcpm_trend ? TREND_UI[profile.wcpm_trend] : null;
-
-  return (
-    <section className={panel}>
-      <h2 className="heading-6 text-ink">{t("parent.profile.title")}</h2>
-      {error ? (
-        <p role="status" className="body-6 text-coral-600">{error}</p>
-      ) : !profile ? (
-        <SectionSkeleton label={t("parent.loading.profile")} />
-      ) : profile.sessions_count === 0 ? (
-        <p className="body-3 text-ink/70">{t("parent.profile.empty")}</p>
-      ) : profile.assessed_sessions_count === 0 ? (
-        <p className="body-3 text-ink/70">{t("parent.profile.unmeasured")}</p>
-      ) : (
-        <>
-          <p id="reading-profile-source" className="body-6 text-ink/70">{t("parent.profile.estimates")}</p>
-          <dl aria-describedby="reading-profile-source" className="grid gap-2 sm:grid-cols-2">
-            {profile.avg_wcpm != null && (
-              <Metric label={t("parent.metric.speed")}>
-                {profile.avg_wcpm} <span className="caption-2">{t("parent.profile.wcpm")}</span>
-                {trend && (
-                  <span className={`ml-2 inline-flex items-center gap-1 caption-1 ${trend.color}`}>
-                    <trend.Icon className="h-4 w-4" aria-hidden="true" /> {t(trend.labelKey)}
-                  </span>
-                )}
-              </Metric>
-            )}
-            {profile.accuracy != null && (
-              <Metric label={t("parent.profile.accuracy")}>{Math.round(profile.accuracy)}%</Metric>
-            )}
-          </dl>
-          {profile.level && <p className="body-2 text-brand-700">{t(`parent.profile.level.${profile.level}`)}</p>}
-        </>
-      )}
-    </section>
-  );
-}
-
 function RecommendationContent({ recommendation }: { recommendation: Recommendation }) {
   return (
     <div className="space-y-2">
@@ -155,80 +117,120 @@ function RecommendationContent({ recommendation }: { recommendation: Recommendat
   );
 }
 
-function ScreeningDetails({ screening, error }: { screening: Screening | null; error: string }) {
+function ReadingAndScreeningCard({
+  profile,
+  profileError,
+  screening,
+  screeningError,
+}: {
+  profile: ReadingProfile | null;
+  profileError: string;
+  screening: Screening | null;
+  screeningError: string;
+}) {
   const { t } = useLang();
   const metrics = screening?.metrics;
-  const trend = metrics?.wcpm_trend ? TREND_UI[metrics.wcpm_trend] : null;
+  const trendSource = metrics?.wcpm_trend ?? profile?.wcpm_trend ?? null;
+  const trend = trendSource ? TREND_UI[trendSource] : null;
+  const speedValue = metrics?.wcpm_latest ?? profile?.avg_wcpm ?? null;
 
   return (
     <section className={panel}>
       <h2 className="heading-6 text-ink">{t("parent.screening.title")}</h2>
-      {error ? (
-        <p role="status" className="body-6 text-coral-600">{error}</p>
-      ) : !screening || !metrics ? (
+      {screeningError && !screening ? (
+        <p role="status" className="body-6 text-coral-600">{screeningError}</p>
+      ) : profileError && !profile ? (
+        <p role="status" className="body-6 text-coral-600">{profileError}</p>
+      ) : !screening && !profile ? (
         <SectionSkeleton label={t("parent.loading.screening")} />
-      ) : screening.status === "insufficient_data" ? (
-        <p className="body-3 text-ink/70">{screening.summary}</p>
       ) : (
         <>
-          <p id="screening-score-source" className="body-6 text-ink/70">{t("parent.profile.estimates")}</p>
-          <dl aria-describedby="screening-score-source" className="grid gap-2 sm:grid-cols-2">
-            {metrics.wcpm_latest != null && (
-              <Metric label={t("parent.metric.speed")}>
-                {metrics.wcpm_latest} <span className="caption-2">{t("parent.profile.wcpm")}</span>
-                {trend && metrics.wcpm_first != null && (
-                  <span className="block caption-2 text-ink/70">{t("parent.metric.speedChange", { from: metrics.wcpm_first, to: metrics.wcpm_latest, trend: t(trend.labelKey) })}</span>
+          {(speedValue != null || profile?.accuracy != null || metrics?.reread_avg_gain != null) && (
+            <>
+              <p id="screening-score-source" className="body-6 text-ink/70">{t("parent.profile.estimates")}</p>
+              <dl aria-describedby="screening-score-source" className="grid gap-2 sm:grid-cols-3">
+                {speedValue != null && (
+                  <Metric label={t("parent.metric.speed")}>
+                    {speedValue} <span className="caption-2">{t("parent.profile.wcpm")}</span>
+                    {trend && metrics?.wcpm_first != null && metrics?.wcpm_latest != null ? (
+                      <span className="block caption-2 text-ink/70">
+                        {t("parent.metric.speedChange", {
+                          from: metrics.wcpm_first,
+                          to: metrics.wcpm_latest,
+                          trend: t(trend.labelKey),
+                        })}
+                      </span>
+                    ) : trend ? (
+                      <span className={`ml-2 inline-flex items-center gap-1 caption-1 ${trend.color}`}>
+                        <trend.Icon className="h-4 w-4" aria-hidden="true" /> {t(trend.labelKey)}
+                      </span>
+                    ) : null}
+                  </Metric>
                 )}
-              </Metric>
-            )}
-            <Metric label={t("parent.metric.reread")}>
-              {metrics.reread_avg_gain != null ? (
-                <>
-                  {metrics.reread_avg_gain >= 0 && "+"}{metrics.reread_avg_gain}{" "}
-                  <span className="caption-2">{t("parent.profile.wcpm")} · {t("parent.metric.texts", { n: metrics.reread_texts })}</span>
-                </>
-              ) : (
-                <span className="body-6 text-ink/70">{t("parent.metric.noReread")}</span>
+                {profile?.accuracy != null && (
+                  <Metric label={t("parent.profile.accuracy")}>{Math.round(profile.accuracy)}%</Metric>
+                )}
+                <Metric label={t("parent.metric.reread")}>
+                  {metrics?.reread_avg_gain != null ? (
+                    <>
+                      {metrics.reread_avg_gain >= 0 && "+"}{metrics.reread_avg_gain}{" "}
+                      <span className="caption-2">{t("parent.profile.wcpm")} · {t("parent.metric.texts", { n: metrics.reread_texts })}</span>
+                    </>
+                  ) : (
+                    <span className="body-6 text-ink/70">{t("parent.metric.noReread")}</span>
+                  )}
+                </Metric>
+              </dl>
+            </>
+          )}
+
+          {profile?.level && (
+            <p className="body-2 text-brand-700">{t(`parent.profile.level.${profile.level}`)}</p>
+          )}
+
+          {!screening ? (
+            <SectionSkeleton label={t("parent.loading.screening")} />
+          ) : screening.status === "insufficient_data" ? (
+            <p className="body-3 text-ink/70">{screening.summary}</p>
+          ) : (
+            <>
+              <div className="space-y-3 rounded-xl bg-brand-50 p-4">
+                <p className="body-3 text-ink">{screening.summary}</p>
+                {screening.strengths.length > 0 && (
+                  <ul className="space-y-2">
+                    {screening.strengths.map((strength, index) => (
+                      <li key={index} className="flex gap-2 body-6 text-ink">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-mint-700" aria-hidden="true" />
+                        {strength}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {screening.concerns.length > 0 && (
+                  <ul className="space-y-2">
+                    {screening.concerns.map((concern, index) => (
+                      <li key={index} className="flex gap-2 body-6 text-ink">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-coral-600" aria-hidden="true" />
+                        {concern}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {screening.recommendations.length > 1 && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {screening.recommendations.slice(1).map((recommendation, index) => (
+                    <RecommendationContent key={index} recommendation={recommendation} />
+                  ))}
+                </div>
               )}
-            </Metric>
-            {metrics.difficult_words.length > 0 && (
-              <Metric label={t("parent.profile.missedWords")}>
-                <span className="body-3">{metrics.difficult_words.map(({ word, sessions }) => `${word} ×${sessions}`).join(", ")}</span>
-              </Metric>
-            )}
-          </dl>
-
-          <div className="space-y-3 rounded-xl bg-brand-50 p-4">
-            <p className="body-3 text-ink">{screening.summary}</p>
-            {screening.strengths.length > 0 && (
-              <ul className="space-y-2">
-                {screening.strengths.map((strength, index) => (
-                  <li key={index} className="flex gap-2 body-6 text-ink">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-mint-700" />
-                    {strength}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {screening.concerns.length > 0 && (
-              <ul className="space-y-2">
-                {screening.concerns.map((concern, index) => (
-                  <li key={index} className="flex gap-2 body-6 text-ink">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-coral-600" />
-                    {concern}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {screening.recommendations.slice(1).map((recommendation, index) => (
-            <RecommendationContent key={index} recommendation={recommendation} />
-          ))}
-          <p className="caption-2 text-ink/70">
-            {t("parent.screening.disclaimer")}
-            {screening.source === "fallback" && ` ${t("parent.screening.auto")}`}
-          </p>
+              <p className="caption-2 text-ink/70">
+                {t("parent.screening.disclaimer")}
+                {screening.source === "fallback" && ` ${t("parent.screening.auto")}`}
+              </p>
+            </>
+          )}
         </>
       )}
     </section>
@@ -236,7 +238,7 @@ function ScreeningDetails({ screening, error }: { screening: Screening | null; e
 }
 
 export default function ParentDashboard({ onLogout }: { onLogout: () => void }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   // Effects below load data once; they read the current t through a ref so a
   // language switch does not refetch.
   const tRef = useRef(t);
@@ -300,7 +302,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
   useEffect(() => {
     if (!overview) return;
     let cancelled = false;
-    void getScreening()
+    void getScreening(lang === "kk" ? "kk" : "ru")
       .then((data) => {
         if (!cancelled) setScreening(data);
       })
@@ -308,7 +310,7 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
         if (!cancelled) setScreeningError(err instanceof ApiError ? err.message : tRef.current("parent.error.screening"));
       });
     return () => { cancelled = true; };
-  }, [overview]);
+  }, [overview, lang]);
 
   const handleLogout = () => {
     clearParentToken();
@@ -395,12 +397,25 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
           <div className="mt-3 flex items-center gap-3">
             <Avatar avatar={overview.avatar} className="h-12 w-12 shrink-0 rounded-xl bg-brand-100" alt="" />
             <div className="min-w-0 break-words">
-              <p className="title-2 text-ink">{overview.name}</p>
-              <p className="caption-2 text-ink/70">@{overview.nick} · {formatCreatedAt(overview.created_at)}</p>
+              <p className="title-2 text-ink">
+                {overview.name === "Ученик" ? t("profile.name.default") : overview.name}
+              </p>
+              <p className="caption-2 text-ink/70">@{overview.nick} · {formatCreatedAt(overview.created_at, lang)}</p>
             </div>
           </div>
         </div>
-        <button type="button" onClick={handleLogout} className={`${control} bg-brand-50 text-brand-700 hover:bg-brand-100`}>{t("parent.logout")}</button>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <LangSwitch />
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className={`${control} gap-2 border border-slate-200 bg-white text-ink hover:bg-brand-50`}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            {t("parent.printReport")}
+          </button>
+          <button type="button" onClick={handleLogout} className={`${control} bg-brand-50 text-brand-700 hover:bg-brand-100`}>{t("parent.logout")}</button>
+        </div>
       </header>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -501,12 +516,48 @@ export default function ParentDashboard({ onLogout }: { onLogout: () => void }) 
         )}
       </section>
 
-      <div className="grid items-start gap-4 md:grid-cols-2">
-        <ReadingProfileDetails profile={profile} error={profileError} />
-        <ScreeningDetails screening={screening} error={screeningError} />
-      </div>
+      <ReadingAndScreeningCard
+        profile={profile}
+        profileError={profileError}
+        screening={screening}
+        screeningError={screeningError}
+      />
 
       <section className={panel}>
+        <h2 className="flex items-center gap-2 heading-6 text-ink">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-mint-700" aria-hidden="true" />
+          {t("parent.lessons.title")}
+        </h2>
+        {overview.completed_lessons && overview.completed_lessons.length > 0 ? (
+          <ul className="space-y-2">
+            {overview.completed_lessons.map((lesson) => (
+              <li
+                key={lesson.adaptation_id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-paper px-4 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="body-4 truncate text-ink">{lesson.title}</p>
+                  <p className="caption-4 text-ink/60">
+                    {formatCreatedAt(lesson.completed_at, lang)} · {lesson.language === "kk" ? "ҚАЗ" : "РУС"}
+                  </p>
+                </div>
+                <span className="button-xsm shrink-0 rounded-full bg-mint-100 px-3 py-1 text-mint-700">
+                  {lesson.total_count > 0
+                    ? t("parent.lessons.score", {
+                        correct: lesson.correct_count,
+                        total: lesson.total_count,
+                      })
+                    : t("parent.lessons.done")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="body-3 text-ink/70">{t("parent.lessons.empty")}</p>
+        )}
+      </section>
+
+      <section className={`${panel} print:hidden`}>
         <h2 className="flex items-center gap-2 heading-6 text-ink">
           <ShieldCheck className="h-5 w-5 shrink-0 text-brand-700" aria-hidden="true" /> {t("parent.section.manage")}
         </h2>

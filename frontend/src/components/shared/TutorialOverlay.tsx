@@ -159,10 +159,6 @@ export default function TutorialOverlay() {
             className="absolute inset-0 bg-cover bg-center"
             style={{ backgroundImage: `url(${ACTIVITY_ART[slide.art]})` }}
           />
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 bg-white/90"
-          />
         </div>
 
         <div className="flex flex-col gap-3 p-6">

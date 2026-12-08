@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class KeyTerm(BaseModel):
@@ -169,12 +169,19 @@ class ReadingSessionCreate(BaseModel):
     trial_number: int | None = Field(default=None, ge=1)
     word_count: int = Field(ge=0)
     correct_words: int = Field(ge=0)
-    missed_words: list[str] = Field(default_factory=list)
+    missed_words: list[str] = Field(default_factory=list, max_length=200)
     duration_ms: int = Field(gt=0)
     assessment_source: Literal["legacy", "speech", "self_report"] = "legacy"
     language: Literal["ru", "kk", "unknown"] = "unknown"
     text_level: Literal["easy", "very_easy", "unknown"] = "unknown"
     client_id: UUID | None = None
+
+    @field_validator("missed_words")
+    @classmethod
+    def _clean_missed_words(cls, value: list[str]) -> list[str]:
+        if len(value) > 200:
+            raise ValueError("missed_words cannot exceed 200 entries")
+        return [w.strip()[:64] for w in value if isinstance(w, str) and w.strip()]
 
     @model_validator(mode="after")
     def _correct_words_cannot_exceed_total(self) -> "ReadingSessionCreate":
@@ -231,7 +238,11 @@ class ReadingProfile(BaseModel):
 class TwistersRequest(BaseModel):
     """POST /api/speech/twisters — generate tongue twisters for a target sound."""
 
-    sound: str = Field(min_length=1, max_length=3)
+    sound: str = Field(
+        min_length=1,
+        max_length=3,
+        pattern=r"^[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]{1,3}$",
+    )
     language: str = Field(default="ru")  # "kk" | "ru"
 
 

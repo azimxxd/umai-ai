@@ -1,4 +1,5 @@
 /** API client and types mirroring the FastAPI Pydantic schemas. */
+import { getNetworkErrorMessage, getServerErrorMessage } from "./i18n";
 
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -117,14 +118,11 @@ export async function adaptImage(
       headers,
     });
   } catch {
-    throw new ApiError(
-      "Сервер недоступен. Проверьте, что backend запущен на " + API_URL,
-      0,
-    );
+    throw new ApiError(getNetworkErrorMessage(), 0);
   }
 
   if (!response.ok) {
-    let detail = `Ошибка сервера (${response.status})`;
+    let detail = getServerErrorMessage(response.status);
     try {
       const body = (await response.json()) as { detail?: string };
       if (body.detail) detail = body.detail;
@@ -177,14 +175,11 @@ async function postPageForm<T>(
   try {
     response = await fetch(`${API_URL}${path}`, { method: "POST", body, headers });
   } catch {
-    throw new ApiError(
-      "Сервер недоступен. Проверьте, что backend запущен на " + API_URL,
-      0,
-    );
+    throw new ApiError(getNetworkErrorMessage(), 0);
   }
 
   if (!response.ok) {
-    let detail = `Ошибка сервера (${response.status})`;
+    let detail = getServerErrorMessage(response.status);
     try {
       const body = (await response.json()) as { detail?: string };
       if (body.detail) detail = body.detail;
@@ -208,14 +203,11 @@ export async function getReadingProfile(token: string): Promise<ReadingProfile> 
   try {
     response = await fetch(`${API_URL}/api/reading-profile`, { headers });
   } catch {
-    throw new ApiError(
-      "Сервер недоступен. Проверьте, что backend запущен на " + API_URL,
-      0,
-    );
+    throw new ApiError(getNetworkErrorMessage(), 0);
   }
 
   if (!response.ok) {
-    let detail = `Ошибка сервера (${response.status})`;
+    let detail = getServerErrorMessage(response.status);
     try {
       const body = (await response.json()) as { detail?: string };
       if (body.detail) detail = body.detail;

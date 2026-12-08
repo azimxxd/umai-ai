@@ -15,7 +15,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY config.py main.py schemas.py db.py models.py auth.py auth_schemas.py parent.py parent_schemas.py ./
 COPY backup_db.py ./
 COPY services/ ./services/
+COPY demo/ ./demo/
 
 EXPOSE 8000
 
-CMD uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips="*"
+CMD uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips="${FORWARDED_ALLOW_IPS:-127.0.0.1}"

@@ -23,12 +23,12 @@ export default function BottomNav() {
        * bottom offset) plus the safe-area inset for notched devices. */}
       <div
         aria-hidden="true"
-        className="h-24"
+        className="h-24 print:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       />
       <nav
         aria-label={t("nav.aria")}
-        className="fixed left-1/2 z-50 flex -translate-x-1/2 gap-1 rounded-3xl bg-white/90 p-2 shadow-clay backdrop-blur-md"
+        className="fixed left-1/2 z-50 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 gap-1 rounded-3xl bg-white/90 p-2 shadow-clay backdrop-blur-md print:hidden"
         style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}
       >
         {ITEMS.map(({ href, label, icon: Icon }) => {
@@ -38,7 +38,7 @@ export default function BottomNav() {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`button-xsm flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2 transition active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+              className={`button-xsm flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-2xl px-2.5 py-2 text-[11px] leading-tight transition active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 sm:px-3 sm:text-xs ${
                 active
                   ? "bg-brand-50 text-brand-700"
                   : "text-ink/60 hover:bg-paper hover:text-ink"

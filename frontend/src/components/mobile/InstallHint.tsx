@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Download, Share, X } from "@/components/icons";
+import { useLang } from "@/lib/i18n";
 import { isNative } from "@/lib/platform";
 
 const DISMISSED_KEY = "umai.installHintDismissed";
@@ -50,6 +51,7 @@ function dismiss(): void {
  * when already running standalone, or once the user has dismissed it.
  */
 export default function InstallHint() {
+  const { t } = useLang();
   const [visible, setVisible] = useState(false);
   const [iosHint, setIosHint] = useState(false);
   const [deferredPrompt, setDeferredPrompt] =
@@ -100,12 +102,12 @@ export default function InstallHint() {
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold text-ink">
-          Установи Umai.AI на телефон
+          {t("install.title")}
         </p>
         {iosHint ? (
           <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-ink/60">
             <Share className="h-3.5 w-3.5" aria-hidden="true" />
-            Поделиться → «На экран &quot;Домой&quot;»
+            {t("install.ios")}
           </p>
         ) : (
           <button
@@ -113,14 +115,14 @@ export default function InstallHint() {
             onClick={handleInstall}
             className="mt-1 text-xs font-bold text-brand-600 underline underline-offset-2"
           >
-            Установить
+            {t("install.cta")}
           </button>
         )}
       </div>
       <button
         type="button"
         onClick={handleDismiss}
-        aria-label="Скрыть подсказку"
+        aria-label={t("install.dismiss")}
         className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-2 text-ink/60 transition hover:bg-ink/5 hover:text-ink/70"
       >
         <X className="h-4 w-4" aria-hidden="true" />

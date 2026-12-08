@@ -236,6 +236,13 @@ def build_drill_items(
         }
 
     def phrase_for(raw: object, word: str) -> str:
+        if isinstance(raw, str):
+            candidate = " ".join(raw.split())
+            if candidate and len(candidate) <= 160:
+                norm_word = _normalize_word(word)
+                candidate_words = {_normalize_word(tok) for tok in _WORD_RE.findall(candidate)}
+                if norm_word and norm_word in candidate_words:
+                    return candidate
         if source_text:
             return _source_phrase(source_text, word, language)
         return _phrase_from(raw, word, language)
@@ -307,7 +314,9 @@ async def build_word_drill(
     key_terms: list[KeyTerm] | None = None,
     missed_words: list[str] | None = None,
 ) -> WordDrillResponse:
-    candidates = pick_hard_words(text, language, key_terms, missed_words=missed_words)
+    candidates = pick_hard_words(
+        text, language, key_terms, limit=12, missed_words=missed_words
+    )
     if not candidates:
         return WordDrillResponse(words=[])
 

@@ -38,10 +38,11 @@ _VISION_OCR_PROMPT = """\
 You are extracting the reading text from a photo of a school textbook (one page or a two-page spread) from Kazakhstan (Russian and/or Kazakh Cyrillic) for a child reading assistant.
 Layout filtering rules:
 - If the image contains a connected reading passage (textbook paragraph, story, or article, including one continuing from the left page to the right page), transcribe ONLY that connected reading passage in natural reading order (plus its title/author attribution if printed with it).
+- For two-page spreads: always check whether the text at the top of the right page begins mid-sentence (for example, with a lowercase letter). If so, scan the bottom of the left page for the opening sentence(s) of that same passage and include them first so the passage starts cleanly from the beginning.
 - Omit page chrome and unrelated task clutter: standalone page numbers, running headers/footers, QR codes, rubric tags (e.g. ОҚЫЛЫМ, ТЫҢДАЛЫМ, АЙТЫЛЫМ, ЖАЗЫЛЫМ, МӘТІНМЕН ЖҰМЫС), matching/fill-in tables, and separate listening/speaking exercise lists.
 - ONLY if the image has NO connected reading passage at all (pure worksheet/exercises), transcribe the main exercise text without page numbers or headers/footers.
 Accuracy rules:
-- Preserve exact spelling, numbers, dates, names, and Kazakh Cyrillic letters (ә, ғ, қ, ң, ө, ұ, ү, һ, і).
+- Preserve exact spelling, numbers, dates, names, and Kazakh Cyrillic letters (ә, ғ, қ, ң, ө, ұ, ү, һ, і). Never substitute Latin lookalike characters inside Cyrillic words.
 - Keep natural paragraph breaks (blank line between paragraphs) and seamlessly join sentences that wrap across columns or pages.
 - NEVER invent, guess, extrapolate, or continue text beyond what is visibly printed.
 - Stop immediately after the last printed word of the extracted passage.
@@ -227,15 +228,15 @@ def is_vision_configured(settings: Settings | None = None) -> bool:
     return cfg.ocr_provider != "tesseract" and _resolve_vision_config(cfg) is not None
 
 
-def _encode_vision_jpeg(image: Image.Image) -> bytes:
+def _encode_vision_jpeg(image: Image.Image, *, min_long_edge: int = _VISION_MIN_LONG_EDGE) -> bytes:
     img = image.copy()
     if img.mode != "RGB":
         img = img.convert("RGB")
     long_edge = max(img.size)
     if long_edge > _VISION_MAX_DIMENSION:
         img.thumbnail((_VISION_MAX_DIMENSION, _VISION_MAX_DIMENSION), Image.Resampling.LANCZOS)
-    elif 0 < long_edge < _VISION_MIN_LONG_EDGE:
-        scale = _VISION_MIN_LONG_EDGE / long_edge
+    elif 0 < long_edge < min_long_edge:
+        scale = min_long_edge / long_edge
         new_size = (int(img.width * scale), int(img.height * scale))
         img = img.resize(new_size, Image.Resampling.LANCZOS)
     out = io.BytesIO()
@@ -258,15 +259,47 @@ def _prepare_vision_pages(image_bytes: bytes, *, split_spread: bool = True) -> l
         image = image.convert("RGB")
 
     width, height = image.size
-    if split_spread and height > 0 and width > height * _SPREAD_ASPECT_RATIO:
+    is_wide = height > 0 and width > height * _SPREAD_ASPECT_RATIO
+    if split_spread and is_wide:
         left = image.crop((0, 0, int(width * 0.51), height))
         right = image.crop((int(width * 0.49), 0, width, height))
         logger.info("Vision OCR detected wide spread (%dx%d) — splitting into 2 pages", width, height)
         return [_encode_vision_jpeg(left), _encode_vision_jpeg(right)]
 
-    return [_encode_vision_jpeg(image)]
+    min_edge = _VISION_MAX_DIMENSION if is_wide else _VISION_MIN_LONG_EDGE
+    return [_encode_vision_jpeg(image, min_long_edge=min_edge)]
 
 
+_LEFT_OPENING_PROMPT = """\
+You are looking at the LEFT page of a two-page school textbook spread (Russian and/or Kazakh Cyrillic).
+The reading passage on the right page begins mid-sentence with:
+"{continuation}"
+
+If the opening sentence(s) of that exact same reading passage appear at the bottom of this left page, transcribe ONLY those opening sentence(s) verbatim (skip exercises, tables, headers, footers, rubric tags, and page numbers).
+If the left page does NOT contain the opening of that passage, return an empty string.
+Do NOT repeat the continuation from the right page. Do NOT invent text or wrap output in markdown."""
+
+
+def _first_alpha_is_lower(text: str) -> bool:
+    for ch in text:
+        if ch.isalpha():
+            return ch.islower()
+    return False
+
+
+def _crop_left_spread_half(image_bytes: bytes) -> bytes | None:
+    try:
+        image = Image.open(io.BytesIO(image_bytes))
+    except Exception:
+        return None
+    image = ImageOps.exif_transpose(image)
+    if image.mode != "RGB":
+        image = image.convert("RGB")
+    width, height = image.size
+    if height <= 0 or width <= height * _SPREAD_ASPECT_RATIO:
+        return None
+    left = image.crop((0, 0, int(width * 0.51), height))
+    return _encode_vision_jpeg(left)
 def _prepare_vision_jpeg(image_bytes: bytes) -> bytes:
     """Single-image JPEG preparation helper (kept for backwards compatibility)."""
     return _prepare_vision_pages(image_bytes)[0]
@@ -287,6 +320,7 @@ async def _transcribe_vision_page(
     use_freq_penalty: bool = True,
     use_low_reasoning: bool = False,
     allow_rate_limit_wait: bool = True,
+    prompt: str = _VISION_OCR_PROMPT,
 ) -> tuple[str, int, bool]:
     from openai import BadRequestError, RateLimitError
 
@@ -295,7 +329,7 @@ async def _transcribe_vision_page(
         {
             "role": "user",
             "content": [
-                {"type": "text", "text": _VISION_OCR_PROMPT},
+                {"type": "text", "text": prompt},
                 {
                     "type": "image_url",
                     "image_url": {"url": f"data:image/jpeg;base64,{b64}"},
@@ -440,6 +474,36 @@ async def _extract_text_vision(image_bytes: bytes) -> str:
             if cleaned_page:
                 extracted_pages.append(cleaned_page)
         combined = _join_spread_pages(extracted_pages)
+        # Universal cross-spine recovery: if an unsplit 2-page spread begins mid-sentence
+        # (first alphabetic char is lowercase), check the left page once for its opening lines.
+        if is_gemini and len(pages) == 1 and combined and _first_alpha_is_lower(combined):
+            left_jpeg = await asyncio.to_thread(_crop_left_spread_half, image_bytes)
+            if left_jpeg is not None:
+                snippet = " ".join(combined[:90].split())
+                opening_prompt = _LEFT_OPENING_PROMPT.format(continuation=snippet)
+                for m_idx, active_model in enumerate(model_candidates):
+                    try:
+                        opening_raw, _, _ = await _transcribe_vision_page(
+                            client,
+                            active_model,
+                            left_jpeg,
+                            max_tokens=1024,
+                            use_freq_penalty=False,
+                            use_low_reasoning=True,
+                            allow_rate_limit_wait=False,
+                            prompt=opening_prompt,
+                        )
+                        opening_clean, _ = _detect_and_trim_repetition_loop(opening_raw)
+                        if opening_clean and not _first_alpha_is_lower(opening_clean):
+                            logger.info(
+                                "Vision OCR recovered cross-spine opening (%d chars) from left page",
+                                len(opening_clean),
+                            )
+                            combined = _join_spread_pages([opening_clean, combined])
+                        break
+                    except Exception as exc:
+                        if m_idx == len(model_candidates) - 1:
+                            logger.debug("Left-page opening recovery skipped: %s", exc)
         combined, was_trimmed_all = _detect_and_trim_repetition_loop(combined)
         if was_trimmed_all:
             logger.warning("Vision OCR combined spread trimmed cross-page repetition loop")

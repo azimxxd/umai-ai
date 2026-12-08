@@ -62,7 +62,7 @@ export default function NextActivityCard({
           <Icon className="h-6 w-6" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="caption-3 block uppercase tracking-wide text-brand-600">
+          <span className="caption-3 block text-brand-600">
             {t("home.next.label")}
           </span>
           <span className="body-1 block text-ink">

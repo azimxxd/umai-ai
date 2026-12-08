@@ -369,7 +369,7 @@ export default function ResultTabs({
             </button>
             {result.questions && result.questions.length > 0 ? (
               <div className="flex flex-col gap-4">
-                <p className="text-sm font-bold uppercase tracking-wide text-ink/60">
+                <p className="body-4 text-ink/60">
                   {t("result.q.title")}
                 </p>
                 {result.questions.map((q, i) => (

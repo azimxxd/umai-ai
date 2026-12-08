@@ -169,7 +169,7 @@ export default function MobileHome() {
             aria-label={t("home.task.aria")}
             className="rounded-3xl bg-white p-6 shadow-clay-soft"
           >
-            <p className="caption-3 mb-2 flex items-center gap-2 uppercase tracking-wide text-coral-600">
+            <p className="caption-3 mb-2 flex items-center gap-2 text-coral-600">
               <CalendarHeart className="h-4 w-4" aria-hidden="true" />
               {t("home.task.label")}
             </p>

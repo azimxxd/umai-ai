@@ -81,7 +81,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
         <div className="flex flex-col gap-3">
           {/* Mini growth path — same visual metaphor as Home, just compact. */}
           <div className="rounded-2xl bg-paper p-4">
-            <p className="caption-3 mb-3 uppercase tracking-wide text-ink/60">
+            <p className="caption-3 mb-3 text-ink/60">
               {t("nav.level")}
             </p>
             <ProgressPath stats={sidebarStats} variant="compact" />

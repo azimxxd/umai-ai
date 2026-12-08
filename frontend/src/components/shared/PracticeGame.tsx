@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Layers, RotateCcw, Sparkles, Volume2 } from "@/components/icons";
 import { API_URL, ApiError, type Flashcard } from "@/lib/api";
 import { getHistory, recordFlip, type HistoryEntry } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
 import { postTTS } from "@/lib/reading";
-import Celebration from "@/components/shared/Celebration";
+import GameResult from "./GameResult";
+import { FlipCardButton } from "./FlipCard";
 
 interface QueueCard {
   /** Stable key: index into the deduped source list, not the queue position. */
@@ -52,9 +53,8 @@ function collectFlashcards(history: HistoryEntry[]): QueueCard[] {
 type VoiceState = "idle" | "loading" | "ready" | "error" | "guest";
 
 export default function PracticeGame() {
-  const [history] = useState<HistoryEntry[] | null>(() =>
-    typeof window === "undefined" ? null : getHistory(),
-  );
+  const [history, setHistory] = useState<HistoryEntry[] | null>(null);
+  useEffect(() => setHistory(getHistory()), []);
   const allCards = useMemo(
     () => (history ? collectFlashcards(history) : []),
     [history],
@@ -166,14 +166,15 @@ export default function PracticeGame() {
     }
   };
 
-  // ---------- loading ----------
-  if (history === null) {
+  if (history === null || (total > 0 && !current && !finished)) {
     return (
       <div
-        className="mx-auto flex max-w-xl flex-1 items-center justify-center p-6"
+        className="space-y-4 rounded-blob bg-white p-4 sm:p-6"
         aria-busy="true"
       >
-        <div className="h-56 w-full animate-pulse rounded-blob bg-brand-100" />
+        <div aria-hidden="true" className="h-3 w-24 rounded bg-brand-100" />
+        <div aria-hidden="true" className="h-48 w-full rounded-2xl bg-brand-50" />
+        <div aria-hidden="true" className="h-12 rounded-xl bg-brand-100" />
       </div>
     );
   }
@@ -181,20 +182,20 @@ export default function PracticeGame() {
   // ---------- empty state ----------
   if (total === 0) {
     return (
-      <div className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-        <div className="animate-float rounded-blob bg-sunny-400 p-6 shadow-clay-sunny">
-          <Layers className="h-10 w-10 text-ink-fixed" aria-hidden="true" />
+      <div className="flex flex-col items-center gap-4 rounded-blob bg-white p-6 sm:p-10 text-center">
+        <div className="rounded-blob bg-sunny-100 p-6 shadow-clay-soft">
+          <Layers className="h-10 w-10 text-ink" aria-hidden="true" />
         </div>
-        <p className="text-xl font-bold text-ink/80">
+        <h2 className="heading-5 text-ink">
           Пока нечего повторять
-        </p>
-        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
-          Сначала адаптируй страницу учебника — и здесь появятся карточки для
+        </h2>
+        <p className="max-w-xs body-3 text-ink/70">
+          Сначала адаптируй страницу учебника. Тогда здесь появятся карточки для
           тренировки.
         </p>
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-2 rounded-2xl bg-brand-400 px-6 py-3 text-base font-bold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 button-md text-white shadow-clay motion-safe:transition-transform hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98] hover:bg-brand-600"
         >
           <Sparkles className="h-5 w-5" aria-hidden="true" />
           Сначала адаптируй страницу
@@ -206,46 +207,19 @@ export default function PracticeGame() {
   // ---------- finish screen ----------
   if (finished) {
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
-        <div className="relative w-full overflow-hidden rounded-blob bg-brand-400 p-8 shadow-clay">
-          <Celebration />
-          <p className="text-5xl">🏆</p>
-          <p className="mt-3 text-2xl font-bold text-white">Готово!</p>
-          <p className="mt-2 text-lg font-bold text-white/90">
-            {firstTryCorrect.size} из {total} с первого раза
-          </p>
-        </div>
-        <div className="flex w-full flex-col gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={startRun}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-mint-400 px-6 py-4 text-base font-bold text-white shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-          >
-            <RotateCcw className="h-5 w-5" aria-hidden="true" />
-            Ещё раз
-          </button>
-          <Link
-            href="/cards"
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-6 py-4 text-base font-bold text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-          >
-            Назад
-          </Link>
-        </div>
-      </div>
+      <GameResult
+        onRepeat={startRun}
+        exitHref="/cards"
+        labels={{
+          title: "Готово",
+          body: `${firstTryCorrect.size} из ${total} с первого раза`,
+        }}
+      />
     );
   }
 
   // ---------- active run ----------
-  if (!current) {
-    return (
-      <div
-        className="mx-auto flex max-w-xl flex-1 items-center justify-center p-6"
-        aria-busy="true"
-      >
-        <div className="h-56 w-full animate-pulse rounded-blob bg-brand-100" />
-      </div>
-    );
-  }
+  if (!current) return null;
 
   const progressPct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
   const voiceDisabled = voiceState === "loading";
@@ -257,103 +231,57 @@ export default function PracticeGame() {
         : "Озвучить вопрос";
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 p-4 sm:p-6">
-      {/* ---------- progress ---------- */}
-      <div>
-        <div className="mb-2 flex items-center justify-between text-sm font-bold text-ink/60">
-          <span>Осталось {uniqueRemaining} из {total}</span>
-          <span>{progressPct}%</span>
-        </div>
+    <section className="flex flex-col gap-4 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6">
+      <div className="space-y-2">
+        <p className="caption-1 text-ink/70" aria-live="polite">Осталось {uniqueRemaining} из {total}</p>
         <div
           role="progressbar"
-          aria-valuenow={progressPct}
-          aria-valuemin={0}
-          aria-valuemax={100}
+          aria-valuenow={doneCount}
+          aria-valuemax={total}
           aria-label="Прогресс повторения"
-          className="h-3 w-full overflow-hidden rounded-full bg-white shadow-clay-soft"
+          className="h-2 overflow-hidden rounded-full bg-brand-100"
         >
-          <div
-            className="h-full rounded-full bg-mint-400 transition-all duration-500"
-            style={{ width: `${progressPct}%` }}
-          />
+          <div className="h-full rounded-full bg-brand-500" style={{ width: `${progressPct}%` }} />
         </div>
       </div>
 
-      {/* ---------- card ---------- */}
-      <div className="relative flex flex-1 flex-col items-center justify-center gap-5 py-4">
-        <button
-          type="button"
-          onClick={playVoice}
-          disabled={voiceDisabled}
-          title={voiceTitle}
-          aria-label={voiceTitle}
-          className={`absolute right-0 top-0 z-10 rounded-2xl p-3 shadow-clay-soft transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-            voiceState === "guest"
-              ? "cursor-not-allowed bg-white/60 text-ink/60"
-              : "bg-white text-brand-600 hover:scale-110"
-          } ${voiceDisabled ? "animate-pulse" : ""}`}
-        >
-          <Volume2 className="h-5 w-5" aria-hidden="true" />
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={flipped}
-          aria-label={`Карточка: ${flipped ? "ответ" : "вопрос"}. Нажмите, чтобы перевернуть.`}
-          onClick={handleFlip}
-          className={`flip-card h-64 w-full max-w-md text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-            flipped ? "flipped" : ""
-          }`}
-        >
-          <div className="flip-card-inner relative h-full w-full">
-            <div className="flip-card-face absolute inset-0 flex flex-col justify-between rounded-blob bg-brand-400 p-6 shadow-clay">
-              <p className="text-xs font-bold uppercase tracking-widest text-white/90">
-                Вопрос
-              </p>
-              <p className="text-xl font-bold leading-snug text-white">
-                {current.question}
-              </p>
-              <p className="text-xs font-bold text-white/90">
-                Нажми, чтобы увидеть ответ
-              </p>
-            </div>
-            <div className="flip-card-face flip-card-back absolute inset-0 flex flex-col justify-between rounded-blob bg-sunny-400 p-6 shadow-clay-sunny">
-              <p className="text-xs font-bold uppercase tracking-widest text-ink-fixed/60">
-                Ответ
-              </p>
-              <p className="text-xl font-bold leading-snug text-ink-fixed">
-                {current.answer}
-              </p>
-              <p className="text-xs font-bold text-ink-fixed/60">
-                Нажми, чтобы вернуться
-              </p>
-            </div>
-          </div>
-        </button>
-
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-        <audio ref={audioRef} className="hidden" />
+      <div className="rounded-2xl border border-brand-200 p-2">
+        <FlipCardButton card={current} flipped={flipped} onFlip={handleFlip} />
       </div>
+      <button
+        type="button"
+        onClick={playVoice}
+        disabled={voiceDisabled}
+        aria-busy={voiceDisabled}
+        className="flex min-h-12 items-center justify-center gap-2 self-center rounded-xl bg-sky-50 px-4 py-2 button-md text-ink motion-safe:transition-transform hover:bg-sky-100 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <Volume2 className="h-5 w-5 shrink-0" />
+        Озвучить вопрос
+      </button>
+      {(voiceState === "guest" || voiceState === "error") && (
+        <p role="status" className="body-6 text-center text-ink/70">{voiceTitle}</p>
+      )}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <audio ref={audioRef} className="hidden" />
 
-      {/* ---------- answer buttons ---------- */}
-      <div className="flex gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
           onClick={() => advance(false)}
-          className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-4 text-base font-bold text-ink shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-50 px-3 py-2 button-md text-brand-700 motion-safe:transition-transform hover:bg-brand-100 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
-          <RotateCcw className="h-5 w-5" aria-hidden="true" />
+          <RotateCcw className="h-5 w-5 shrink-0" />
           Ещё раз
         </button>
         <button
           type="button"
           onClick={() => advance(true)}
-          className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-mint-400 px-4 py-4 text-base font-bold text-white shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-500 px-3 py-2 button-md text-white motion-safe:transition-transform hover:bg-brand-600 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
-          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
           Знаю
         </button>
       </div>
-    </div>
+    </section>
   );
 }

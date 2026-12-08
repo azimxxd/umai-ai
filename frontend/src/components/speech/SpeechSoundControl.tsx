@@ -40,8 +40,9 @@ export default function SpeechSoundControl({ children }: { children: ReactNode }
 
   if (!ready) {
     return (
-      <div className="flex items-center justify-center p-6" aria-busy="true">
-        <div className="h-10 w-10 animate-pulse rounded-blob bg-brand-100" />
+      <div className="space-y-3 rounded-2xl bg-white p-4" aria-busy="true">
+        <div aria-hidden="true" className="h-3 w-24 rounded bg-brand-100" />
+        <div aria-hidden="true" className="h-12 rounded-xl bg-brand-50" />
       </div>
     );
   }
@@ -52,10 +53,10 @@ export default function SpeechSoundControl({ children }: { children: ReactNode }
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3 rounded-2xl bg-coral-50/70 px-4 py-3">
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-50/70 px-4 py-3">
         <div className="min-w-0">
-          <p className="text-label font-bold text-ink">{t("speech.settings.title")}</p>
-          <p className="truncate text-utility font-semibold text-ink/60">
+          <p className="title-3 text-ink">{t("speech.settings.title")}</p>
+          <p className="truncate caption-3 text-ink/60">
             {sounds.length > 0 ? sounds.join(", ") : t("speech.settings.empty")}
           </p>
         </div>
@@ -63,7 +64,7 @@ export default function SpeechSoundControl({ children }: { children: ReactNode }
           type="button"
           onClick={() => setEditing(true)}
           aria-label={t("speech.settings.change")}
-          className="shrink-0 rounded-2xl bg-white p-2.5 text-coral-500 shadow-clay-soft transition hover:bg-coral-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white text-brand-600 shadow-clay-soft motion-safe:transition-transform hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
         >
           <Settings2 className="h-5 w-5" aria-hidden="true" />
         </button>

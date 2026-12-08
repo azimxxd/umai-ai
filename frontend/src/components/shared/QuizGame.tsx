@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Sparkles, Star, Trophy } from "@/components/icons";
+import { Check, Sparkles, X } from "@/components/icons";
 import type { KeyTerm } from "@/lib/api";
 import { getHistory } from "@/lib/profile";
 import { recordActivity } from "@/lib/activity";
 import { useProfileTick } from "@/lib/useProfileSync";
-import Celebration from "@/components/shared/Celebration";
+import GameResult from "./GameResult";
 
 const MIN_TERMS = 4;
 const MAX_QUESTIONS = 10;
@@ -140,10 +140,12 @@ export default function QuizGame() {
   if (history === null) {
     return (
       <div
-        className="flex flex-1 items-center justify-center p-10"
+        className="space-y-4 rounded-blob bg-white p-4 sm:p-6"
         aria-busy="true"
       >
-        <div className="h-16 w-16 animate-pulse rounded-blob bg-brand-100" />
+        <div aria-hidden="true" className="h-3 w-24 rounded bg-brand-100" />
+        <div aria-hidden="true" className="h-24 rounded-2xl bg-brand-100" />
+        {[0, 1, 2].map((i) => <div key={i} aria-hidden="true" className="h-12 rounded-xl bg-brand-50" />)}
       </div>
     );
   }
@@ -153,21 +155,21 @@ export default function QuizGame() {
     return (
       <section
         aria-label="Недостаточно терминов"
-        className="flex flex-1 flex-col items-center justify-center gap-4 rounded-blob bg-white p-10 text-center shadow-clay-soft"
+        className="flex flex-col items-center gap-4 rounded-blob bg-white p-6 sm:p-10 text-center shadow-clay-soft"
       >
-        <div className="animate-float rounded-blob bg-sunny-400 p-5 shadow-clay-sunny">
-          <Sparkles className="h-9 w-9 text-ink-fixed" aria-hidden="true" />
+        <div className="rounded-blob bg-sunny-100 p-6 shadow-clay-soft">
+          <Sparkles className="h-8 w-8 text-ink" aria-hidden="true" />
         </div>
-        <p className="text-lg font-bold text-ink/80">
+        <h2 className="heading-5 text-ink">
           Пока маловато слов для квиза
-        </p>
-        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
+        </h2>
+        <p className="max-w-xs body-3 text-ink/70">
           Сначала адаптируй страницу — квиз соберётся из терминов твоего
           словаря.
         </p>
         <Link
           href="/dashboard"
-          className="inline-flex items-center gap-2 rounded-2xl bg-brand-400 px-6 py-3 text-base font-bold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 button-md text-white shadow-clay motion-safe:transition-transform hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98] hover:bg-brand-600"
         >
           <Sparkles className="h-5 w-5" aria-hidden="true" />
           Сначала адаптируй страницу
@@ -179,65 +181,21 @@ export default function QuizGame() {
   // ---------- Finish screen ----------
   if (finished) {
     return (
-      <section
-        aria-label="Результат квиза"
-        className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
-      >
-        <Celebration active={stars >= 2} />
-        <div className="rounded-blob bg-sunny-400 p-5 shadow-clay-sunny">
-          <Trophy className="h-10 w-10 text-ink-fixed" aria-hidden="true" />
-        </div>
-        <div
-          className="flex items-center gap-2"
-          role="img"
-          aria-label={`${stars} из 3 звёзд`}
-        >
-          {[1, 2, 3].map((n) => (
-            <Star
-              key={n}
-              className={`h-10 w-10 ${
-                n <= stars
-                  ? "fill-sunny-400 text-sunny-500"
-                  : "fill-slate-200 text-slate-200"
-              }`}
-              aria-hidden="true"
-            />
-          ))}
-        </div>
-        <p className="text-2xl font-bold text-ink">
-          {correctCount} из {round.length}
-        </p>
-        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
-          {stars === 3
-            ? "Отлично! Ты настоящий знаток!"
-            : stars === 2
-              ? "Хороший результат, продолжай в том же духе!"
-              : stars === 1
-                ? "Неплохое начало, попробуй ещё раз!"
-                : "Не расстраивайся, повтори словарь и попробуй снова!"}
-        </p>
-        <div className="flex w-full flex-col gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={() => setRoundKey((k) => k + 1)}
-            className="flex-1 rounded-2xl bg-brand-400 px-6 py-3 text-base font-bold text-white shadow-clay transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-          >
-            Ещё раз
-          </button>
-          <Link
-            href="/cards"
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-          >
-            Назад
-          </Link>
-        </div>
-      </section>
+      <GameResult
+        stars={stars}
+        onRepeat={() => setRoundKey((k) => k + 1)}
+        exitHref="/cards"
+        labels={{
+          title: `${correctCount} из ${round.length}`,
+          body: stars === 0 ? "Повтори словарь и попробуй снова" : undefined,
+        }}
+      />
     );
   }
 
   // ---------- Question screen ----------
   const question = round[step];
-  const progressPct = Math.round((step / round.length) * 100);
+  const progressLabel = `Вопрос ${step + 1} из ${round.length}`;
 
   function handleAnswer(option: string) {
     if (feedback) return; // already answered, waiting for "next"
@@ -258,113 +216,53 @@ export default function QuizGame() {
   }
 
   return (
-    <section
-      aria-label="Квиз"
-      className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
-    >
-      {/* ---------- Progress ---------- */}
-      <div>
-        <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-ink/60">
-          <span>
-            Вопрос {step + 1} из {round.length}
-          </span>
-          <span>
-            {correctCount} <Star className="inline h-3 w-3 fill-sunny-400 text-sunny-500" aria-hidden="true" />
-          </span>
-        </div>
-        <div className="h-2.5 w-full overflow-hidden rounded-full bg-brand-50">
-          <div
-            className="h-full rounded-full bg-brand-400 transition-all duration-300"
-            style={{ width: `${progressPct}%` }}
-          />
+    <section aria-label="Квиз" className="flex flex-col gap-4 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6">
+      <div className="space-y-2">
+        <p className="caption-1 text-ink/70" aria-live="polite">{progressLabel}</p>
+        <div
+          role="progressbar"
+          aria-label={progressLabel}
+          aria-valuenow={step}
+          aria-valuemax={round.length}
+          className="h-2 overflow-hidden rounded-full bg-brand-100"
+        >
+          <div className="h-full rounded-full bg-brand-500" style={{ width: `${(step / round.length) * 100}%` }} />
         </div>
       </div>
 
-      {/* ---------- Term ---------- */}
-      <div className="flex flex-col items-center gap-2 rounded-blob bg-brand-400 px-6 py-8 text-center shadow-clay">
-        <p className="text-xs font-bold uppercase tracking-widest text-white/90">
-          Что означает это слово?
-        </p>
-        <p className="text-3xl font-bold leading-snug text-white">
-          {question.term}
-        </p>
+      <div className="space-y-2 rounded-2xl bg-brand-50 p-4 text-center sm:p-6">
+        <p className="body-3 text-ink/70">Что означает это слово?</p>
+        <h2 className="heading-4 break-words text-ink">{question.term}</h2>
       </div>
 
-      {/* ---------- Options ---------- */}
       <div className="flex flex-col gap-3">
-        {question.options.map((option) => {
-          const isChosen = feedback?.chosen === option;
-          const isCorrectOption = option === question.correctExplanation;
-          let stateClass =
-            "bg-slate-50 text-ink/80 hover:bg-brand-50 focus-visible:ring-4 focus-visible:ring-brand-300";
-          if (feedback) {
-            if (isChosen && feedback.correct) {
-              stateClass = "quiz-pulse-correct bg-mint-100 text-ink ring-2 ring-mint-500";
-            } else if (isChosen && !feedback.correct) {
-              stateClass = "quiz-shake bg-red-50 text-ink ring-2 ring-red-400";
-            } else if (isCorrectOption) {
-              stateClass = "bg-mint-100 text-ink ring-2 ring-mint-500";
-            } else {
-              stateClass = "bg-slate-50 text-ink/60";
-            }
-          }
+        {question.options.map((option, index) => {
+          const isCorrect = !!feedback && option === question.correctExplanation;
+          const isIncorrect = feedback?.chosen === option && !feedback.correct;
+          const stateClass = isCorrect
+            ? "border-mint-400 bg-mint-50 text-mint-700"
+            : isIncorrect
+              ? "border-coral-300 bg-coral-50 text-coral-600"
+              : "border-brand-200 bg-white text-ink enabled:hover:bg-brand-50";
+
           return (
             <button
-              key={option}
+              key={index}
               type="button"
               disabled={!!feedback}
               onClick={() => handleAnswer(option)}
-              className={`rounded-2xl px-5 py-4 text-left text-base font-bold leading-snug shadow-clay-soft transition focus:outline-none ${stateClass}`}
+              className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left button-md motion-safe:transition-transform motion-safe:enabled:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${stateClass}`}
             >
-              {option}
+              <span className="min-w-0 break-words">{option}</span>
+              {isCorrect && <Check className="h-5 w-5 shrink-0" />}
+              {isIncorrect && <X className="h-5 w-5 shrink-0" />}
             </button>
           );
         })}
+        <p role="status" className="sr-only">
+          {feedback && (feedback.correct ? "Верно" : question.correctExplanation)}
+        </p>
       </div>
-
-      <style jsx>{`
-        .quiz-shake {
-          animation: quiz-shake-kf 420ms ease-in-out;
-        }
-        @keyframes quiz-shake-kf {
-          0%,
-          100% {
-            transform: translateX(0);
-          }
-          20% {
-            transform: translateX(-8px);
-          }
-          40% {
-            transform: translateX(8px);
-          }
-          60% {
-            transform: translateX(-6px);
-          }
-          80% {
-            transform: translateX(6px);
-          }
-        }
-        .quiz-pulse-correct {
-          animation: quiz-pulse-kf 420ms ease-in-out;
-        }
-        @keyframes quiz-pulse-kf {
-          0% {
-            transform: scale(1);
-          }
-          40% {
-            transform: scale(1.04);
-          }
-          100% {
-            transform: scale(1);
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .quiz-shake,
-          .quiz-pulse-correct {
-            animation: none;
-          }
-        }
-      `}</style>
     </section>
   );
 }

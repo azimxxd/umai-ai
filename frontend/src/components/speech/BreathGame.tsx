@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { Mic, RefreshCcw, RotateCcw, Sparkles, Wind } from "@/components/icons";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Mic, RefreshCcw, Wind } from "@/components/icons";
 import { recordActivity } from "@/lib/activity";
 import { useLang } from "@/lib/i18n";
+import GameResult from "@/components/shared/GameResult";
+import SpeechProgress from "./SpeechProgress";
 
 declare global {
   interface Window {
@@ -56,69 +57,6 @@ function micErrorMessage(
   return t("breath.mic.generic");
 }
 
-/** Lightweight CSS/emoji confetti burst — mirrors QuizGame's inline version. */
-function ConfettiBurst() {
-  const pieces = useMemo(
-    () =>
-      Array.from({ length: 18 }, (_, i) => ({
-        id: i,
-        left: Math.round(Math.random() * 100),
-        delay: Math.round(Math.random() * 300),
-        duration: 1400 + Math.round(Math.random() * 900),
-        emoji: ["🎉", "⭐", "✨", "🎊"][i % 4],
-        size: 16 + Math.round(Math.random() * 14),
-      })),
-    [],
-  );
-
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 overflow-hidden"
-      aria-hidden="true"
-    >
-      {pieces.map((p) => (
-        <span
-          key={p.id}
-          className="breath-confetti-piece"
-          style={{
-            left: `${p.left}%`,
-            fontSize: `${p.size}px`,
-            animationDelay: `${p.delay}ms`,
-            animationDuration: `${p.duration}ms`,
-          }}
-        >
-          {p.emoji}
-        </span>
-      ))}
-      <style jsx>{`
-        .breath-confetti-piece {
-          position: absolute;
-          top: -10%;
-          animation-name: breath-confetti-fall;
-          animation-timing-function: ease-in;
-          animation-fill-mode: forwards;
-        }
-        @keyframes breath-confetti-fall {
-          0% {
-            transform: translateY(0) rotate(0deg);
-            opacity: 1;
-          }
-          100% {
-            transform: translateY(420px) rotate(340deg);
-            opacity: 0;
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .breath-confetti-piece {
-            animation: none;
-            opacity: 0;
-          }
-        }
-      `}</style>
-    </div>
-  );
-}
-
 interface CandleSvgProps {
   extinguished: boolean;
   ariaLabel: string;
@@ -152,7 +90,7 @@ function CandleSvg({
       viewBox="0 0 220 250"
       role="img"
       aria-label={ariaLabel}
-      className="h-72 w-full max-w-[280px]"
+      className="h-48 w-full max-w-xs sm:h-64"
     >
       <ellipse cx="110" cy="221" rx="68" ry="13" fill="#dbeafe" opacity="0.55" />
       <ellipse cx="110" cy="126" rx="60" ry="82" fill="#fde68a" opacity={glowOpacity} />
@@ -217,14 +155,14 @@ function CandleSvg({
       <style jsx>{`
         .breath-flame {
           transition:
-            transform 130ms ease-out,
-            opacity 420ms ease-out;
+            transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
         }
         .breath-smoke {
           fill: #94a3b8;
           opacity: 0;
-          animation-duration: 950ms;
-          animation-timing-function: ease-out;
+          animation-duration: 400ms;
+          animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
           animation-fill-mode: forwards;
         }
         .breath-smoke-one {
@@ -270,6 +208,7 @@ function CandleSvg({
         }
         @media (prefers-reduced-motion: reduce) {
           .breath-flame {
+            transform: none !important;
             transition: none;
           }
           .breath-smoke {
@@ -318,7 +257,6 @@ export default function BreathGame() {
 
   const threshold = SENSITIVITY[sensitivity].threshold;
   const progressPct = Math.round(progress * 100);
-  const sessionPct = Math.round(((candleNumber - 1) / TOTAL_CANDLES) * 100);
 
   const stopMic = useCallback(() => {
     if (sourceRef.current) {
@@ -591,63 +529,31 @@ export default function BreathGame() {
 
   if (finished) {
     return (
-      <section
-        aria-label={t("breath.result.aria")}
-        className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
-      >
-        <ConfettiBurst />
-        <div className="rounded-blob bg-coral-400 p-5 shadow-clay-coral">
-          <Sparkles className="h-10 w-10 text-white" aria-hidden="true" />
-        </div>
-        <div>
-          <p className="text-title font-bold text-ink">{t("breath.result.title")}</p>
-          <p className="mt-2 max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
-            {t("breath.result.body")}
-          </p>
-        </div>
-        <div className="flex w-full flex-col gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={restart}
-            className="flex-1 rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
-          >
-            <RotateCcw className="mr-1.5 inline h-5 w-5" aria-hidden="true" />
-            {t("speech.common.again")}
-          </button>
-          <Link
-            href="/cards"
-            className="flex-1 rounded-2xl bg-slate-100 px-6 py-4 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
-          >
-            {t("speech.common.back")}
-          </Link>
-        </div>
-      </section>
+      <GameResult
+        onRepeat={restart}
+        exitHref="/cards"
+        labels={{
+          title: t("breath.result.title"),
+          body: t("breath.result.body"),
+        }}
+      />
     );
   }
 
   return (
     <section
       aria-label={t("breath.aria")}
-      className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
+      className="flex flex-col gap-6 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6"
     >
-      <div>
-        <div className="mb-1.5 flex items-center justify-between text-utility font-bold text-ink/60">
-          <span>
-            {t("breath.counter", { current: candleNumber, total: TOTAL_CANDLES })}
-          </span>
-          <span>{progressPct}%</span>
-        </div>
-        <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
-          <div
-            className="h-full rounded-full bg-coral-400 transition-all duration-300"
-            style={{ width: `${sessionPct}%` }}
-          />
-        </div>
-      </div>
+      <SpeechProgress
+        label={t("breath.counter", { current: candleNumber, total: TOTAL_CANDLES })}
+        completed={candleNumber - 1}
+        total={TOTAL_CANDLES}
+      />
 
-      <div className="flex flex-col items-center gap-4 rounded-blob bg-coral-50 px-6 py-7 text-center shadow-clay-soft">
-        <div className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2 text-sm font-bold text-ink/70 shadow-clay-soft">
-          <Wind className="h-5 w-5 text-coral-500" aria-hidden="true" />
+      <div className="flex flex-col items-center gap-4 rounded-2xl bg-brand-50 px-4 py-8 text-center shadow-clay-soft">
+        <div className="inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2 body-4 text-ink/70 shadow-clay-soft">
+          <Wind className="h-5 w-5 text-brand-600" aria-hidden="true" />
           {isBlowing ? t("breath.status.active") : t("breath.status.idle")}
         </div>
 
@@ -661,44 +567,44 @@ export default function BreathGame() {
         />
 
         <div className="w-full max-w-sm">
-          <div className="mb-2 flex items-center justify-between text-utility font-bold text-ink/60">
+          <div className="mb-2 flex items-center justify-between caption-3 text-ink/60">
             <span>{t("breath.hold")}</span>
             <span>{progressPct}%</span>
           </div>
-          <div className="h-4 w-full overflow-hidden rounded-full bg-white shadow-inner">
+          <div role="progressbar" aria-label={t("breath.hold")} aria-valuenow={progressPct} className="h-2 w-full overflow-hidden rounded-full bg-sky-100">
             <div
-              className="h-full rounded-full bg-coral-400 transition-all duration-150"
+              className="h-full rounded-full bg-sky-500"
               style={{ width: `${progressPct}%` }}
             />
           </div>
         </div>
       </div>
 
-      <div className="rounded-blob bg-slate-50 p-4 text-center shadow-clay-soft">
+      <div className="rounded-2xl bg-sky-50 p-4 text-center">
         {micState === "loading" && (
-          <p className="text-sm font-bold text-ink/60" aria-live="polite">
+          <p className="body-4 text-ink/60" aria-live="polite">
             {t("breath.mic.loading")}
           </p>
         )}
         {micState === "ready" && (
-          <p className="text-sm font-bold text-mint-700" aria-live="polite">
+          <p className="body-4 text-mint-700" aria-live="polite">
             {t("breath.mic.ready")}
           </p>
         )}
         {micState === "idle" && (
-          <p className="text-sm font-bold text-ink/60" aria-live="polite">
+          <p className="body-4 text-ink/60" aria-live="polite">
             {t("breath.mic.idle")}
           </p>
         )}
         {micState === "error" && (
           <div className="flex flex-col items-center gap-3" aria-live="polite">
-            <p className="max-w-sm text-sm font-semibold leading-relaxed text-ink/60">
+            <p className="max-w-sm body-3 text-ink/60">
               {micError}
             </p>
             <button
               type="button"
               onClick={() => void startMic()}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-coral-400 px-5 py-3 text-sm font-bold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+              className="min-h-12 inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-3 button-sm text-white shadow-clay-soft motion-safe:transition-transform hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
             >
               <Mic className="h-5 w-5" aria-hidden="true" />
               {t("breath.mic.retry")}
@@ -710,9 +616,9 @@ export default function BreathGame() {
       <button
         type="button"
         onClick={restart}
-        className="rounded-2xl bg-slate-100 px-6 py-4 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+        className="min-h-12 rounded-2xl bg-brand-50 px-6 py-4 button-md text-ink/70 motion-safe:transition-transform hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
       >
-        <RefreshCcw className="mr-1.5 inline h-5 w-5" aria-hidden="true" />
+        <RefreshCcw className="mr-2 inline h-5 w-5" aria-hidden="true" />
         {t("speech.common.restart")}
       </button>
     </section>

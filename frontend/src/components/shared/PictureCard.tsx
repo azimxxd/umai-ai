@@ -1,38 +1,21 @@
 "use client";
 
-/**
- * PictureCard — one word rendered as its SVG picture (from the picture
- * registry) or, when no `file` is registered, a large word-card fallback.
- * Optional speaker button plays the word via TTS.
- *
- * Registry contract (data/speech/pictures.ts):
- *   pictureFor(word): PictureEntry | undefined; entry.file may be absent.
- */
-
 import { Volume2 } from "@/components/icons";
 import { pictureFor } from "@/data/speech/pictures";
+import { useLang } from "@/lib/i18n";
 
 export interface PictureCardProps {
   word: string;
-  /** When provided, shows a speaker button that calls this with `word`. */
   onSpeak?: (word: string) => void;
-  /** Visual scale. Default "md". */
   size?: "sm" | "md" | "lg";
-  /** Optional label under the picture (kept off by default to reduce noise). */
   showLabel?: boolean;
 }
 
-const BOX_SIZE: Record<NonNullable<PictureCardProps["size"]>, string> = {
-  sm: "h-20 w-20",
-  md: "h-28 w-28",
-  lg: "h-36 w-36",
-};
-
-const WORD_SIZE: Record<NonNullable<PictureCardProps["size"]>, string> = {
-  sm: "text-xl",
-  md: "text-2xl",
-  lg: "text-3xl",
-};
+const SIZES = {
+  sm: { box: "max-w-20", word: "heading-6" },
+  md: { box: "max-w-24", word: "heading-5" },
+  lg: { box: "max-w-32", word: "heading-4" },
+} as const;
 
 export default function PictureCard({
   word,
@@ -40,44 +23,32 @@ export default function PictureCard({
   size = "md",
   showLabel = false,
 }: PictureCardProps) {
-  const entry = pictureFor(word);
-  const hasImage = Boolean(entry?.file);
+  const { t } = useLang();
+  const image = pictureFor(word)?.file;
+  const scale = SIZES[size];
 
   return (
-    <div className="flex flex-col items-center gap-2">
-      <div
-        className={`relative flex ${BOX_SIZE[size]} items-center justify-center overflow-hidden rounded-blob bg-coral-50 shadow-clay-soft`}
-      >
-        {hasImage ? (
+    <div className="flex w-full min-w-0 flex-col items-center gap-2">
+      <div className={`grid aspect-square w-full place-items-center rounded-xl bg-brand-50 ${scale.box}`}>
+        {image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={entry!.file}
-            alt={word}
-            className="h-full w-full object-contain p-2"
-            draggable={false}
-          />
+          <img src={image} alt={showLabel ? "" : word} className="h-full w-full object-contain p-2" draggable={false} />
         ) : (
-          <span className={`px-2 text-center font-bold leading-tight text-ink ${WORD_SIZE[size]}`}>
-            {word}
-          </span>
-        )}
-
-        {onSpeak && (
-          <button
-            type="button"
-            onClick={() => onSpeak(word)}
-            aria-label={word}
-            className="absolute bottom-1 right-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-coral-600 shadow-clay-soft transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
-          >
-            <Volume2 className="h-5 w-5" aria-hidden="true" />
-          </button>
+          <span className={`w-full break-words px-2 text-center text-ink ${scale.word}`}>{word}</span>
         )}
       </div>
 
-      {showLabel && hasImage && (
-        <span className={`text-center font-bold text-ink ${WORD_SIZE[size]}`}>
-          {word}
-        </span>
+      {showLabel && image && <span className="w-full break-words text-center title-3 text-ink">{word}</span>}
+
+      {onSpeak && (
+        <button
+          type="button"
+          onClick={() => onSpeak(word)}
+          aria-label={`${t("voice.listen")} «${word}»`}
+          className="grid h-12 w-12 place-items-center rounded-xl bg-sky-50 text-ink motion-safe:transition-transform hover:bg-sky-100 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        >
+          <Volume2 className="h-5 w-5" />
+        </button>
       )}
     </div>
   );

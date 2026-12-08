@@ -16,6 +16,7 @@ import { Check, RotateCcw, Volume2, X } from "@/components/icons";
 import { PICTURES, pictureFor, type PictureEntry } from "@/data/speech/pictures";
 import TileSelectGrid, { type TileItem } from "@/components/shared/TileSelectGrid";
 import GameResult from "@/components/shared/GameResult";
+import SpeechProgress from "./SpeechProgress";
 import { useTtsAudio } from "@/lib/useTtsAudio";
 import { recordActivity } from "@/lib/activity";
 import { useLang } from "@/lib/i18n";
@@ -170,10 +171,10 @@ export default function PairsGame() {
     return (
       <section
         aria-label={t("pairs.empty.aria")}
-        className="flex flex-1 flex-col items-center justify-center gap-4 rounded-blob bg-white p-10 text-center shadow-clay-soft"
+        className="flex flex-col items-center justify-center gap-4 rounded-blob bg-white p-6 sm:p-10 text-center shadow-clay-soft"
       >
-        <p className="text-lg font-bold text-ink/80">{t("pairs.empty.title")}</p>
-        <p className="max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
+        <p className="heading-6 text-ink/80">{t("pairs.empty.title")}</p>
+        <p className="max-w-xs body-3 text-ink/60">
           {t("pairs.empty.body")}
         </p>
       </section>
@@ -208,23 +209,19 @@ export default function PairsGame() {
   return (
     <section
       aria-label={t("pairs.aria")}
-      className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
+      className="flex flex-col gap-6 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6"
     >
-      <div className="flex flex-col gap-1 text-sm font-bold text-ink/70">
-        <span>{t("pairs.status", { current: index + 1, total: rounds.length })}</span>
-      </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
-        <div
-          className="h-full rounded-full bg-coral-400 transition-all duration-300"
-          style={{ width: `${Math.round((index / rounds.length) * 100)}%` }}
-        />
-      </div>
+      <SpeechProgress
+        label={t("pairs.status", { current: index + 1, total: rounds.length })}
+        completed={index}
+        total={rounds.length}
+      />
 
       <button
         type="button"
         onClick={() => void play(targetWord)}
         disabled={loading}
-        className="flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-coral-50 px-6 py-4 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+        className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-sky-50 px-4 py-3 button-md text-ink motion-safe:transition-transform hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-60 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100"
       >
         <Volume2 className="h-5 w-5" aria-hidden="true" />
         {loading ? t("pairs.listen.loading") : playing ? t("pairs.listen.playing") : t("voice.listen")}
@@ -239,15 +236,15 @@ export default function PairsGame() {
         ariaLabel={t("pairs.options.aria")}
       />
 
-      <div className="flex min-h-[32px] items-center justify-center gap-2" aria-live="polite">
+      <div className="flex min-h-8 items-center justify-center gap-2" aria-live="polite">
         {status === "correct" && (
-          <p className="flex items-center gap-2 text-base font-bold text-mint-600">
+          <p className="flex items-center gap-2 body-1 text-mint-700">
             <Check className="h-5 w-5" aria-hidden="true" />
             {t("pairs.feedback.correct")}
           </p>
         )}
         {status === "incorrect" && (
-          <p className="flex items-center gap-2 text-base font-bold text-coral-600">
+          <p className="flex items-center gap-2 body-1 text-coral-600">
             <X className="h-5 w-5" aria-hidden="true" />
             {t("pairs.feedback.incorrect", { word: targetWord })}
           </p>
@@ -257,9 +254,9 @@ export default function PairsGame() {
       <button
         type="button"
         onClick={restart}
-        className="inline-flex items-center justify-center gap-1.5 self-center text-utility font-semibold text-ink/50 transition hover:text-ink/70"
+        className="inline-flex min-h-12 items-center justify-center gap-2 self-center rounded-xl px-3 button-sm text-ink/70 transition-transform hover:bg-brand-50 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
       >
-        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+        <RotateCcw className="h-4 w-4" aria-hidden="true" />
         {t("speech.common.restart")}
       </button>
     </section>

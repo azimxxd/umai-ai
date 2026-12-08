@@ -1,132 +1,78 @@
 "use client";
 
-/**
- * GameResult — shared end-of-game screen: 1-3 stars, a confetti burst
- * (>= 2 stars, respecting prefers-reduced-motion), and Repeat / Exit
- * actions. New speech exercises use this; existing games keep their inline
- * result screens (not migrated this iteration).
- */
-
-import { useMemo } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { RotateCcw, Sparkles, Star } from "@/components/icons";
+import { RotateCcw, Star, Trophy } from "@/components/icons";
 import { useLang } from "@/lib/i18n";
+import Celebration from "./Celebration";
 
 export interface GameResultLabels {
-  /** Heading/message shown above the actions. */
   title?: string;
+  body?: string;
   again?: string;
   toGames?: string;
-  /** aria-label for the star row. */
   starsAria?: string;
 }
 
 export interface GameResultProps {
-  stars: 1 | 2 | 3;
+  stars?: 0 | 1 | 2 | 3;
   onRepeat: () => void;
   exitHref: string;
   labels?: GameResultLabels;
+  primaryAction?: ReactNode;
+  celebrate?: boolean;
 }
 
-/** CSS/emoji confetti burst — mirrors TwisterGame; honors reduced motion. */
-function ConfettiBurst() {
-  const pieces = useMemo(
-    () =>
-      Array.from({ length: 16 }, (_, i) => ({
-        id: i,
-        left: Math.round(Math.random() * 100),
-        delay: Math.round(Math.random() * 300),
-        duration: 1300 + Math.round(Math.random() * 800),
-        emoji: ["🎉", "⭐", "✨", "🎊"][i % 4],
-        size: 15 + Math.round(Math.random() * 12),
-      })),
-    [],
-  );
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      {pieces.map((p) => (
-        <span
-          key={p.id}
-          className="game-result-confetti-piece"
-          style={{
-            left: `${p.left}%`,
-            fontSize: `${p.size}px`,
-            animationDelay: `${p.delay}ms`,
-            animationDuration: `${p.duration}ms`,
-          }}
-        >
-          {p.emoji}
-        </span>
-      ))}
-      <style jsx>{`
-        .game-result-confetti-piece {
-          position: absolute;
-          top: -10%;
-          animation-name: game-result-confetti-fall;
-          animation-timing-function: ease-in;
-          animation-fill-mode: forwards;
-        }
-        @keyframes game-result-confetti-fall {
-          0% {
-            transform: translateY(0) rotate(0deg);
-            opacity: 1;
-          }
-          100% {
-            transform: translateY(420px) rotate(340deg);
-            opacity: 0;
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .game-result-confetti-piece {
-            animation: none;
-            opacity: 0;
-          }
-        }
-      `}</style>
-    </div>
-  );
-}
-
-export default function GameResult({ stars, onRepeat, exitHref, labels }: GameResultProps) {
+export default function GameResult({
+  stars,
+  onRepeat,
+  exitHref,
+  labels,
+  primaryAction,
+  celebrate = stars == null || stars >= 2,
+}: GameResultProps) {
   const { t } = useLang();
-  const title = labels?.title ?? t("result.title");
+  const title = (labels?.title ?? t("result.title")).replace(/!$/, "");
   const againLabel = labels?.again ?? t("result.again");
   const toGamesLabel = labels?.toGames ?? t("result.toGames");
-  const starsAria = labels?.starsAria ?? t("result.stars.aria", { stars });
+  const starsAria = labels?.starsAria ?? t("result.stars.aria", { stars: stars ?? 0 });
 
   return (
     <section
       aria-label={title}
-      className="relative flex flex-1 flex-col items-center justify-center gap-5 overflow-hidden rounded-blob bg-white p-10 text-center shadow-clay-soft"
+      className="relative flex flex-col items-center gap-4 rounded-blob bg-white p-6 text-center shadow-clay-soft sm:p-10"
     >
-      {stars >= 2 && <ConfettiBurst />}
-      <div className="rounded-blob bg-coral-400 p-5 shadow-clay-coral">
-        <Sparkles className="h-10 w-10 text-white" aria-hidden="true" />
+      <Celebration active={celebrate} />
+      <div className="grid h-16 w-16 place-items-center rounded-2xl bg-sunny-100 text-ink">
+        <Trophy className="h-8 w-8" />
       </div>
-      <div className="flex items-center gap-2" role="img" aria-label={starsAria}>
-        {[1, 2, 3].map((n) => (
-          <Star
-            key={n}
-            className={`h-10 w-10 ${
-              n <= stars ? "fill-sunny-400 text-sunny-500" : "fill-slate-200 text-slate-200"
-            }`}
-            aria-hidden="true"
-          />
-        ))}
+      <div role="status" className="space-y-2">
+        <h2 className="heading-4 text-ink">{title}</h2>
+        {labels?.body && <p className="body-3 text-ink/70">{labels.body}</p>}
       </div>
-      <p className="text-lg font-bold text-ink/80">{title}</p>
-      <div className="flex w-full flex-col gap-3 sm:flex-row">
+      {stars != null && (
+        <div className="flex items-center gap-2" role="img" aria-label={starsAria}>
+          {[1, 2, 3].map((n) => (
+            <Star
+              key={n}
+              className={`h-8 w-8 ${n <= stars ? "fill-sunny-300 text-sunny-500" : "text-ink/50"}`}
+            />
+          ))}
+        </div>
+      )}
+      <div className="mt-2 flex w-full max-w-sm flex-col gap-2">
+        {primaryAction}
         <button
           type="button"
           onClick={onRepeat}
-          className="flex-1 rounded-2xl bg-coral-400 px-6 py-3 text-base font-bold text-white shadow-clay-coral transition hover:scale-105 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+          className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 py-2 button-md transition-transform hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-reduce:transition-none motion-reduce:active:scale-100 ${primaryAction ? "bg-brand-50 text-brand-700 hover:bg-brand-100" : "bg-brand-500 text-white hover:bg-brand-600"}`}
         >
-          <RotateCcw className="mr-1.5 inline h-4 w-4" aria-hidden="true" />
+          <RotateCcw className="h-5 w-5" />
           {againLabel}
         </button>
         <Link
           href={exitHref}
-          className="flex-1 rounded-2xl bg-slate-100 px-6 py-3 text-base font-bold text-ink/70 transition hover:bg-slate-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+          className="flex min-h-12 items-center justify-center rounded-xl px-4 py-2 button-md text-ink/70 transition-transform hover:bg-brand-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           {toGamesLabel}
         </Link>

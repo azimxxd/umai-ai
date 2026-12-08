@@ -19,6 +19,7 @@ import { PICTURES, type PictureEntry } from "@/data/speech/pictures";
 import TileSelectGrid from "@/components/shared/TileSelectGrid";
 import PictureCard from "@/components/shared/PictureCard";
 import GameResult from "@/components/shared/GameResult";
+import SpeechProgress from "./SpeechProgress";
 
 const ROUNDS = 3;
 const GRID_SIZE = 7;
@@ -95,6 +96,7 @@ export default function SoundStartGame() {
   const wordAudio = useTtsAudio("ru"); // picture words are Russian-only
 
   const [rounds, setRounds] = useState<Round[]>([]);
+  const [ready, setReady] = useState(false);
   const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [checked, setChecked] = useState(false);
@@ -104,6 +106,7 @@ export default function SoundStartGame() {
 
   useEffect(() => {
     setRounds(buildSession());
+    setReady(true);
   }, []);
 
   const current = rounds[index];
@@ -171,13 +174,15 @@ export default function SoundStartGame() {
     }
   }, [finished, recorded, accuracies]);
 
-  if (rounds.length === 0 && !finished) {
+  if (!ready) {
     return (
       <section
         aria-busy="true"
-        className="flex flex-1 items-center justify-center rounded-blob bg-white p-10 shadow-clay-soft"
+        className="space-y-4 rounded-blob bg-white p-6 shadow-clay-soft"
       >
-        <div className="h-16 w-16 animate-pulse rounded-blob bg-brand-100" />
+        <div aria-hidden="true" className="h-3 w-24 rounded bg-brand-100" />
+        <div aria-hidden="true" className="h-24 rounded-2xl bg-brand-50" />
+        <div aria-hidden="true" className="grid grid-cols-2 gap-3"><div className="h-24 rounded-2xl bg-brand-50" /><div className="h-24 rounded-2xl bg-brand-50" /></div>
       </section>
     );
   }
@@ -205,32 +210,35 @@ export default function SoundStartGame() {
     );
   }
 
-  if (!current) return null;
+  if (!current) {
+    return (
+      <section className="rounded-blob bg-white p-6 text-center shadow-clay-soft">
+        <h2 className="heading-6 text-ink">{t("letters.empty.title")}</h2>
+        <p className="mt-2 body-3 text-ink/70">{t("letters.empty.body")}</p>
+      </section>
+    );
+  }
 
   return (
     <section
       aria-label={t("soundStart.aria")}
-      className="flex flex-1 flex-col gap-5 rounded-blob bg-white p-6 shadow-clay-soft"
+      className="flex flex-col gap-6 rounded-blob bg-white p-4 shadow-clay-soft sm:p-6"
     >
-      <div className="flex flex-col gap-1 text-sm font-bold text-ink/70">
-        <span>{t("soundStart.status", { current: index + 1, total: rounds.length })}</span>
-      </div>
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-coral-50">
-        <div
-          className="h-full rounded-full bg-coral-400 transition-all duration-300"
-          style={{ width: `${Math.round((index / rounds.length) * 100)}%` }}
-        />
-      </div>
+      <SpeechProgress
+        label={t("soundStart.status", { current: index + 1, total: rounds.length })}
+        completed={index}
+        total={rounds.length}
+      />
 
-      <div className="flex flex-col items-center gap-3 rounded-blob bg-coral-50 px-6 py-6 text-center shadow-clay-soft">
-        <p className="text-2xl font-bold leading-snug text-ink sm:text-3xl">
+      <div className="flex flex-col items-center gap-3 rounded-2xl bg-brand-50 px-4 py-6 text-center shadow-clay-soft">
+        <p className="heading-5 text-ink">
           {t("soundStart.prompt", { sound: current.sound.toUpperCase() })}
         </p>
         <button
           type="button"
           onClick={playInstruction}
           disabled={instructionAudio.loading}
-          className="inline-flex items-center gap-2 rounded-2xl bg-coral-50 px-5 py-3 text-base font-bold text-coral-600 shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+          className="min-h-12 inline-flex items-center gap-2 rounded-2xl bg-sky-50 px-4 py-3 button-md text-ink motion-safe:transition-transform hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-60 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100"
         >
           <Volume2 className="h-5 w-5" aria-hidden="true" />
           {instructionAudio.loading ? t("soundStart.listen.loading") : t("soundStart.listen")}
@@ -261,20 +269,20 @@ export default function SoundStartGame() {
             return (
               <div
                 key={p.word}
-                className={`relative flex min-h-[56px] items-center justify-center rounded-blob p-3 transition ${
+                className={`relative flex min-h-12 items-center justify-center rounded-2xl p-2 ${
                   isHit
                     ? "bg-mint-50 ring-4 ring-mint-400"
                     : isMiss
-                      ? "bg-sunny-50 ring-4 ring-sunny-300"
+                      ? "bg-brand-50 ring-2 ring-brand-300"
                       : isWrongPick
-                        ? "bg-slate-50 ring-2 ring-slate-200"
+                        ? "bg-coral-50 ring-2 ring-coral-300"
                         : "bg-white shadow-clay-soft"
                 }`}
               >
                 <PictureCard word={p.word} size="md" onSpeak={speakWord} showLabel />
                 {isHit && (
                   <span
-                    className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-mint-500 text-white shadow-clay-soft"
+                    className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-mint-100 text-mint-700 shadow-clay-soft"
                     aria-hidden="true"
                   >
                     <Check className="h-4 w-4" />
@@ -287,8 +295,8 @@ export default function SoundStartGame() {
       )}
 
       {checked && (
-        <div className="flex flex-col gap-2 rounded-blob bg-mint-50 p-4 text-center">
-          <p className="text-base font-bold text-mint-700">
+        <div role="status" className={`rounded-2xl p-4 text-center ${missedTargets.length === 0 ? "bg-mint-50 text-mint-700" : "bg-brand-50 text-ink"}`}>
+          <p className="body-1">
             {missedTargets.length === 0
               ? t("soundStart.feedback.all")
               : t("soundStart.feedback.missed", {
@@ -304,7 +312,7 @@ export default function SoundStartGame() {
             type="button"
             onClick={handleCheck}
             disabled={selected.length === 0}
-            className="flex-1 rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300 disabled:opacity-60"
+            className="min-h-12 flex-1 rounded-2xl bg-brand-500 px-6 py-4 button-md text-white shadow-clay-soft motion-safe:transition-transform focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:opacity-60 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100 hover:bg-brand-600"
           >
             <Check className="mr-2 inline h-5 w-5" aria-hidden="true" />
             {t("soundStart.check")}
@@ -313,7 +321,7 @@ export default function SoundStartGame() {
           <button
             type="button"
             onClick={nextRound}
-            className="flex-1 rounded-2xl bg-coral-400 px-6 py-4 text-base font-bold text-white shadow-clay-coral transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-coral-300"
+            className="min-h-12 flex-1 rounded-2xl bg-brand-500 px-6 py-4 button-md text-white shadow-clay-soft motion-safe:transition-transform hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 motion-safe:active:scale-[0.98]"
           >
             {t("soundStart.next")}
           </button>

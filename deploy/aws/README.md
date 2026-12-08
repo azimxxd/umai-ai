@@ -10,7 +10,8 @@ t3.small, Ubuntu 24.04), shared with test-helper. Hackanotify was removed from t
 | Service | `umai.service` (systemd), user `umai`, uvicorn on 127.0.0.1:8000, MemoryMax 700M |
 | Code / venv | `/opt/umai/app`, `/opt/umai/venv` |
 | Data | `/var/lib/umai` — SQLite `umai.db` + `static/audio` (survives redeploys) |
-| Secrets | `/etc/umai.env` (root, 0600): `HF_TOKEN`, `JWT_SECRET`, `CORS_ORIGINS`, `LLM_PROVIDER=hf` |
+| Secrets | `/etc/umai.env` (root, 0600): `JWT_SECRET`, `CORS_ORIGINS`, `LLM_PROVIDER=hf` + `HF_BASE_URL/HF_TOKEN/HF_MODEL` |
+| LLM | Groq (OpenAI-compatible) `openai/gpt-oss-120b`, fallback `gpt-oss-20b`; key shared with test-helper. HF account had no credits (402) on 8 Dec 2026 |
 | HTTPS | system Caddy, block `umai.3-25-121-107.sslip.io` in `/etc/caddy/Caddyfile` |
 | AWS CLI profile | `opportunity-radar` (`aws login --profile opportunity-radar`) |
 

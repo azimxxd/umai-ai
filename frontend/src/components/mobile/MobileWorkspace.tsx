@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   Headphones,
   History,
-  Loader2,
   RotateCcw,
   type AppIcon,
 } from "@/components/icons";
@@ -22,6 +21,7 @@ import { useLang } from "@/lib/i18n";
 import type { HistoryEntry } from "@/lib/profile";
 import BottomNav from "@/components/mobile/BottomNav";
 import UploadZone from "@/components/shared/UploadZone";
+import OcrReview, { OcrReviewSkeleton } from "@/components/shared/OcrReview";
 import ResultSkeleton from "@/components/shared/ResultSkeleton";
 import ResultTabs from "@/components/shared/ResultTabs";
 import AudioBar from "@/components/shared/AudioBar";
@@ -137,11 +137,15 @@ function MobileWorkspaceInner() {
     file,
     previewUrl,
     status,
+    review,
     result,
     error,
     history,
     acceptFile,
-    adapt,
+    recognize,
+    setReviewText,
+    setReviewLanguage,
+    confirmReview,
     reset,
     restore,
   } = useAdaptation();
@@ -160,7 +164,10 @@ function MobileWorkspaceInner() {
   };
 
   const captureHref = isNative() ? "/dashboard?action=capture" : "/dashboard?action=pick";
-  const currentStep = result ? 3 : file || status === "loading" ? 2 : 1;
+  const busy = status === "recognizing" || status === "loading";
+  const showReview = review !== null && (status === "review" || status === "error");
+  const showReviewPanel = status === "recognizing" || showReview;
+  const currentStep = status === "success" ? 3 : file ? 2 : 1;
   const dateLocale = lang === "kk" ? "kk-KZ" : "ru-RU";
 
   // Handle deep links from the home screen once, then clean the URL.
@@ -211,72 +218,81 @@ function MobileWorkspaceInner() {
         <WorkspaceStepper currentStep={currentStep} t={t} />
 
         <main className="grid flex-1 content-start gap-6 p-4 sm:p-6 lg:grid-cols-2">
-          <section
-            aria-label={t("workspace.upload.aria")}
-            className={`flex flex-col gap-4 ${status === "idle" ? "" : "order-2 lg:order-none"}`}
-          >
-            {!file && (
-              <Link
-                href={captureHref}
-                className="button-lg flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-              >
-                <Camera className="h-5 w-5" aria-hidden="true" />
-                {t("workspace.captureCta")}
-              </Link>
-            )}
-
-            <UploadZone
-              key={file ? "has-file" : "empty"}
-              previewUrl={previewUrl}
-              onFile={acceptFile}
-              disabled={status === "loading"}
-              autoOpenPick={autoPick && !file}
-              compact
-            />
-
-            <AdaptModeSwitch mode={mode} onChange={handleModeChange} t={t} />
-
-            {file && (
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={adapt}
-                  disabled={status === "loading"}
-                  className="button-lg flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-ink/40"
+          {!showReview && (
+            <section
+              aria-label={t("workspace.upload.aria")}
+              className={`flex flex-col gap-4 ${status === "idle" ? "" : "order-2 lg:order-none"}`}
+            >
+              {!file && (
+                <Link
+                  href={captureHref}
+                  className="button-lg flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                 >
-                  {status === "loading" ? (
-                    <>
-                      <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                      {t("workspace.action.adapting")}
-                    </>
-                  ) : (
-                    <>
+                  <Camera className="h-5 w-5" aria-hidden="true" />
+                  {t("workspace.captureCta")}
+                </Link>
+              )}
+
+              <UploadZone
+                key={file ? "has-file" : "empty"}
+                previewUrl={previewUrl}
+                onFile={(candidate) => {
+                  setAutoPick(false);
+                  acceptFile(candidate);
+                }}
+                disabled={busy}
+                autoOpenPick={autoPick && !file}
+                compact
+              />
+
+              <AdaptModeSwitch mode={mode} onChange={handleModeChange} t={t} />
+
+              {file && (
+                <div className="flex gap-3">
+                  {(status === "idle" || status === "success") && (
+                    <button
+                      type="button"
+                      onClick={recognize}
+                      className="button-lg flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                    >
                       <BookOpen className="h-5 w-5" aria-hidden="true" />
                       {t("workspace.action.adapt")}
-                    </>
+                    </button>
                   )}
-                </button>
-                <button
-                  type="button"
-                  onClick={reset}
-                  aria-label={t("workspace.action.reset")}
-                  className="flex min-h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-white text-ink/70 transition hover:bg-slate-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-                >
-                  <RotateCcw className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-            )}
-          </section>
+                  <button
+                    type="button"
+                    onClick={reset}
+                    aria-label={t("workspace.action.reset")}
+                    className="flex min-h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-white text-ink/70 transition hover:bg-slate-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                  >
+                    <RotateCcw className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
 
-          <div className={`flex flex-col gap-4 ${status === "idle" ? "" : "order-1 lg:order-none"}`}>
+          <div className={`flex min-w-0 flex-col gap-4 ${status === "idle" ? "" : "order-1 lg:order-none"} ${showReview ? "lg:col-span-2" : ""}`}>
             {status !== "idle" && (
               <section
-                aria-label={t("workspace.result.aria")}
+                aria-label={t(showReviewPanel ? "review.title" : "workspace.result.aria")}
                 className="flex min-h-[20rem] flex-col rounded-3xl bg-white shadow-clay-soft"
               >
+                {status === "recognizing" && <OcrReviewSkeleton />}
+                {showReview && (
+                  <OcrReview
+                    review={review}
+                    previewUrl={previewUrl}
+                    error={error}
+                    onTextChange={setReviewText}
+                    onLanguageChange={setReviewLanguage}
+                    onConfirm={confirmReview}
+                    onRetake={reset}
+                  />
+                )}
                 {status === "loading" && <ResultSkeleton />}
 
-                {status === "error" && (
+                {status === "error" && !showReview && (
                   <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
                     <div className="rounded-2xl bg-coral-50 p-4">
                       <AlertCircle className="h-8 w-8 text-coral-500" aria-hidden="true" />
@@ -284,7 +300,7 @@ function MobileWorkspaceInner() {
                     <p className="max-w-md font-semibold text-ink/70">{error}</p>
                     <button
                       type="button"
-                      onClick={adapt}
+                      onClick={recognize}
                       disabled={!file}
                       className="button-md min-h-12 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-200"
                     >

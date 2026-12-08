@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Headphones,
   History,
-  Loader2,
   RotateCcw,
   Search,
   Sparkles,
@@ -19,6 +18,7 @@ import type { AdaptMode } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
 import DesktopShell from "@/components/desktop/DesktopShell";
 import UploadZone from "@/components/shared/UploadZone";
+import OcrReview, { OcrReviewSkeleton } from "@/components/shared/OcrReview";
 import ResultSkeleton from "@/components/shared/ResultSkeleton";
 import ResultTabs from "@/components/shared/ResultTabs";
 import AudioBar from "@/components/shared/AudioBar";
@@ -90,11 +90,15 @@ export default function DesktopWorkspace() {
     file,
     previewUrl,
     status,
+    review,
     result,
     error,
     history,
     acceptFile,
-    adapt,
+    recognize,
+    setReviewText,
+    setReviewLanguage,
+    confirmReview,
     reset,
     restore,
   } = useAdaptation();
@@ -113,58 +117,56 @@ export default function DesktopWorkspace() {
     return history.filter((h) => h.preview.toLowerCase().includes(q));
   }, [history, query]);
 
-  const currentStep = result ? 3 : file || status === "loading" ? 2 : 1;
+  const busy = status === "recognizing" || status === "loading";
+  const showReview = review !== null && (status === "review" || status === "error");
+  const showReviewPanel = status === "recognizing" || showReview;
+  const currentStep = status === "success" ? 3 : file ? 2 : 1;
 
   return (
     <DesktopShell>
       <div className="flex h-full flex-col gap-4 p-8">
         <WorkspaceStepStrip currentStep={currentStep} t={t} />
-        <div className="grid min-h-0 flex-1 grid-cols-[380px_1fr] gap-6">
+        <div className="grid min-h-0 flex-1 grid-cols-[380px_minmax(0,1fr)] gap-6">
         {/* ---------- Left panel: upload + history ---------- */}
         <section
           aria-label="Загрузка страницы учебника"
-          className="flex min-h-0 flex-col gap-4"
+          className={`flex min-h-0 flex-col gap-4 ${showReview ? "self-start" : ""}`}
         >
           <UploadZone
             key={file ? "has-file" : "empty"}
             previewUrl={previewUrl}
             onFile={acceptFile}
-            disabled={status === "loading"}
+            disabled={busy}
           />
 
           <AdaptModeSwitch mode={mode} onChange={handleModeChange} t={t} />
 
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={adapt}
-              disabled={!file || status === "loading"}
-              className="button-lg flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-ink/40"
-            >
-              {status === "loading" ? (
-                <>
-                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                  {t("workspace.action.adapting")}
-                </>
-              ) : (
-                <>
+          {!showReview && (
+            <div className="flex gap-3">
+              {(status === "idle" || status === "success") && (
+                <button
+                  type="button"
+                  onClick={recognize}
+                  disabled={!file}
+                  className="button-lg flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-ink/40"
+                >
                   <BookOpen className="h-5 w-5" aria-hidden="true" />
                   {t("workspace.action.adapt")}
-                </>
+                </button>
               )}
-            </button>
-            {file && (
-              <button
-                type="button"
-                onClick={reset}
-                aria-label={t("workspace.action.reset")}
-                className="flex items-center gap-2 rounded-2xl bg-white px-6 py-4 font-bold text-ink/60 shadow-clay-soft transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Сбросить
-              </button>
-            )}
-          </div>
+              {file && (
+                <button
+                  type="button"
+                  onClick={reset}
+                  aria-label={t("workspace.action.reset")}
+                  className="button-md flex min-h-12 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-6 py-3 text-ink/60 transition hover:bg-slate-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  {t("workspace.action.reset")}
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Recent history */}
           <div className="flex min-h-0 flex-1 flex-col rounded-blob bg-white p-6 shadow-clay-soft">
@@ -236,27 +238,41 @@ export default function DesktopWorkspace() {
 
         {/* ---------- Right panel: results ---------- */}
         <section
-          aria-label={t("workspace.result.aria")}
+          aria-label={t(showReviewPanel ? "review.title" : "workspace.result.aria")}
           className="flex min-h-0 flex-col rounded-3xl bg-white shadow-clay-soft"
         >
           {/* Header */}
-          <div className="flex items-center justify-between gap-4 px-6 pb-2 pt-6">
-            <h1 className="heading-5 text-ink">{t("workspace.result.title")}</h1>
-            {result && (
-              <span
-                className={`rounded-full px-3 py-1 text-xs font-bold tracking-wide ${
-                  langChip(result.language).className
-                }`}
-              >
-                {resultLangLabel(result.language)}
-              </span>
-            )}
-          </div>
+          {!showReviewPanel && (
+            <div className="flex items-center justify-between gap-4 px-6 pb-2 pt-6">
+              <h1 className="heading-5 text-ink">{t("workspace.result.title")}</h1>
+              {result && (
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-bold tracking-wide ${
+                    langChip(result.language).className
+                  }`}
+                >
+                  {resultLangLabel(result.language)}
+                </span>
+              )}
+            </div>
+          )}
 
           <div className="flex min-h-0 flex-1 flex-col">
+            {status === "recognizing" && <OcrReviewSkeleton />}
+            {showReview && (
+              <OcrReview
+                review={review}
+                previewUrl={previewUrl}
+                error={error}
+                onTextChange={setReviewText}
+                onLanguageChange={setReviewLanguage}
+                onConfirm={confirmReview}
+                onRetake={reset}
+              />
+            )}
             {status === "loading" && <ResultSkeleton />}
 
-            {status === "error" && (
+            {status === "error" && !showReview && (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
                 <div className="rounded-2xl bg-coral-50 p-4">
                   <AlertCircle
@@ -267,7 +283,7 @@ export default function DesktopWorkspace() {
                 <p className="max-w-md font-semibold text-ink/70">{error}</p>
                 <button
                   type="button"
-                  onClick={adapt}
+                  onClick={recognize}
                   disabled={!file}
                   className="button-md min-h-12 rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-slate-200"
                 >

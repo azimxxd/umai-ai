@@ -137,6 +137,66 @@ export async function adaptImage(
   return (await response.json()) as AdaptationResponse;
 }
 
+export type PageLanguage = "ru" | "kk";
+export const ADAPT_TEXT_LIMIT = 6000;
+
+export interface RecognitionResponse {
+  text: string;
+  language: PageLanguage;
+  suspicious_words: string[];
+}
+
+export function recognizePage(file: File, token?: string): Promise<RecognitionResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return postPageForm<RecognitionResponse>("/api/recognize", formData, token);
+}
+
+export function adaptText(
+  text: string,
+  language: PageLanguage,
+  token?: string,
+  mode?: AdaptMode,
+): Promise<AdaptationResponse> {
+  const formData = new FormData();
+  formData.append("text", text);
+  formData.append("language", language);
+  if (mode && mode !== "understand") formData.append("mode", mode);
+  return postPageForm<AdaptationResponse>("/api/adapt", formData, token);
+}
+
+async function postPageForm<T>(
+  path: string,
+  body: FormData,
+  token?: string,
+): Promise<T> {
+  const headers = new Headers();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, { method: "POST", body, headers });
+  } catch {
+    throw new ApiError(
+      "Сервер недоступен. Проверьте, что backend запущен на " + API_URL,
+      0,
+    );
+  }
+
+  if (!response.ok) {
+    let detail = `Ошибка сервера (${response.status})`;
+    try {
+      const body = (await response.json()) as { detail?: string };
+      if (body.detail) detail = body.detail;
+    } catch {
+      // non-JSON error body — keep the generic message
+    }
+    throw new ApiError(detail, response.status);
+  }
+
+  return (await response.json()) as T;
+}
+
 /** GET /api/reading-profile — Bearer-authed. Caller supplies the token
  * (child or parent) so this stays usable from either session's storage
  * module without api.ts depending on lib/auth or lib/parentAuth. */

@@ -9,6 +9,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { READING_STRINGS } from "./i18n-reading";
 
 export type Lang = "ru" | "kk";
 
@@ -49,6 +50,7 @@ export function setLang(lang: Lang): void {
  * semantic (screen.role) so screens read as intent, not literal RU text. */
 const STRINGS: Record<Lang, Record<string, string>> = {
   ru: {
+    ...READING_STRINGS.ru,
     "sync.pending": "Изменения сохранены на устройстве. Синхронизируем их после восстановления соединения и входа.",
     "sync.error": "Не удалось сохранить или отправить изменения. Проверьте соединение и свободное место, затем повторите действие.",
     "sync.signIn": "Войти",
@@ -542,6 +544,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     "parent.profile.empty": "Пока мало данных. Попросите ребёнка почитать вслух",
   },
   kk: {
+    ...READING_STRINGS.kk,
     "sync.pending": "Өзгерістер құрылғыда сақталды. Байланыс пен кіру қалпына келгенде оларды синхрондаймыз.",
     "sync.error": "Өзгерістерді сақтау немесе жіберу мүмкін болмады. Байланыс пен бос орынды тексеріп, әрекетті қайталаңыз.",
     "sync.signIn": "Кіру",

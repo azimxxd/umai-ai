@@ -64,21 +64,21 @@ export default function A11yOnboarding() {
       role="dialog"
       aria-modal="false"
       aria-label={t("a11yOnboarding.aria")}
-      className="flex flex-col gap-4 rounded-blob bg-white p-6 shadow-clay-soft"
+      className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-clay-soft"
     >
       <div className="flex items-center gap-2">
         <span className="inline-flex rounded-2xl bg-brand-50 p-2 text-brand-600">
           <Sparkles className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <p className="font-bold text-ink">{t("a11yOnboarding.title")}</p>
-          <p className="text-sm font-semibold text-ink/60">{t("a11yOnboarding.body")}</p>
+          <p className="body-1 text-ink">{t("a11yOnboarding.title")}</p>
+          <p className="body-6 text-ink/60">{t("a11yOnboarding.body")}</p>
         </div>
       </div>
 
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <p className="flex items-center gap-1.5 text-sm font-bold text-ink/70">
+          <p className="body-5 flex items-center gap-2 text-ink/70">
             <Wind className="h-4 w-4" aria-hidden="true" />
             {t("a11yOnboarding.reduceMotion")}
           </p>
@@ -89,11 +89,11 @@ export default function A11yOnboarding() {
             aria-label={t("a11yOnboarding.reduceMotion")}
             onClick={() => update({ reduceMotion: !settings.reduceMotion })}
             className={`relative h-9 w-16 shrink-0 rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-              settings.reduceMotion ? "bg-brand-500" : "bg-brand-100"
+              settings.reduceMotion ? "bg-brand-500" : "bg-slate-300"
             }`}
           >
             <span
-              className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow-clay-soft transition-transform ${
+              className={`absolute left-0 top-1 h-7 w-7 rounded-full bg-white shadow-clay-soft transition-transform ${
                 settings.reduceMotion ? "translate-x-8" : "translate-x-1"
               }`}
             />
@@ -101,7 +101,7 @@ export default function A11yOnboarding() {
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <p className="flex items-center gap-1.5 text-sm font-bold text-ink/70">
+          <p className="body-5 flex items-center gap-2 text-ink/70">
             <Type className="h-4 w-4" aria-hidden="true" />
             {t("a11yOnboarding.largerText")}
           </p>
@@ -112,11 +112,11 @@ export default function A11yOnboarding() {
             aria-label={t("a11yOnboarding.largerText")}
             onClick={() => update({ appFontSize: largerText ? 2 : 3 })}
             className={`relative h-9 w-16 shrink-0 rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-              largerText ? "bg-brand-500" : "bg-brand-100"
+              largerText ? "bg-brand-500" : "bg-slate-300"
             }`}
           >
             <span
-              className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow-clay-soft transition-transform ${
+              className={`absolute left-0 top-1 h-7 w-7 rounded-full bg-white shadow-clay-soft transition-transform ${
                 largerText ? "translate-x-8" : "translate-x-1"
               }`}
             />
@@ -128,14 +128,14 @@ export default function A11yOnboarding() {
         <button
           type="button"
           onClick={finish}
-          className="min-h-11 rounded-2xl px-4 py-2 text-sm font-bold text-ink/60 transition hover:bg-ink/5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="button-sm min-h-12 rounded-2xl px-4 py-2 text-ink/60 transition hover:bg-paper active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           {t("a11yOnboarding.skip")}
         </button>
         <button
           type="button"
           onClick={finish}
-          className="min-h-11 rounded-2xl bg-brand-400 px-5 py-2 text-sm font-bold text-white shadow-clay-soft transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+          className="button-sm min-h-12 rounded-2xl bg-brand-500 px-6 py-2 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
         >
           {t("a11yOnboarding.done")}
         </button>

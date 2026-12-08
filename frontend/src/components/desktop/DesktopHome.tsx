@@ -3,16 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   BookOpen,
   CalendarHeart,
+  Camera,
   Clock,
   Headphones,
   Layers,
-  Mic,
-  Sparkles,
-  Volume2,
-  Wand2,
 } from "@/components/icons";
 import type { Flashcard } from "@/lib/api";
 import {
@@ -67,19 +63,19 @@ export default function DesktopHome() {
       key: "adapted" as keyof Stats,
       label: t("home.stats.adapted"),
       icon: BookOpen,
-      className: "bg-mint-400",
+      className: "bg-mint-500",
     },
     {
       key: "flipped" as keyof Stats,
       label: t("home.stats.flipped"),
       icon: Layers,
-      className: "bg-sky-400",
+      className: "bg-sky-500",
     },
     {
       key: "listened" as keyof Stats,
       label: t("home.stats.listened"),
       icon: Headphones,
-      className: "bg-brand-400",
+      className: "bg-brand-500",
     },
   ];
 
@@ -102,87 +98,60 @@ export default function DesktopHome() {
 
   const recent = history.slice(0, 6);
   const maxStat = Math.max(stats.adapted, stats.flipped, stats.listened, 1);
+  const hasStats = stats.adapted + stats.flipped + stats.listened > 0;
 
   return (
     <DesktopShell>
       <TutorialOverlay />
-      <div className="grid gap-6 p-8 xl:grid-cols-[1.6fr_1fr]">
+      <div className="mx-auto grid max-w-screen-xl gap-6 p-8 xl:grid-cols-[1.6fr_1fr]">
         {/* ================= Left column ================= */}
         <div className="flex flex-col gap-6">
-          {/* Hero */}
-          <section className="relative min-h-[22rem] overflow-hidden rounded-blob bg-white shadow-clay-soft">
-            <span
-              aria-hidden="true"
-              className="absolute inset-0 bg-cover bg-center"
-              style={{ backgroundImage: "url('/hero-inclusive-reading-clay.webp')" }}
-            />
-            <div className="hero-scrim absolute inset-0" aria-hidden="true" />
-            <div className="relative flex min-h-[22rem] max-w-xl flex-col justify-center p-10 xl:p-12">
-              <h1 className="text-4xl font-bold leading-tight text-ink">
-                {t("home.hero.title1")}{" "}
-                <span className="text-brand-600">{t("home.hero.title2")}</span>
+          {/* Hero: one primary action, art beside the copy (never under it) */}
+          <section className="grid overflow-hidden rounded-3xl bg-white shadow-clay-soft lg:grid-cols-[1.4fr_1fr]">
+            <div className="flex flex-col justify-center gap-4 p-8 xl:p-10">
+              <h1 className="heading-4 text-ink">
+                {t("home.hero.title1")}
+                <br />
+                {t("home.hero.title2")}
               </h1>
-              <p className="mt-3 text-lg font-semibold leading-relaxed text-ink/70">
-                {t("home.hero.subtitle")}
-              </p>
+              <p className="body-3 max-w-md text-ink/70">{t("home.hero.subtitle")}</p>
               <Link
-                href="/dashboard"
-                className="mt-7 inline-flex w-fit items-center gap-2 rounded-2xl bg-ink px-7 py-4 text-lg font-bold text-white shadow-clay-soft transition hover:scale-105 hover:bg-black focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                href={captureHref}
+                className="button-md mt-2 inline-flex min-h-12 w-fit items-center gap-2 whitespace-nowrap rounded-2xl bg-brand-500 px-6 py-3 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
+                <Camera className="h-5 w-5" aria-hidden="true" />
                 {t("home.hero.cta")}
-                <ArrowRight className="h-5 w-5" aria-hidden="true" />
               </Link>
             </div>
-          </section>
-
-          {/* AI powers */}
-          <section className="rounded-blob bg-white p-5 shadow-clay-soft">
-            <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-ink">
-              <Sparkles className="h-5 w-5 text-brand-500" aria-hidden="true" />
-              {t("home.ai.caps.title")}
-            </h2>
-            <div
-              aria-label={t("home.ai.caps.aria")}
-              className="grid grid-cols-2 gap-2 sm:grid-cols-4"
-            >
-              <p className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3 py-2 text-sm font-bold text-ink">
-                <Wand2 className="h-4 w-4 text-brand-500" aria-hidden="true" />
-                {t("home.ai.cap.simplify")} <span aria-hidden="true">✨</span>
-              </p>
-              <p className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3 py-2 text-sm font-bold text-ink">
-                <BookOpen className="h-4 w-4 text-brand-500" aria-hidden="true" />
-                {t("home.ai.cap.explain")} <span aria-hidden="true">✨</span>
-              </p>
-              <p className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3 py-2 text-sm font-bold text-ink">
-                <Volume2 className="h-4 w-4 text-brand-500" aria-hidden="true" />
-                {t("home.ai.cap.read")} <span aria-hidden="true">✨</span>
-              </p>
-              <p className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3 py-2 text-sm font-bold text-ink">
-                <Mic className="h-4 w-4 text-brand-500" aria-hidden="true" />
-                {t("home.ai.cap.listen")} <span aria-hidden="true">✨</span>
-              </p>
+            <div className="relative min-h-64 bg-brand-50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/hero-inclusive-reading-clay.webp"
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover"
+              />
             </div>
           </section>
 
-          {/* Recent adaptations */}
+          {/* Recent pages */}
           <section
             aria-label={t("home.recent.aria")}
-            className="rounded-blob bg-white p-6 shadow-clay-soft"
+            className="rounded-3xl bg-white p-6 shadow-clay-soft"
           >
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-ink">
+            <h2 className="heading-6 mb-4 flex items-center gap-2 text-ink">
               <Clock className="h-5 w-5 text-brand-500" aria-hidden="true" />
               {t("home.recent.title")}
             </h2>
 
             {recent.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-blob bg-brand-50/60 p-8 text-center">
-                <div className="animate-float rounded-blob bg-brand-400 p-4 shadow-clay">
-                  <BookOpen className="h-7 w-7 text-white" aria-hidden="true" />
+              <div className="flex items-center gap-4 rounded-2xl bg-paper p-6">
+                <div className="rounded-2xl bg-white p-3">
+                  <BookOpen className="h-6 w-6 text-brand-500" aria-hidden="true" />
                 </div>
-                <p className="font-bold text-ink">{t("home.recent.empty.title")}</p>
-                <p className="max-w-xs text-sm font-semibold text-ink/60">
-                  {t("home.recent.empty.body")}
-                </p>
+                <div className="flex flex-col gap-1">
+                  <p className="body-1 text-ink">{t("home.recent.empty.title")}</p>
+                  <p className="body-6 text-ink/60">{t("home.recent.empty.body")}</p>
+                </div>
               </div>
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2">
@@ -192,19 +161,15 @@ export default function DesktopHome() {
                     <li key={h.id}>
                       <Link
                         href="/dashboard"
-                        className="flex h-full flex-col gap-2 rounded-blob border-2 border-slate-100 bg-white p-4 transition hover:border-brand-200 hover:bg-brand-50/40 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                        className="flex h-full flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-brand-200 hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-ink/60">
-                            {formatDate(h.date)}
-                          </span>
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-utility font-bold tracking-wide ${chip.className}`}
-                          >
+                          <span className="caption-4 text-ink/60">{formatDate(h.date)}</span>
+                          <span className={`caption-3 rounded-full px-2 py-0.5 ${chip.className}`}>
                             {chip.label}
                           </span>
                         </div>
-                        <p className="line-clamp-2 text-sm font-semibold leading-snug text-ink/75">
+                        <p className="body-6 line-clamp-2 text-ink/75">
                           {h.preview || t("home.recent.fallback")}
                         </p>
                       </Link>
@@ -218,81 +183,73 @@ export default function DesktopHome() {
 
         {/* ================= Right column ================= */}
         <div className="flex flex-col gap-6">
-          {/* What's next (single suggested action) */}
+          {/* "start"/"read" point to the same capture flow as the main button: show it once. */}
+        {suggestion !== "start" && suggestion !== "read" && (
           <NextActivityCard kind={suggestion} captureHref={captureHref} />
+        )}
 
-          {/* Growth path (single level-progress metaphor) */}
-          <section className="rounded-blob bg-white p-6 shadow-clay-soft">
+          <section className="rounded-3xl bg-white p-6 shadow-clay-soft">
             <ProgressPath stats={stats} />
           </section>
 
           {/* Task of the day */}
           <section
             aria-label={t("home.task.aria")}
-            className="rounded-blob bg-brand-500 p-6 shadow-clay"
+            className="rounded-3xl bg-white p-6 shadow-clay-soft"
           >
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-white">
-              <CalendarHeart className="h-5 w-5 text-sunny-300" aria-hidden="true" />
+            <h2 className="heading-6 mb-4 flex items-center gap-2 text-ink">
+              <CalendarHeart className="h-5 w-5 text-coral-500" aria-hidden="true" />
               {t("home.task.label")}
             </h2>
-
             {dailyCard ? (
               <FlipCard card={dailyCard} index={0} />
             ) : (
-              <div className="flex flex-col items-center gap-3 rounded-blob bg-white/10 p-6 text-center">
-                <p className="font-bold text-white">
-                  {t("home.task.empty.title")}
-                </p>
-                <p className="max-w-xs text-sm font-semibold text-white/90">
-                  {t("home.task.empty.body")}
-                </p>
+              <div className="flex flex-col gap-1 rounded-2xl bg-paper p-6">
+                <p className="body-1 text-ink">{t("home.task.empty.title")}</p>
+                <p className="body-6 text-ink/60">{t("home.task.empty.body")}</p>
               </div>
             )}
           </section>
 
-          {/* Statistics */}
-          <section
-            aria-label={t("home.stats.aria")}
-            className="rounded-blob bg-white p-6 shadow-clay-soft"
-          >
-            <h2 className="mb-5 flex items-center gap-2 text-lg font-bold text-ink">
-              <Sparkles className="h-5 w-5 text-brand-500" aria-hidden="true" />
-              {t("home.stats.title")}
-            </h2>
-            <div className="flex flex-col gap-5">
-              {STAT_BARS.map(({ key, label, icon: Icon, className }) => {
-                const value = stats[key];
-                const pct = Math.round((value / maxStat) * 100);
-                return (
-                  <div key={key}>
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <p className="flex items-center gap-2 text-sm font-bold text-ink/70">
-                        <Icon
-                          className="h-4 w-4 text-ink/60"
-                          aria-hidden="true"
-                        />
-                        {label}
-                      </p>
-                      <p className="text-sm font-bold text-ink">{value}</p>
-                    </div>
-                    <div
-                      role="progressbar"
-                      aria-valuenow={value}
-                      aria-valuemin={0}
-                      aria-valuemax={maxStat}
-                      aria-label={label}
-                      className="h-3 overflow-hidden rounded-full bg-slate-100"
-                    >
+          {/* Statistics: only once there is something to show */}
+          {hasStats && (
+            <section
+              aria-label={t("home.stats.aria")}
+              className="rounded-3xl bg-white p-6 shadow-clay-soft"
+            >
+              <h2 className="heading-6 mb-4 text-ink">{t("home.stats.title")}</h2>
+              <div className="flex flex-col gap-4">
+                {STAT_BARS.map(({ key, label, icon: Icon, className }) => {
+                  const value = stats[key];
+                  const pct = Math.round((value / maxStat) * 100);
+                  return (
+                    <div key={key}>
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="body-5 flex items-center gap-2 text-ink/70">
+                          <Icon className="h-4 w-4 text-ink/60" aria-hidden="true" />
+                          {label}
+                        </p>
+                        <p className="body-4 tabular-nums text-ink">{value}</p>
+                      </div>
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${className}`}
-                        style={{ width: `${value === 0 ? 0 : Math.max(pct, 8)}%` }}
-                      />
+                        role="progressbar"
+                        aria-valuenow={value}
+                        aria-valuemin={0}
+                        aria-valuemax={maxStat}
+                        aria-label={label}
+                        className="h-2 overflow-hidden rounded-full bg-slate-100"
+                      >
+                        <div
+                          className={`h-full origin-left rounded-full transition-transform duration-500 ${className}`}
+                          style={{ transform: `scaleX(${value === 0 ? 0 : Math.max(pct, 8) / 100})` }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </DesktopShell>

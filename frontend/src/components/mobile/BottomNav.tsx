@@ -28,7 +28,7 @@ export default function BottomNav() {
       />
       <nav
         aria-label={t("nav.aria")}
-        className="fixed left-1/2 z-50 flex -translate-x-1/2 gap-1 rounded-blob bg-white/95 p-2 shadow-clay-soft backdrop-blur"
+        className="fixed left-1/2 z-50 flex -translate-x-1/2 gap-1 rounded-3xl bg-white/90 p-2 shadow-clay backdrop-blur-md"
         style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}
       >
         {ITEMS.map(({ href, label, icon: Icon }) => {
@@ -38,10 +38,10 @@ export default function BottomNav() {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`flex min-w-[4.25rem] flex-col items-center gap-0.5 rounded-2xl px-3 py-2 text-xs font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+              className={`button-xsm flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2 transition active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                 active
-                  ? "bg-brand-400 text-white shadow-clay"
-                  : "text-ink/60 hover:bg-brand-50 hover:text-brand-600"
+                  ? "bg-brand-50 text-brand-700"
+                  : "text-ink/60 hover:bg-paper hover:text-ink"
               }`}
             >
               <Icon className="h-5 w-5" aria-hidden="true" />

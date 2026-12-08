@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Camera, Flame, Sparkles, Star } from "@/components/icons";
+import { CalendarHeart, Camera, Flame, Star } from "@/components/icons";
 import type { Flashcard } from "@/lib/api";
 import {
   getHistory,
@@ -74,9 +74,10 @@ export default function MobileHome() {
   if (!profile || !stats || history === null || activity === null) {
     return (
       <>
-        <main className="bg-confetti mx-auto max-w-2xl p-6" aria-busy="true">
-          <div className="h-32 animate-pulse rounded-blob bg-brand-100" />
-          <div className="mt-5 h-56 animate-pulse rounded-blob bg-brand-100" />
+        <main className="mx-auto flex max-w-2xl flex-col gap-4 p-4" aria-busy="true">
+          <div className="h-14 w-48 animate-pulse rounded-2xl bg-slate-200/70" />
+          <div className="h-36 animate-pulse rounded-3xl bg-slate-200/70" />
+          <div className="h-24 animate-pulse rounded-3xl bg-slate-200/70" />
         </main>
         <BottomNav />
       </>
@@ -90,40 +91,38 @@ export default function MobileHome() {
 
   return (
     <>
-      <main className="bg-confetti mx-auto flex min-h-screen max-w-2xl flex-col gap-5 p-6">
+      <main id="main" className="mx-auto flex min-h-screen max-w-2xl flex-col gap-4 p-4">
         {/* ---------- Header: greeting + level chip ---------- */}
         <header className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
-              className="flex h-14 w-14 items-center justify-center rounded-full bg-sunny-400 text-3xl shadow-clay-sunny"
+              className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-sunny-100"
               role="img"
               aria-label={t("profile.avatar.display", { a: profile.avatar })}
             >
               <Avatar avatar={profile.avatar} className="h-full w-full" alt="" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold leading-tight text-ink">
+              <h1 className="heading-5 text-ink">
                 {t("home.greeting", { name: profile.name })}
               </h1>
-              <p className="text-sm font-semibold text-ink/60">
-                {t("home.subgreeting")} <span aria-hidden="true">✨</span>
-              </p>
+              <p className="body-6 text-ink/60">{t("home.subgreeting")}</p>
             </div>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <span className="flex items-center gap-1.5 rounded-full bg-sunny-400 px-4 py-2 text-sm font-bold text-ink-fixed shadow-clay-sunny">
-              <Star className="h-4 w-4 fill-ink/80" aria-hidden="true" />
+          <div className="flex shrink-0 flex-col items-end gap-2">
+            <span className="button-sm flex items-center gap-1 rounded-full bg-sunny-100 px-3 py-1 text-ink-fixed">
+              <Star className="h-4 w-4 text-sunny-500" aria-hidden="true" />
               {t("home.level", { level })}
             </span>
             {streak > 0 && (
               <span
-                className="flex items-center gap-1 rounded-full bg-orange-400 px-3 py-1 text-xs font-bold text-white shadow-clay-soft"
+                className="button-xsm flex items-center gap-1 rounded-full bg-coral-50 px-3 py-1 text-coral-600"
                 aria-label={t("home.streak.aria", {
                   n: streak,
                   unit: t(streak === 1 ? "home.streak.day" : "home.streak.days"),
                 })}
               >
-                <Flame className="h-3.5 w-3.5 fill-white/90" aria-hidden="true" />
+                <Flame className="h-4 w-4" aria-hidden="true" />
                 {t("home.streak", {
                   n: streak,
                   unit: t(streak === 1 ? "home.streak.day" : "home.streak.days"),
@@ -138,58 +137,43 @@ export default function MobileHome() {
         <TutorialOverlay />
 
         {/* ---------- What's next (single suggested action) ---------- */}
-        <NextActivityCard kind={suggestion} captureHref={captureHref} />
+        {/* "start"/"read" point to the same capture flow as the main button: show it once. */}
+        {suggestion !== "start" && suggestion !== "read" && (
+          <NextActivityCard kind={suggestion} captureHref={captureHref} />
+        )}
 
         {/* ---------- Primary path ---------- */}
         <section aria-label={t("home.actions.aria")}>
           <Link
             href={captureHref}
-            className="flex min-h-[9rem] items-center gap-5 rounded-blob bg-brand-400 p-6 text-white shadow-clay transition hover:scale-[1.02] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="flex min-h-36 items-center gap-4 rounded-3xl bg-brand-500 p-6 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
-            <span className="rounded-blob bg-white/25 p-4">
-              <Camera className="h-9 w-9" aria-hidden="true" />
+            <span className="rounded-2xl bg-white/15 p-4">
+              <Camera className="h-8 w-8" aria-hidden="true" />
             </span>
-            <span className="flex flex-col">
-              <span className="text-2xl font-bold leading-tight">
+            <span className="flex min-w-0 flex-col gap-1">
+              <span className="heading-6">
                 {t("home.action.capturePage")}
               </span>
-              <span className="mt-1 block text-sm font-bold text-white/85">
+              <span className="body-5 block text-white/80">
                 {t("home.ai.hero.caption")}
               </span>
             </span>
           </Link>
         </section>
 
-        {/* ---------- AI powers ribbon ---------- */}
-        <div
-          aria-label={t("home.ai.caps.aria")}
-          className="flex flex-wrap gap-2"
-        >
-          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-brand-600 shadow-clay-soft">
-            {t("home.ai.cap.simplify")}
-          </span>
-          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-brand-600 shadow-clay-soft">
-            {t("home.ai.cap.explain")}
-          </span>
-          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-brand-600 shadow-clay-soft">
-            {t("home.ai.cap.read")}
-          </span>
-          <span className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-brand-600 shadow-clay-soft">
-            {t("home.ai.cap.listen")}
-          </span>
-        </div>
 
         {/* ---------- Task of the day ---------- */}
         {dailyCard ? (
           <section
             aria-label={t("home.task.aria")}
-            className="rounded-blob bg-white p-6 shadow-clay-soft"
+            className="rounded-3xl bg-white p-6 shadow-clay-soft"
           >
-            <p className="mb-3 flex items-center gap-2 text-sm font-bold text-brand-600">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <p className="caption-3 mb-2 flex items-center gap-2 uppercase tracking-wide text-coral-600">
+              <CalendarHeart className="h-4 w-4" aria-hidden="true" />
               {t("home.task.label")}
             </p>
-            <p className="mb-4 text-lg font-bold leading-snug text-ink">
+            <p className="body-1 mb-4 text-ink">
               {t("home.task.prompt")}
             </p>
             {/* FlipCard records the flip itself and matches the app's flip mechanic. */}
@@ -198,22 +182,24 @@ export default function MobileHome() {
         ) : (
           <section
             aria-label={t("home.task.first.aria")}
-            className="rounded-blob bg-white p-7 text-center shadow-clay-soft"
+            className="flex items-center gap-4 rounded-3xl bg-white p-6 shadow-clay-soft"
           >
-            <div className="animate-float mx-auto mb-4 inline-flex rounded-blob bg-brand-50 p-4">
-              <Sparkles className="h-9 w-9 text-brand-600" aria-hidden="true" />
+            <div className="shrink-0 rounded-2xl bg-coral-50 p-3">
+              <CalendarHeart className="h-6 w-6 text-coral-500" aria-hidden="true" />
             </div>
-            <p className="mb-2 text-xl font-bold text-ink">
-              {t("home.task.first.title")}
+            <div className="flex flex-col gap-1">
+            <p className="body-1 text-ink">
+              {t("home.task.label")}
             </p>
-            <p className="mx-auto mb-5 max-w-xs text-sm font-semibold leading-relaxed text-ink/60">
+            <p className="body-6 text-ink/60">
               {t("home.task.first.body")}
             </p>
+            </div>
           </section>
         )}
 
         {/* ---------- Growth path (single level-progress metaphor) ---------- */}
-        <section className="rounded-blob bg-white p-6 shadow-clay-soft">
+        <section className="rounded-3xl bg-white p-6 shadow-clay-soft">
           <ProgressPath stats={stats} />
         </section>
       </main>

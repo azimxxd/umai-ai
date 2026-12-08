@@ -45,15 +45,15 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       {/* ---------- Sidebar ---------- */}
-      <aside className="sticky top-0 flex h-screen w-64 flex-shrink-0 flex-col justify-between bg-ink p-6">
+      <aside className="sticky top-0 flex h-screen w-64 flex-shrink-0 flex-col justify-between bg-white p-6 shadow-clay-soft">
         <div>
           <Link
             href="/"
-            className="mb-10 inline-block rounded-2xl text-2xl font-bold tracking-tight focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="heading-5 mb-10 inline-block rounded-xl tracking-tight focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
             aria-label={t("nav.logoHome")}
           >
-            <span className="text-white">Umai</span>
-            <span className="text-sunny-400">.AI</span>
+            <span className="text-ink">Umai</span>
+            <span className="text-brand-500">.AI</span>
           </Link>
 
           <nav aria-label={t("nav.aria")} className="flex flex-col gap-2">
@@ -64,10 +64,10 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-bold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
+                  className={`button-md flex min-h-12 items-center gap-3 rounded-2xl px-4 py-3 transition active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
                     active
-                      ? "bg-brand-400 text-white shadow-clay"
-                      : "text-white/90 hover:bg-white/10 hover:text-white"
+                      ? "bg-brand-50 text-brand-700"
+                      : "text-ink/70 hover:bg-paper hover:text-ink"
                   }`}
                 >
                   <Icon className="h-5 w-5" aria-hidden="true" />
@@ -80,11 +80,11 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
 
         <div className="flex flex-col gap-3">
           {/* Mini growth path — same visual metaphor as Home, just compact. */}
-          <div className="rounded-blob bg-white/10 p-5">
-            <p className="mb-3 text-xs font-bold uppercase tracking-wide text-white/90">
+          <div className="rounded-2xl bg-paper p-4">
+            <p className="caption-3 mb-3 uppercase tracking-wide text-ink/60">
               {t("nav.level")}
             </p>
-            <ProgressPath stats={sidebarStats} variant="compact" tone="dark" />
+            <ProgressPath stats={sidebarStats} variant="compact" />
           </div>
 
           {/* Replay onboarding tutorial — TutorialOverlay only mounts on
@@ -96,7 +96,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
               startTutorial();
               router.push("/");
             }}
-            className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-white/90 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="button-sm flex min-h-12 items-center gap-3 rounded-2xl px-4 py-3 text-ink/70 transition hover:bg-paper hover:text-ink active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <HelpCircle className="h-5 w-5" aria-hidden="true" />
             {t("tutorial.replay")}
@@ -106,17 +106,16 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
 
       {/* ---------- Main area ---------- */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-4 bg-white px-8 py-4 shadow-clay-soft">
-          <p className="truncate text-lg font-bold text-ink">
-            {t("nav.hello", { name: profile?.name ?? "друг" })}{" "}
-            <span aria-hidden="true">{profile?.avatar ?? "🦊"}</span>
+        <header className="flex items-center justify-between gap-4 px-8 pt-6">
+          <p className="heading-6 truncate text-ink">
+            {t("nav.hello", { name: profile?.name ?? "друг" })}
           </p>
           <Link
             href="/profile"
-            className="flex flex-shrink-0 items-center gap-2 rounded-2xl bg-brand-50 px-4 py-2 text-sm font-bold text-brand-600 transition hover:bg-brand-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+            className="button-sm flex min-h-12 flex-shrink-0 items-center gap-2 rounded-2xl bg-white px-3 py-2 text-ink shadow-clay-soft transition hover:bg-brand-50 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
           >
             <span
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-sunny-400 text-lg shadow-clay-sunny"
+              className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-sunny-100"
               aria-hidden="true"
             >
               <Avatar avatar={profile?.avatar ?? "🦊"} className="h-full w-full" alt="" />
@@ -125,7 +124,7 @@ export default function DesktopShell({ children }: { children: ReactNode }) {
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </header>
-        <div className="bg-confetti flex-1">{children}</div>
+        <main id="main" className="flex-1">{children}</main>
       </div>
     </div>
   );

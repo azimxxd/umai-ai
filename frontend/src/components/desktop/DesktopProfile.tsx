@@ -374,7 +374,7 @@ export default function DesktopProfile() {
                   updateAppSettings({ reduceMotion: !appSettings.reduceMotion })
                 }
                 className={`relative h-8 w-14 rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-                  appSettings.reduceMotion ? "bg-brand-500" : "bg-brand-100"
+                  appSettings.reduceMotion ? "bg-brand-500" : "bg-slate-300"
                 }`}
               >
                 <span
@@ -400,11 +400,11 @@ export default function DesktopProfile() {
                   updateAppSettings({ darkTheme: !appSettings.darkTheme })
                 }
                 className={`relative h-9 w-16 rounded-full transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300 ${
-                  appSettings.darkTheme ? "bg-brand-500" : "bg-brand-100"
+                  appSettings.darkTheme ? "bg-brand-500" : "bg-slate-300"
                 }`}
               >
                 <span
-                  className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow-clay-soft transition-transform ${
+                  className={`absolute left-0 top-1 h-7 w-7 rounded-full bg-white shadow-clay-soft transition-transform ${
                     appSettings.darkTheme ? "translate-x-8" : "translate-x-1"
                   }`}
                 />

@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { Search } from "@/components/icons";
 import { ADAPT_TEXT_LIMIT, type PageLanguage, type RecognitionResponse } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
+import { trimTextToLimit } from "@/lib/trimText";
 
 const languages: PageLanguage[] = ["ru", "kk"];
 const controlClass =
@@ -173,9 +174,18 @@ export default function OcrReview({
             </p>
           )}
           {tooLong && (
-            <p id={`${id}-limit`} className="body-4 text-ink">
-              {t("review.tooLong", { limit: ADAPT_TEXT_LIMIT })}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-200 bg-brand-50/70 p-3">
+              <p id={`${id}-limit`} className="body-4 text-ink">
+                {t("review.tooLong", { limit: ADAPT_TEXT_LIMIT })}
+              </p>
+              <button
+                type="button"
+                onClick={() => onTextChange(trimTextToLimit(text, ADAPT_TEXT_LIMIT))}
+                className={`${controlClass} button-sm rounded-xl border border-brand-300 bg-white px-3 py-2 text-ink hover:bg-brand-50`}
+              >
+                {t("review.trimToLimit", { limit: ADAPT_TEXT_LIMIT })}
+              </button>
+            </div>
           )}
         </div>
       </div>

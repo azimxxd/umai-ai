@@ -18,6 +18,10 @@ backend/data/
 backend/.env
 .env
 .env.*
+!.env.example
+
+# AI editor local configs
+.claude/
 
 # Node / Next.js
 node_modules/

@@ -30,6 +30,14 @@ class ValidationTests(unittest.TestCase):
                 issues = validate_adaptation("5 яблок.", LLMPedagogy(easy=easy, very_easy=very_easy), "ru")
                 self.assertIn("numbers_lost", [issue.code for issue in issues])
         self.assertFalse(validate_adaptation("5 яблок.", LLMPedagogy(easy="5 яблок.", very_easy="5 яблок."), "ru"))
+        # Thousands space normalization (e.g. 12000 <-> 12 000 in RU/KK textbooks)
+        self.assertFalse(
+            validate_adaptation(
+                "Ұзындығы 12000 шақырым.",
+                LLMPedagogy(easy="Ұзындығы 12 000 шақырым.", very_easy="Ол 12 000 шақырым."),
+                "kk",
+            )
+        )
 
     def test_hallucinated_term_and_evidence_are_rejected(self):
         ped = LLMPedagogy(easy="Растение пьёт воду.", very_easy="Растение пьёт воду.",
@@ -573,6 +581,7 @@ class VisionOcrTests(unittest.IsolatedAsyncioTestCase):
              patch.object(ocr, "_extract_text_vision", AsyncMock(return_value="Сәлем, әлем!")):
             text, suspicious = await ocr.extract_text_with_confidence(b"fake-img")
         self.assertEqual(text, "Сәлем, әлем!")
+        self.assertEqual(getattr(text, "ocr_source", None), "vision")
         self.assertEqual(suspicious, [])
 
         with patch.object(ocr, "_resolve_vision_config", return_value=("k", "https://api.test/v1", "m")), \
@@ -580,7 +589,109 @@ class VisionOcrTests(unittest.IsolatedAsyncioTestCase):
              patch.object(ocr, "_run_ocr_with_confidence", return_value=("Резервный текст", ["текст"])):
             text, suspicious = await ocr.extract_text_with_confidence(b"fake-img")
         self.assertEqual(text, "Резервный текст")
+        self.assertEqual(getattr(text, "ocr_source", None), "tesseract")
         self.assertEqual(suspicious, ["текст"])
+
+    def test_repetition_loop_detector_trims_loops_and_preserves_normal_text(self):
+        from services import ocr
+
+        normal = (
+            "1. Қазақ халқы нені жетілдірді?\n"
+            "2. Түркі тайпалары қандай жаңалық ойлап тапты?\n"
+            "3. Ол қандай құралға айналды?\n\n"
+            "Ботай қонысы Солтүстік Қазақстанда орналасқан."
+        )
+        cleaned_normal, trimmed_normal = ocr._detect_and_trim_repetition_loop(normal)
+        self.assertFalse(trimmed_normal)
+        self.assertEqual(cleaned_normal, normal)
+
+        looped = (
+            "6-тапсырма. Мәтінді оқы.\n\n"
+            "Атқа міну мәдениетінің дамуына ықпал еткен тағы бір фактор – соғыс. Соғыс кезінде жылдамдық артты.\n\n"
+            "Атқа міну мәдениетінің дамуына ықпал еткен тағы бір фактор – сауда. Сауда кезінде тасымал артты.\n\n"
+            "Атқа міну мәдениетінің дамуына ықпал еткен тағы бір фактор – NFT. NFT жаңа деңгейге көтерді.\n\n"
+            "Атқа міну мәдениетінің дамуына ықпал еткен тағы бір фактор – Web3. Web3 жаңа деңгейге көтерді."
+        )
+        cleaned_loop, trimmed_loop = ocr._detect_and_trim_repetition_loop(looped)
+        self.assertTrue(trimmed_loop)
+        self.assertIn("6-тапсырма", cleaned_loop)
+        self.assertNotIn("NFT", cleaned_loop)
+        self.assertNotIn("Web3", cleaned_loop)
+
+    def test_prepare_vision_pages_splits_wide_spread_only(self):
+        import io
+        from PIL import Image
+        from services import ocr
+
+        spread_buf = io.BytesIO()
+        Image.new("RGB", (1600, 900), color="white").save(spread_buf, format="JPEG")
+        self.assertEqual(len(ocr._prepare_vision_pages(spread_buf.getvalue())), 2)
+
+        single_buf = io.BytesIO()
+        Image.new("RGB", (800, 1200), color="white").save(single_buf, format="JPEG")
+        self.assertEqual(len(ocr._prepare_vision_pages(single_buf.getvalue())), 1)
+
+    async def test_tts_retries_transient_stream_failure(self):
+        from services import tts
+
+        attempts = 0
+
+        class FakeCommunicate:
+            def __init__(self, text, voice, boundary="WordBoundary"):
+                pass
+
+            async def stream(self):
+                nonlocal attempts
+                attempts += 1
+                if attempts == 1:
+                    raise ConnectionError("transient close 1006")
+                yield {"type": "audio", "data": b"ID3-fake-mp3-bytes"}
+                yield {"type": "WordBoundary", "text": "Сәлем", "offset": 0, "duration": 3_000_000}
+
+        with tempfile.TemporaryDirectory() as directory:
+            static_dir = Path(directory)
+            with patch.object(tts.get_settings(), "static_dir", static_dir), \
+                 patch.object(tts.edge_tts, "Communicate", FakeCommunicate), \
+                 patch.object(tts.asyncio, "sleep", AsyncMock()):
+                fid = uuid4()
+                url, timings = await tts.synthesize_with_timings("Сәлем", "kk", fid)
+                self.assertEqual(attempts, 2)
+                self.assertEqual(url, f"/static/audio/{fid}.mp3")
+                self.assertEqual(len(timings), 1)
+                self.assertEqual(timings[0].word, "Сәлем")
+
+
+class VisionPipelineIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        Base.metadata.create_all(self.engine)
+        self.db = Session(self.engine)
+        main.app.dependency_overrides[get_db] = lambda: self.db
+        self.client = TestClient(main.app)
+        auth._RECORDS.clear()
+
+    def tearDown(self):
+        self.client.close()
+        main.app.dependency_overrides.clear()
+        self.db.close()
+        self.engine.dispose()
+
+    def test_recognize_skips_llm_correct_ocr_for_vision_output(self):
+        from services.ocr import OcrText
+
+        correct_mock = AsyncMock()
+        with patch.object(
+            main.ocr,
+            "extract_text_with_confidence",
+            AsyncMock(return_value=(OcrText("Қазақстан тарихы. Ботай қонысы.", ocr_source="vision"), [])),
+        ), patch.object(main.llm, "correct_ocr", correct_mock):
+            resp = self.client.post("/api/recognize", files={"file": ("page.jpg", b"img", "image/jpeg")})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        body = resp.json()
+        self.assertEqual(body["language"], "kk")
+        self.assertEqual(body["text"], "Қазақстан тарихы. Ботай қонысы.")
+        self.assertEqual(body["suspicious_words"], [])
+        correct_mock.assert_not_called()
 
 
 if __name__ == "__main__":

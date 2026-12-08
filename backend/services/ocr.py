@@ -4,6 +4,7 @@ import base64
 import io
 import logging
 import os
+import re
 
 import pytesseract
 from fastapi import HTTPException
@@ -21,14 +22,151 @@ if _settings.tessdata_dir:
     os.environ["TESSDATA_PREFIX"] = _settings.tessdata_dir
 
 _VISION_MAX_DIMENSION = 2048
+_SPREAD_ASPECT_RATIO = 1.3
 _LOW_CONFIDENCE_THRESHOLD = 60
 
+_WORD_RE = re.compile(r"[0-9A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]+")
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>\s*", flags=re.DOTALL | re.IGNORECASE)
+_CHAR_LOOP_RE = re.compile(r"(.{24,}?)\1{2,}", flags=re.DOTALL)
+
 _VISION_OCR_PROMPT = """\
-You are transcribing a photo of a school textbook page from Kazakhstan (Russian and/or Kazakh Cyrillic).
-Output ONLY the plain text visible on the page, preserving:
-- exact spelling, numbers, dates, names, and Kazakh Cyrillic letters (ә, ғ, қ, ң, ө, ұ, ү, һ, і);
-- natural paragraph breaks (blank line between paragraphs).
-Do NOT translate, summarize, add commentary, or wrap output in markdown."""
+You are transcribing a photo of ONE school textbook page from Kazakhstan (Russian and/or Kazakh Cyrillic).
+Rules:
+- Output ONLY the plain text visibly printed on this image.
+- Preserve exact spelling, numbers, dates, names, and Kazakh Cyrillic letters (ә, ғ, қ, ң, ө, ұ, ү, һ, і).
+- Keep natural paragraph breaks (blank line between paragraphs).
+- NEVER invent, guess, extrapolate, or continue text beyond what is visibly printed.
+- Stop immediately after the last printed word on the page.
+- Do NOT translate, summarize, add commentary, or wrap output in markdown."""
+
+
+class OcrText(str):
+    """Extracted text tagged with the OCR engine ('vision' or 'tesseract')."""
+
+    ocr_source: str = "tesseract"
+
+    def __new__(cls, value: str, ocr_source: str = "tesseract") -> "OcrText":
+        obj = super().__new__(cls, value)
+        obj.ocr_source = ocr_source
+        return obj
+
+
+def _word_tokens(text: str) -> list[str]:
+    return _WORD_RE.findall(text.casefold())
+
+
+def _jaccard_overlap(tokens_a: list[str], tokens_b: list[str]) -> float:
+    set_a, set_b = set(tokens_a), set(tokens_b)
+    if not set_a or not set_b:
+        return 0.0
+    return len(set_a & set_b) / len(set_a | set_b)
+
+
+def _find_loop_cut_index(units: list[str], jaccard_threshold: float = 0.55) -> int | None:
+    """Return index where a runaway repetition/template loop begins, or None.
+
+    Catches three general LLM decoding failure modes without touching normal text:
+    1. Identical non-trivial unit (>=4 words) repeated >=3 times anywhere.
+    2. Three consecutive units (>=5 words) sharing the exact same 4-word opening.
+    3. Three consecutive units (>=6 words) with high pairwise word-set Jaccard overlap.
+    """
+    seen_exact: dict[tuple[str, ...], int] = {}
+    prefix_run_start = 0
+    prefix_run_len = 0
+    prev_prefix: tuple[str, ...] | None = None
+
+    jaccard_run_start = 0
+    jaccard_run_len = 0
+    prev_tokens: list[str] | None = None
+
+    for idx, unit in enumerate(units):
+        tokens = _word_tokens(unit)
+        if len(tokens) >= 4:
+            exact_key = tuple(tokens)
+            seen_exact[exact_key] = seen_exact.get(exact_key, 0) + 1
+            if seen_exact[exact_key] >= 3:
+                return idx
+
+        if len(tokens) >= 5:
+            prefix = tuple(tokens[:4])
+            if prefix == prev_prefix:
+                prefix_run_len += 1
+            else:
+                prev_prefix = prefix
+                prefix_run_start = idx
+                prefix_run_len = 1
+            if prefix_run_len >= 3:
+                return prefix_run_start + 1
+        else:
+            prev_prefix = None
+            prefix_run_len = 0
+
+        if len(tokens) >= 6:
+            if prev_tokens is not None and _jaccard_overlap(prev_tokens, tokens) >= jaccard_threshold:
+                jaccard_run_len += 1
+            else:
+                jaccard_run_start = idx
+                jaccard_run_len = 1
+            prev_tokens = tokens
+            if jaccard_run_len >= 3:
+                return jaccard_run_start + 1
+        else:
+            prev_tokens = None
+            jaccard_run_len = 0
+
+    return None
+
+
+def _detect_and_trim_repetition_loop(text: str) -> tuple[str, bool]:
+    """Strip autoregressive repetition loops from Vision-LLM OCR output.
+
+    Returns (cleaned_text, was_trimmed).
+    """
+    cleaned = _THINK_BLOCK_RE.sub("", text).strip()
+    if not cleaned:
+        return "", False
+
+    trimmed = False
+
+    # 1. Paragraph-level loop detection
+    paragraphs = [p.strip() for p in re.split(r"\n{2,}", cleaned) if p.strip()]
+    if len(paragraphs) >= 3:
+        cut = _find_loop_cut_index(paragraphs, jaccard_threshold=0.55)
+        if cut is not None:
+            paragraphs = paragraphs[:cut]
+            trimmed = True
+
+    # 2. Line-level loop detection within each paragraph (and across single-newline blocks)
+    out_paragraphs: list[str] = []
+    for para in paragraphs:
+        lines = [ln.strip() for ln in para.splitlines() if ln.strip()]
+        if len(lines) >= 3:
+            cut = _find_loop_cut_index(lines, jaccard_threshold=0.58)
+            if cut is not None:
+                out_paragraphs.append("\n".join(lines[:cut]))
+                trimmed = True
+                break  # once decoding loops, subsequent paragraphs are loop tail
+
+        # 3. Sentence-level loop detection within a single dense paragraph
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", para) if s.strip()]
+        if len(sentences) >= 3:
+            cut = _find_loop_cut_index(sentences, jaccard_threshold=0.60)
+            if cut is not None:
+                out_paragraphs.append(" ".join(sentences[:cut]))
+                trimmed = True
+                break
+
+        out_paragraphs.append(para)
+
+    result = "\n\n".join(p for p in out_paragraphs if p).strip()
+
+    # 4. Raw character-level loop safety net (e.g. unpunctuated repeating chunks)
+    deduped = _CHAR_LOOP_RE.sub(r"\1", result)
+    if deduped != result:
+        result = deduped.strip()
+        trimmed = True
+
+    return result, trimmed
 
 
 def _resolve_vision_config(settings: Settings | None = None) -> tuple[str, str, str] | None:
@@ -59,7 +197,19 @@ def is_vision_configured(settings: Settings | None = None) -> bool:
     return cfg.ocr_provider != "tesseract" and _resolve_vision_config(cfg) is not None
 
 
-def _prepare_vision_jpeg(image_bytes: bytes) -> bytes:
+def _encode_vision_jpeg(image: Image.Image) -> bytes:
+    img = image.copy()
+    if img.mode != "RGB":
+        img = img.convert("RGB")
+    if max(img.size) > _VISION_MAX_DIMENSION:
+        img.thumbnail((_VISION_MAX_DIMENSION, _VISION_MAX_DIMENSION), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, format="JPEG", quality=88)
+    return out.getvalue()
+
+
+def _prepare_vision_pages(image_bytes: bytes) -> list[bytes]:
+    """Open, EXIF-orient, and split wide 2-page spreads into left/right pages."""
     try:
         image = Image.open(io.BytesIO(image_bytes))
     except Exception as exc:
@@ -71,11 +221,76 @@ def _prepare_vision_jpeg(image_bytes: bytes) -> bytes:
     image = ImageOps.exif_transpose(image)
     if image.mode != "RGB":
         image = image.convert("RGB")
-    if max(image.size) > _VISION_MAX_DIMENSION:
-        image.thumbnail((_VISION_MAX_DIMENSION, _VISION_MAX_DIMENSION), Image.Resampling.LANCZOS)
-    out = io.BytesIO()
-    image.save(out, format="JPEG", quality=88)
-    return out.getvalue()
+
+    width, height = image.size
+    if height > 0 and width > height * _SPREAD_ASPECT_RATIO:
+        left = image.crop((0, 0, int(width * 0.51), height))
+        right = image.crop((int(width * 0.49), 0, width, height))
+        logger.info("Vision OCR detected wide spread (%dx%d) — splitting into 2 pages", width, height)
+        return [_encode_vision_jpeg(left), _encode_vision_jpeg(right)]
+
+    return [_encode_vision_jpeg(image)]
+
+
+def _prepare_vision_jpeg(image_bytes: bytes) -> bytes:
+    """Single-image JPEG preparation helper (kept for backwards compatibility)."""
+    return _prepare_vision_pages(image_bytes)[0]
+
+
+async def _transcribe_vision_page(
+    client, model: str, jpeg_bytes: bytes, max_tokens: int = 1800
+) -> tuple[str, int]:
+    from openai import BadRequestError, RateLimitError
+
+    b64 = base64.b64encode(jpeg_bytes).decode("ascii")
+    messages = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": _VISION_OCR_PROMPT},
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/jpeg;base64,{b64}"},
+                },
+            ],
+        }
+    ]
+    req_kwargs: dict = {
+        "model": model,
+        "max_tokens": max_tokens,
+        "temperature": 0.0,
+        "frequency_penalty": 0.25,
+        "messages": messages,
+    }
+    response = None
+    for _ in range(3):
+        try:
+            response = await client.chat.completions.create(**req_kwargs)
+            break
+        except BadRequestError as exc:
+            if "frequency_penalty" in str(exc).lower() and "frequency_penalty" in req_kwargs:
+                req_kwargs.pop("frequency_penalty", None)
+                continue
+            raise
+        except RateLimitError as exc:
+            err = str(exc).lower()
+            if ("max_tokens" in err or "output tokens" in err) and req_kwargs["max_tokens"] > 900:
+                logger.warning("Vision OCR hitting provider OTPM cap; retrying page with max_tokens=900")
+                req_kwargs["max_tokens"] = 900
+                continue
+            raise
+    if response is None:
+        raise RuntimeError("Vision OCR returned no response")
+
+    content = response.choices[0].message.content
+    if isinstance(content, list):
+        parts = [
+            part.get("text", "")
+            for part in content
+            if isinstance(part, dict) and part.get("type") == "text"
+        ]
+        content = "\n".join(parts)
+    return (content or "").strip(), req_kwargs["max_tokens"]
 
 
 async def _extract_text_vision(image_bytes: bytes) -> str:
@@ -85,8 +300,7 @@ async def _extract_text_vision(image_bytes: bytes) -> str:
     if cfg is None:
         raise RuntimeError("Vision OCR is not configured")
     api_key, base_url, model = cfg
-    jpeg_bytes = await asyncio.to_thread(_prepare_vision_jpeg, image_bytes)
-    b64 = base64.b64encode(jpeg_bytes).decode("ascii")
+    pages = await asyncio.to_thread(_prepare_vision_pages, image_bytes)
 
     client = AsyncOpenAI(
         api_key=api_key,
@@ -95,32 +309,28 @@ async def _extract_text_vision(image_bytes: bytes) -> str:
         max_retries=1,
     )
     try:
-        response = await client.chat.completions.create(
-            model=model,
-            max_tokens=3000,
-            temperature=0.0,
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": _VISION_OCR_PROMPT},
-                        {
-                            "type": "image_url",
-                            "image_url": {"url": f"data:image/jpeg;base64,{b64}"},
-                        },
-                    ],
-                }
-            ],
-        )
-        content = response.choices[0].message.content
-        if isinstance(content, list):
-            parts = [
-                part.get("text", "")
-                for part in content
-                if isinstance(part, dict) and part.get("type") == "text"
-            ]
-            content = "\n".join(parts)
-        return (content or "").strip()
+        extracted_pages: list[str] = []
+        effective_max_tokens = 1800
+        for idx, jpeg_bytes in enumerate(pages, start=1):
+            raw_page, effective_max_tokens = await _transcribe_vision_page(
+                client, model, jpeg_bytes, max_tokens=effective_max_tokens
+            )
+            cleaned_page, was_trimmed = _detect_and_trim_repetition_loop(raw_page)
+            if was_trimmed:
+                logger.warning(
+                    "Vision OCR page %d/%d trimmed repetition loop (%d -> %d chars)",
+                    idx,
+                    len(pages),
+                    len(raw_page),
+                    len(cleaned_page),
+                )
+            if cleaned_page:
+                extracted_pages.append(cleaned_page)
+        combined = "\n\n".join(extracted_pages).strip()
+        combined, was_trimmed_all = _detect_and_trim_repetition_loop(combined)
+        if was_trimmed_all:
+            logger.warning("Vision OCR combined spread trimmed cross-page repetition loop")
+        return combined
     finally:
         close = getattr(client, "close", None)
         if callable(close):
@@ -252,7 +462,7 @@ async def extract_text_with_confidence(image_bytes: bytes) -> tuple[str, list[st
             text = await _extract_text_vision(image_bytes)
             if text:
                 logger.info("Vision OCR extracted %d characters", len(text))
-                return text, []
+                return OcrText(text, ocr_source="vision"), []
             if cfg.ocr_provider == "vision":
                 raise HTTPException(
                     status_code=422,
@@ -284,4 +494,4 @@ async def extract_text_with_confidence(image_bytes: bytes) -> tuple[str, list[st
     logger.info(
         "OCR extracted %d characters, %d suspicious words", len(text), len(suspicious)
     )
-    return text, suspicious
+    return OcrText(text, ocr_source="tesseract"), suspicious

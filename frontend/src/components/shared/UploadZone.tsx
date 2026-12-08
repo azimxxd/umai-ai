@@ -63,6 +63,7 @@ export default function UploadZone({
           <div className="flex flex-col items-center gap-2">
             <p className="heading-6 text-ink">{t("upload.native.title")}</p>
             <p className="caption-5 text-ink/60">{t("upload.formats")}</p>
+            <p className="caption-5 text-ink/50">{t("upload.singlePageTip")}</p>
           </div>
         )}
         <div className="flex w-full gap-3">
@@ -148,6 +149,7 @@ export default function UploadZone({
           <p className="heading-6 text-ink">{t("upload.drop.title")}</p>
           <p className="body-6 text-ink/60">{t("upload.drop.hint")}</p>
           <p className="caption-5 text-ink/50">{t("upload.formats")}</p>
+          <p className="caption-5 text-ink/50">{t("upload.singlePageTip")}</p>
         </div>
       )}
     </div>

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from schemas import LLMPedagogy
 
 _NUMBER_RE = re.compile(r"\d[\d.,:%-]*")
+_THOUSANDS_SPACE_RE = re.compile(r"(?<=\d)[\s\u00a0](?=\d{3}(?!\d))")
 _WORD_RE = re.compile(r"\b[^\W\d_]+\b", re.UNICODE)
 _LETTER_RE = re.compile(r"[^\W\d_]", re.UNICODE)
 _PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
@@ -52,12 +53,18 @@ def _stem(word: str) -> str:
     return word[:_STEM_LEN] if len(word) > _STEM_LEN else word
 
 
-def _check_numbers_lost(corrected_source: str, easy: str, very_easy: str) -> Issue | None:
-    tokens = {_normalize_number_token(t) for t in _NUMBER_RE.findall(corrected_source)}
+def _extract_number_tokens(text: str) -> set[str]:
+    collapsed = _THOUSANDS_SPACE_RE.sub("", text or "")
+    tokens = {_normalize_number_token(t) for t in _NUMBER_RE.findall(collapsed)}
     tokens.discard("")
+    return tokens
+
+
+def _check_numbers_lost(corrected_source: str, easy: str, very_easy: str) -> Issue | None:
+    tokens = _extract_number_tokens(corrected_source)
     missing = []
     for name, text in (("easy", easy), ("very_easy", very_easy)):
-        present = {_normalize_number_token(t) for t in _NUMBER_RE.findall(text)}
+        present = _extract_number_tokens(text)
         absent = sorted(tokens - present)
         if absent:
             missing.append(f"{name}: {', '.join(absent)}")

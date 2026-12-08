@@ -1,4 +1,5 @@
 """Neural TTS via edge-tts. Saves mp3 + word-timing sidecar into static/, returns URL + timings."""
+import asyncio
 import json
 import logging
 from uuid import UUID
@@ -11,6 +12,8 @@ from schemas import WordTiming
 logger = logging.getLogger(__name__)
 
 _TICKS_PER_MS = 10_000  # edge-tts offsets are 100-ns ticks
+_TTS_MAX_ATTEMPTS = 3
+_TTS_RETRY_BASE_SEC = 0.8
 
 
 def _cleanup_files(*paths) -> None:
@@ -48,26 +51,51 @@ async def synthesize_with_timings(
     json_path = settings.audio_dir / f"{file_id}.json"
 
     timings: list[WordTiming] = []
-    try:
-        communicate = edge_tts.Communicate(text, voice, boundary="WordBoundary")
-        with open(tmp_mp3_path, "wb") as audio_file:
-            async for chunk in communicate.stream():
-                ctype = chunk["type"]
-                if ctype == "audio":
-                    audio_file.write(chunk["data"])
-                elif ctype == "WordBoundary":
-                    start = round(chunk["offset"] / _TICKS_PER_MS)
-                    end = round((chunk["offset"] + chunk["duration"]) / _TICKS_PER_MS)
-                    timings.append(
-                        WordTiming(word=chunk["text"], start_ms=start, end_ms=end)
-                    )
-    except Exception:
-        logger.warning("TTS failed for %s (voice=%s)", file_id, voice, exc_info=True)
-        _cleanup_files(tmp_mp3_path, mp3_path, json_path)
-        return "", []
+    succeeded = False
+    for attempt in range(1, _TTS_MAX_ATTEMPTS + 1):
+        timings = []
+        _cleanup_files(tmp_mp3_path)
+        try:
+            communicate = edge_tts.Communicate(text, voice, boundary="WordBoundary")
+            with open(tmp_mp3_path, "wb") as audio_file:
+                async for chunk in communicate.stream():
+                    ctype = chunk["type"]
+                    if ctype == "audio":
+                        audio_file.write(chunk["data"])
+                    elif ctype == "WordBoundary":
+                        start = round(chunk["offset"] / _TICKS_PER_MS)
+                        end = round((chunk["offset"] + chunk["duration"]) / _TICKS_PER_MS)
+                        timings.append(
+                            WordTiming(word=chunk["text"], start_ms=start, end_ms=end)
+                        )
+            if tmp_mp3_path.exists() and tmp_mp3_path.stat().st_size > 0:
+                succeeded = True
+                break
+            raise RuntimeError("TTS produced empty audio stream")
+        except Exception as exc:
+            _cleanup_files(tmp_mp3_path)
+            if attempt < _TTS_MAX_ATTEMPTS:
+                delay = _TTS_RETRY_BASE_SEC * (2 ** (attempt - 1))
+                logger.warning(
+                    "TTS attempt %d/%d failed for %s (voice=%s): %s — retrying in %.1fs",
+                    attempt,
+                    _TTS_MAX_ATTEMPTS,
+                    file_id,
+                    voice,
+                    exc,
+                    delay,
+                )
+                await asyncio.sleep(delay)
+            else:
+                logger.warning(
+                    "TTS failed after %d attempts for %s (voice=%s)",
+                    _TTS_MAX_ATTEMPTS,
+                    file_id,
+                    voice,
+                    exc_info=True,
+                )
 
-    if not tmp_mp3_path.exists() or tmp_mp3_path.stat().st_size == 0:
-        logger.warning("TTS produced empty audio for %s (voice=%s)", file_id, voice)
+    if not succeeded or not tmp_mp3_path.exists() or tmp_mp3_path.stat().st_size == 0:
         _cleanup_files(tmp_mp3_path, mp3_path, json_path)
         return "", []
 

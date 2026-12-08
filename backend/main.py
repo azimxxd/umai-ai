@@ -193,11 +193,21 @@ async def recognize(
     auth.note_adapt_attempt(request)
     image_bytes = await _read_image(file)
     raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
-    correction = await llm.correct_ocr(raw_text, suspicious_words)
-    text, language = correction.corrected_source, correction.language
-    # Only words still present after correction are worth the adult's attention.
-    lowered = text.casefold()
-    suspicious = [w for w in dict.fromkeys(suspicious_words) if w and w.casefold() in lowered][:20]
+    if getattr(raw_text, "ocr_source", "tesseract") == "vision":
+        text = str(raw_text).strip()
+        language = llm._detect_language_heuristic(text)
+        suspicious: list[str] = []
+        logger.info(
+            "recognize: using Vision OCR directly without redundant LLM post-correction (%d chars, lang=%s)",
+            len(text),
+            language,
+        )
+    else:
+        correction = await llm.correct_ocr(raw_text, suspicious_words)
+        text, language = correction.corrected_source, correction.language
+        # Only words still present after correction are worth the adult's attention.
+        lowered = text.casefold()
+        suspicious = [w for w in dict.fromkeys(suspicious_words) if w and w.casefold() in lowered][:20]
     return RecognizeResponse(
         text=text,
         language="kk" if language == "kk" else "ru",
@@ -258,8 +268,17 @@ async def adapt(
     else:
         image_bytes = await _read_image(file)
         raw_text, suspicious_words = await ocr.extract_text_with_confidence(image_bytes)
-        correction = await llm.correct_ocr(raw_text, suspicious_words)
-        language, corrected_source = correction.language, correction.corrected_source
+        if getattr(raw_text, "ocr_source", "tesseract") == "vision":
+            corrected_source = str(raw_text).strip()[: settings.adapt_max_chars]
+            language = language if language in ("ru", "kk") else llm._detect_language_heuristic(corrected_source)
+            logger.info(
+                "adapt: using Vision OCR directly without redundant LLM post-correction (%d chars, lang=%s)",
+                len(corrected_source),
+                language,
+            )
+        else:
+            correction = await llm.correct_ocr(raw_text, suspicious_words)
+            language, corrected_source = correction.language, correction.corrected_source
     profile_hint = None
     if user is not None:
         profile_hint = reading_profile.compact_profile_hint(

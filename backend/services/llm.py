@@ -237,9 +237,12 @@ commentary. The JSON must match this schema exactly (all fields required):
 """
 
 
+_THINK_TAG_RE = re.compile(r"<think>.*?</think>\s*", flags=re.DOTALL | re.IGNORECASE)
+
+
 def _strip_json_fences(text: str) -> str:
-    """Models on the free router sometimes wrap JSON in ``` fences — unwrap."""
-    cleaned = text.strip()
+    """Models on the free router sometimes wrap JSON in ``` fences or <think> tags — unwrap."""
+    cleaned = _THINK_TAG_RE.sub("", text).strip()
     if cleaned.startswith("```"):
         first_newline = cleaned.find("\n")
         if first_newline != -1:
@@ -255,7 +258,7 @@ def _strip_json_fences(text: str) -> str:
 
 def _strip_json_fences_any(text: str) -> str:
     """Fence stripper for JSON roots that may be an object or an array."""
-    cleaned = text.strip()
+    cleaned = _THINK_TAG_RE.sub("", text).strip()
     if cleaned.startswith("```"):
         first_newline = cleaned.find("\n")
         if first_newline != -1:
@@ -286,7 +289,7 @@ async def _run_openai_compat_chain(
     root_is_array: bool = False,
 ) -> _T:
     """Shared OpenAI-compatible structured runner across HF, OpenAI, and Gemini."""
-    from openai import AsyncOpenAI, RateLimitError
+    from openai import AsyncOpenAI, BadRequestError, NotFoundError, RateLimitError
 
     client = AsyncOpenAI(
         base_url=base_url,
@@ -306,6 +309,7 @@ async def _run_openai_compat_chain(
             validation_attempts = 0
             transient_attempts = 0
             rate_limit_waits = 0
+            use_json_mode = not root_is_array
             messages = [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user_content},
@@ -313,16 +317,68 @@ async def _run_openai_compat_chain(
             while True:
                 content: str | None = ""
                 try:
-                    response = await client.chat.completions.create(
-                        model=model,
-                        max_tokens=max_tokens,
-                        temperature=temperature,
-                        messages=messages,
-                    )
-                    content = response.choices[0].message.content
+                    req_kwargs: dict = {
+                        "model": model,
+                        "max_tokens": max_tokens,
+                        "temperature": temperature,
+                        "messages": messages,
+                    }
+                    if use_json_mode:
+                        req_kwargs["response_format"] = {"type": "json_object"}
+                    response = await client.chat.completions.create(**req_kwargs)
+                    choice = response.choices[0]
+                    content = choice.message.content
+                    finish_reason = getattr(choice, "finish_reason", None)
                     if not content:
+                        logger.warning(
+                            "%s model %s returned empty content (finish_reason=%s)",
+                            provider_label,
+                            model,
+                            finish_reason,
+                        )
+                        if finish_reason == "length" and not is_last:
+                            last_error = ValueError(
+                                f"{provider_label} model {model} exhausted tokens without content"
+                            )
+                            break
                         raise ValueError(f"{provider_label} response was empty")
                     return model_cls.model_validate_json(strip_fn(content))
+                except BadRequestError as exc:
+                    last_error = exc
+                    err_text = str(exc).lower()
+                    if use_json_mode and any(
+                        token in err_text
+                        for token in (
+                            "response_format",
+                            "json_object",
+                            "json mode",
+                            "failed to generate json",
+                            "failed to validate json",
+                            "json_validate_failed",
+                        )
+                    ):
+                        logger.info(
+                            "%s model %s rejected json_object mode; retrying without response_format",
+                            provider_label,
+                            model,
+                        )
+                        use_json_mode = False
+                        continue
+                    logger.warning(
+                        "%s model %s rejected request (400: %s) — next model",
+                        provider_label,
+                        model,
+                        exc,
+                    )
+                    break
+                except NotFoundError as exc:
+                    last_error = exc
+                    logger.warning(
+                        "%s model %s not found (404) — next model",
+                        provider_label,
+                        model,
+                    )
+                    break
                 except (ValidationError, ValueError, json.JSONDecodeError) as exc:
                     last_error = exc
                     validation_attempts += 1
@@ -773,7 +829,7 @@ async def correct_ocr(
             system_prompt=CORRECTION_SYSTEM_PROMPT,
             user_content=_append_suspicious_words(_wrap_page(raw_text), suspicious_words),
             model_cls=LLMCorrection,
-            max_tokens=3000,
+            max_tokens=4096,
             temperature=0.1,
         )
     except Exception as exc:  # HTTPException (chain exhausted) or anything else

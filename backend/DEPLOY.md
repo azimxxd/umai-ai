@@ -1,19 +1,37 @@
-# Деплой backend
+# Деплой backend (Umai.AI)
 
-## Локально через Docker
+## Локально через Docker Compose (весь стек)
+
+Из корня репозитория (после создания `backend/.env` из `backend/.env.example`):
 
 ```bash
+docker compose up --build
+```
+
+- Backend API: `http://localhost:8000/api/health` (в образ уже вшиты `tesseract-ocr`, `tesseract-ocr-kaz`, `tesseract-ocr-rus`)
+- Frontend PWA: `http://localhost:3000`
+
+## Отдельный контейнер backend
+
+```bash
+cd backend
 docker build -t umai-backend .
 docker run -p 8000:8000 --env-file .env \
+  -e UMAI_ENV=production \
+  -e JWT_SECRET="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')" \
   --mount type=volume,source=umai-data,target=/var/lib/umai \
-  --mount type=volume,source=umai-audio,target=/app/static/audio umai-backend
+  umai-backend
 ```
 
 ## Railway
 
 ```bash
 railway init
-railway variables set ANTHROPIC_API_KEY=sk-ant-... CORS_ORIGINS=https://your-frontend.app
+railway variables set \
+  LLM_PROVIDER=gemini \
+  GEMINI_API_KEY=... \
+  JWT_SECRET=... \
+  CORS_ORIGINS=https://your-frontend.app
 railway up
 railway domain
 ```
@@ -22,45 +40,45 @@ railway domain
 
 ```bash
 fly launch --no-deploy
-fly secrets set ANTHROPIC_API_KEY=sk-ant-... CORS_ORIGINS=https://your-frontend.app
+fly secrets set \
+  LLM_PROVIDER=gemini \
+  GEMINI_API_KEY=... \
+  JWT_SECRET=... \
+  CORS_ORIGINS=https://your-frontend.app
 fly deploy
 ```
 
 ## Переменные окружения
 
-- `ANTHROPIC_API_KEY` — если `LLM_PROVIDER=anthropic` (по умолчанию)
-- `OPENAI_API_KEY` + `LLM_PROVIDER=openai` — альтернативный провайдер
-- `CORS_ORIGINS` — comma-separated, добавить прод-домен фронта (дефолт уже включает `capacitor://localhost` и `http://localhost` для мобильных клиентов)
-- `JWT_SECRET` — постоянный случайный секрет минимум 32 байта; контейнер откажется запускаться без него. При следующем деплое использовать тот же секрет.
-- `UMAI_ENV=production` — включает проверку секрета. Docker задаёт это значение автоматически.
-- `DATA_DIR` — путь к каталогу постоянной SQLite-базы; в Docker по умолчанию `/var/lib/umai`.
+Полный список с пояснениями — в [`backend/.env.example`](./.env.example).
 
-Фронт: задать `NEXT_PUBLIC_API_URL` на прод-URL этого API (например `https://umai-backend.up.railway.app`).
+Ключевые переменные:
+
+- `LLM_PROVIDER` — `hf` (по умолчанию; любой OpenAI-совместимый роутер: Hugging Face, Groq, OpenRouter), `gemini`, `openai` или `anthropic`.
+- Ключ выбранного провайдера: `HF_TOKEN` (+ `HF_BASE_URL`, `HF_MODEL`, `HF_FALLBACK_MODELS`), `GEMINI_API_KEY`, `OPENAI_API_KEY` или `ANTHROPIC_API_KEY`.
+- `OCR_PROVIDER` — `auto` (по умолчанию: Vision LLM при наличии `VISION_OCR_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY`, иначе Tesseract `kaz+rus`), `vision` или `tesseract`.
+- `STT_API_KEY`, `STT_BASE_URL`, `STT_MODEL` — опциональный серверный Whisper STT для точной оценки чтения вслух на казахском и русском.
+- `FACT_CHECK_ENABLED` / `FACT_CHECK_MODEL` — второй проход проверки фактов (по умолчанию включён).
+- `CORS_ORIGINS` — comma-separated список доменов фронта (дефолт включает `http://localhost:3000`, `capacitor://localhost`, `http://localhost`).
+- `JWT_SECRET` — постоянный случайный секрет минимум 32 байта; при `UMAI_ENV=production` сервер откажется стартовать без него.
+- `DATA_DIR` / `STATIC_DIR` — в Docker по умолчанию `/var/lib/umai` и `/var/lib/umai/static` (общий persistent volume для SQLite и аудио).
+- `AUDIO_ORPHAN_HOURS` — срок хранения непривязанных аудиофайлов (по умолчанию `48` часов; очистка запускается при старте и каждые 6 часов автоматически).
+
+Фронт: задать `NEXT_PUBLIC_API_URL` на прод-URL этого API (например `https://api.example.com`).
 
 ## Важно для продакшена
 
 - Локальная база по умолчанию `backend/data/umai.db`; в Docker — `/var/lib/umai/umai.db`.
-  На Railway/Fly подключить persistent volume и направить `DATA_DIR` в него.
-  Перед обновлением существующего деплоя сохранить старую БД и перенести её на этот диск.
-  При старте добавляются новые колонки; существующие пользователи и история сохраняются.
-- TTS пишет mp3/json в `backend/static/audio/`. Для демо это ок, но в проде нужен
-  lifecycle cleanup или внешнее object storage, иначе каталог будет расти бесконечно.
-- In-memory rate limit работает только в одном процессе. При нескольких воркерах или
-  нескольких инстансах лучше вынести лимиты в Redis/Upstash.
+  Подключите persistent volume к `/var/lib/umai`. При старте автоматически добавляются недостающие колонки (`migrate_launch_columns`), существующие пользователи и история сохраняются.
+- Очистка «осиротевших» аудиофайлов вшита в FastAPI (`services/retention.py`, каждые 6 часов), а удаление аккаунта (`POST /api/me/delete`, `POST /api/parent/delete-account`) удаляет пользователя, историю, сессии чтения и их аудиофайлы.
+- In-memory rate limiter (`auth.py`) рассчитан на один процесс uvicorn. При горизонтальном масштабировании на несколько воркеров/инстансов вынесите лимиты в Redis/Upstash.
 
 ## Резервная копия и проверка восстановления
 
-Из каталога backend:
+Из каталога `backend`:
 
 ```bash
 python backup_db.py data/umai.db backups/umai-2026-10-12.db
 ```
 
-В контейнере указывать `/var/lib/umai/umai.db` и отдельное подключённое хранилище
-для копий. Скрипт использует SQLite backup API, учитывает WAL и проверяет целостность.
-Существующий файл копии не перезаписывается. Автоматическое расписание и удалённое
-хранение копий настраиваются на выбранном хостинге; данный код их не создаёт.
-
-Проверять восстановление в отдельном каталоге/окружении: скопировать backup как
-`umai.db`, задать `DATA_DIR` на этот каталог и проверить вход и историю. Рабочую БД
-восстанавливать только при остановленном API. Секрет JWT должен оставаться прежним.
+Скрипт использует SQLite online backup API, корректно работает в режиме WAL и запускает `PRAGMA integrity_check`. Существующий файл копии не перезаписывается. Пример ночного systemd-таймера для EC2 лежит в [`deploy/aws/`](../deploy/aws/README.md).

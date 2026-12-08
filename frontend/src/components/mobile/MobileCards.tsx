@@ -112,7 +112,7 @@ function HubSectionCard({
 
   return (
     <article
-      className={`group relative overflow-hidden rounded-3xl bg-white shadow-clay-soft transition duration-300 hover:-translate-y-0.5 hover:shadow-clay ${
+      className={`group relative overflow-hidden rounded-3xl bg-white shadow-clay-soft transition duration-300 hover:shadow-clay active:scale-[0.99] ${
         expanded ? `ring-4 ${style.ring}` : ""
       } ${expanded && section.actions.length > 2 ? "lg:col-span-2" : ""}`}
     >
@@ -143,7 +143,7 @@ function HubSectionCard({
         </span>
         <span
           aria-hidden="true"
-          className="w-32 shrink-0 rounded-lg bg-paper bg-cover bg-center transition-transform duration-500 group-hover:-translate-y-0.5 sm:w-44"
+          className="w-32 shrink-0 rounded-lg bg-paper bg-cover bg-center sm:w-44"
           style={{ backgroundImage: `url(${ACTIVITY_ART[section.art]})` }}
         />
       </button>

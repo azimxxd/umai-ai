@@ -56,7 +56,7 @@ export default function NextActivityCard({
     <section aria-label={t("home.next.aria")} className={className}>
       <Link
         href={href}
-        className="flex items-center gap-4 rounded-3xl bg-white p-6 shadow-clay-soft transition hover:-translate-y-0.5 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+        className="flex items-center gap-4 rounded-3xl bg-white p-6 shadow-clay-soft transition hover:shadow-clay active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
       >
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
           <Icon className="h-6 w-6" aria-hidden="true" />

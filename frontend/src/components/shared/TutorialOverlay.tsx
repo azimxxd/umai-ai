@@ -212,7 +212,7 @@ export default function TutorialOverlay() {
                 ref={primaryRef}
                 type="button"
                 onClick={isLast ? finish : next}
-                className="min-h-11 rounded-2xl bg-brand-400 px-6 py-2 text-sm font-bold text-white shadow-clay-soft transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
+                className="button-sm min-h-12 rounded-2xl bg-brand-500 px-6 py-2 text-white transition hover:bg-brand-600 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300"
               >
                 {isLast ? t("tutorial.start") : t("tutorial.next")}
               </button>

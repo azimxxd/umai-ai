@@ -37,11 +37,29 @@ cd frontend && npx vercel deploy --prod
 
 ## Backup
 
+`umai-backup.timer` runs every night at 21:30 UTC (02:30 Almaty) and writes
+`/var/lib/umai/backups/umai-YYYY-MM-DD.db` through `backup_db.py` (SQLite backup API +
+integrity check). Copies older than 14 days are deleted. Install or update:
+
 ```bash
-sudo -u umai /opt/umai/venv/bin/python /opt/umai/app/backup_db.py /var/lib/umai/umai.db /var/lib/umai/backups/umai-$(date +%F).db
+scp -i ~/.ssh/opportunity-radar-aws deploy/aws/umai-backup.* ubuntu@3.25.121.107:/tmp/
+ssh ... 'sudo install -D -m 0755 /tmp/umai-backup.sh /opt/umai/deploy/umai-backup.sh && sudo install -m 0644 /tmp/umai-backup.service /tmp/umai-backup.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now umai-backup.timer'
 ```
 
-No schedule is configured yet.
+Manual copy: `sudo systemctl start umai-backup.service`. Pull one to your machine:
+`scp -i ~/.ssh/opportunity-radar-aws ubuntu@3.25.121.107:/var/lib/umai/backups/umai-YYYY-MM-DD.db .`
+The copies live on the same disk as the database, so they protect against bad writes and
+mistakes, not against losing the instance.
+
+Restore: `sudo systemctl stop umai`, copy the backup over `/var/lib/umai/umai.db` (owner
+`umai`), delete `umai.db-wal`/`umai.db-shm`, `sudo systemctl start umai`.
+
+## Data retention
+
+Generated audio not referenced by any history entry is deleted after 48 h
+(`AUDIO_ORPHAN_HOURS`); the check runs at startup and every 6 h. Account deletion
+(`POST /api/me/delete`, `POST /api/parent/delete-account`) removes the user, history,
+reading sessions and their audio.
 
 ## Caveats
 

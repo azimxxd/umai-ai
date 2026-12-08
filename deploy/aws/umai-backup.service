@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up the Umai SQLite database
+
+[Service]
+Type=oneshot
+User=umai
+Group=umai
+ExecStart=/bin/sh /opt/umai/deploy/umai-backup.sh
